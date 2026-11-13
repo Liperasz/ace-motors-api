@@ -15,7 +15,7 @@ import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
 import java.net.URI;
 
-// Pedidos vistos pelo cliente: checkout e histórico de compras
+// Pedidos vistos pelo cliente: checkout, histórico de compras, detalhe e cancelamento
 @RestController
 @RequestMapping("/clients/{clientId}/orders")
 public class ClientOrderController {
@@ -30,6 +30,18 @@ public class ClientOrderController {
     @GetMapping
     public Page<OrderSummary> findAll(@PathVariable Long clientId, OrderFilter filter, Pageable pageable) {
         return orderService.findByClient(clientId, filter, pageable).map(OrderSummary::from);
+    }
+
+    // Detalhe de um pedido do cliente (404 se o pedido for de outro cliente)
+    @GetMapping("/{orderId}")
+    public OrderResponse findById(@PathVariable Long clientId, @PathVariable Long orderId) {
+        return OrderResponse.from(orderService.findByClient(clientId, orderId));
+    }
+
+    // O cliente cancela o próprio pedido, só enquanto ele aguarda pagamento
+    @PostMapping("/{orderId}/cancel")
+    public OrderResponse cancel(@PathVariable Long clientId, @PathVariable Long orderId) {
+        return OrderResponse.from(orderService.cancelByClient(clientId, orderId));
     }
 
     // Checkout. O Location aponta para /orders/{id} (onde o pedido é consultado),

@@ -94,6 +94,12 @@ public class OrderService {
                 .orElseThrow(() -> new ResourceNotFoundException("Pedido", id));
     }
 
+    // Pedido visto pelo próprio cliente: se for de outro cliente, responde como se não existisse
+    public Orders findByClient(Long clientId, Long id) {
+        return orderRepository.findByIdAndClientId(id, clientId)
+                .orElseThrow(() -> new ResourceNotFoundException("Pedido", id));
+    }
+
     // Finalização da compra: transforma itens do carrinho em um pedido.
     // @Transactional: se qualquer regra falhar, nada é salvo (nem pedido, nem uso do cupom, nem remoção do carrinho)
     @Transactional
@@ -175,6 +181,20 @@ public class OrderService {
 
         Administrator admin = administratorService.findForAction(request.adminId());
         return changeStatus(order, request.status(), admin, request.notes());
+    }
+
+    // O cliente só desiste enquanto não pagou; depois disso, o cancelamento é com o administrador.
+    // O cancelamento em si (devolver o cupom, recusar o PIX pendente) é o mesmo do administrador
+    @Transactional
+    public Orders cancelByClient(Long clientId, Long id) {
+        Orders order = findByClient(clientId, id);
+
+        if (order.getStatus() != OrderStatus.AWAITING_PAYMENT) {
+            throw new BusinessException("order.cancel-not-allowed",
+                    "Pedido " + id + " está com status " + order.getStatus());
+        }
+
+        return changeStatus(order, OrderStatus.CANCELLED, null, "Cancelado pelo cliente");
     }
 
     // Usado também pelo pagamento (mudança automática, admin = null)

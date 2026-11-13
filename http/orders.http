@@ -21,6 +21,12 @@ Content-Type: application/json
 ### Histórico de pedidos do cliente (filtros opcionais: status e período)
 GET {{baseUrl}}/clients/2/orders?status=&from=2026-11-01&to=2026-11-30&page=0&size=10
 
+### Detalhe de um pedido do cliente (404 se o pedido for de outro cliente)
+GET {{baseUrl}}/clients/2/orders/1
+
+### Cliente cancela o próprio pedido (só enquanto aguarda pagamento; depois disso -> 400)
+POST {{baseUrl}}/clients/2/orders/1/cancel
+
 ### ================= ADMINISTRAÇÃO =================
 
 ### Listar todos os pedidos (filtros opcionais: cliente, status e período)
