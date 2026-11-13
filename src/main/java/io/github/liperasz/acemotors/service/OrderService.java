@@ -161,6 +161,13 @@ public class OrderService {
     @Transactional
     public Orders changeStatus(Long id, OrderStatusRequest request) {
         Orders order = findById(id);
+
+        // PAID só acontece por pagamento aprovado; à mão, o pedido ficaria pago sem pagamento
+        if (request.status() == OrderStatus.PAID) {
+            throw new BusinessException("order.paid-only-by-payment",
+                    "Pedido " + id + " só passa para PAID por um pagamento aprovado");
+        }
+
         Administrator admin = administratorService.findForAction(request.adminId());
         return changeStatus(order, request.status(), admin, request.notes());
     }
