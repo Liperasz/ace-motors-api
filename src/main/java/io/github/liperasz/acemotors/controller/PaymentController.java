@@ -54,6 +54,12 @@ public class PaymentController {
         return PaymentResponse.from(paymentService.confirmPix(id));
     }
 
+    // Cancela um PIX que ainda não foi pago, liberando o pedido para outra forma de pagamento
+    @PostMapping("/payments/{id}/cancel")
+    public PaymentResponse cancelPix(@PathVariable Long id) {
+        return PaymentResponse.from(paymentService.cancelPix(id));
+    }
+
     @GetMapping("/payments/{id}/status-history")
     public Page<PaymentStatusHistoryResponse> findStatusHistory(@PathVariable Long id, Pageable pageable) {
         return paymentService.findStatusHistory(id, pageable).map(PaymentStatusHistoryResponse::from);

@@ -27,6 +27,9 @@ Content-Type: application/json
 ### Simular o banco confirmando o PIX -> APPROVED e o pedido vira PAID
 POST {{baseUrl}}/payments/1/confirm
 
+### Cancelar um PIX pendente -> DECLINED e o pedido aceita outra tentativa de pagamento
+POST {{baseUrl}}/payments/1/cancel
+
 ### Tentativas de pagamento de um pedido
 GET {{baseUrl}}/orders/1/payments
 
