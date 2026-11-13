@@ -151,6 +151,11 @@ public class OrderService {
         orderRepository.save(order);
         saveHistory(order, null, OrderStatus.AWAITING_PAYMENT, null, "Pedido criado");
 
+        // Cupom cobriu o valor inteiro: não há o que pagar, então o pedido já sai pago
+        if (order.getTotal().signum() == 0) {
+            changeStatus(order, OrderStatus.PAID, null, "Pedido sem valor a pagar");
+        }
+
         // Os itens comprados saem do carrinho
         cartItemRepository.deleteAll(cartItems);
 
