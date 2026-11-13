@@ -1,0 +1,660 @@
+#!/usr/bin/env bash
+#
+# checklist de validação da API: chama cada funcionalidade com curl e compara com o esperado
+#
+# uso:
+#   docker compose up -d && ./mvnw spring-boot:run     (em outro terminal)
+#   scripts/checklist.sh                               (só mostra o resultado no terminal)
+#   scripts/checklist.sh --report docs/07-checklist-de-validacao.md
+#
+# precisa de curl, jq e do container do MySQL no ar (o banco é limpo no início e no fim)
+
+set -u
+cd "$(dirname "$0")/.."
+
+BASE=${BASE_URL:-http://localhost:8080}
+ORIGIN=${CORS_ORIGIN:-http://localhost:4200}
+REPORT=""
+if [ "${1-}" = "--report" ]; then
+    REPORT="${2:?informe o arquivo do relatório}"
+fi
+
+TMP=$(mktemp -d)
+ROWS="$TMP/rows.md"
+PASS=0
+FAIL=0
+FAILED=()
+CODE=""
+
+# funções de apoio
+
+# roda SQL dentro do container (utf8mb4 para não corromper os acentos)
+sql() {
+    docker compose exec -T mysql sh -c \
+        'mysql --default-character-set=utf8mb4 -N -u"$MYSQL_USER" -p"$MYSQL_PASSWORD" "$MYSQL_DATABASE" 2>/dev/null'
+}
+
+# deixa o banco só com os dados de exemplo e apaga as imagens enviadas
+reset_db() {
+    local tables
+    tables=$(echo "select table_name from information_schema.tables
+                   where table_schema = database() and table_name <> 'flyway_schema_history';" | sql)
+
+    {
+        echo "SET FOREIGN_KEY_CHECKS=0;"
+        for table in $tables; do
+            echo "TRUNCATE TABLE \`$table\`;"
+        done
+        echo "SET FOREIGN_KEY_CHECKS=1;"
+    } | sql
+
+    for seed in src/main/resources/db/migration/V*seed_data.sql; do
+        sql < "$seed"
+    done
+
+    rm -rf uploads
+}
+
+# faz a requisição e guarda status, corpo e cabeçalhos (CT troca o Content-Type)
+req() {
+    local method="$1" path="$2" body="${3-}"
+
+    if [ -n "$body" ]; then
+        CODE=$(curl -s -o "$TMP/body" -D "$TMP/head" -w '%{http_code}' -X "$method" "$BASE$path" \
+            -H "Content-Type: ${CT:-application/json}" -d "$body")
+    else
+        CODE=$(curl -s -o "$TMP/body" -D "$TMP/head" -w '%{http_code}' -X "$method" "$BASE$path")
+    fi
+}
+
+# valor de um campo da última resposta
+val() {
+    jq -r "$1" "$TMP/body" 2>/dev/null
+}
+
+section() {
+    echo
+    echo "== $1"
+    printf '\n### %s\n\n| Id | Verificação | Requisição | Esperado | Obtido | Situação |\n|---|---|---|---|---|---|\n' "$1" >> "$ROWS"
+}
+
+# registra o resultado de uma verificação
+record() {
+    local id="$1" desc="$2" request="$3" expected="$4" got="$5" mark
+
+    if [ "$expected" = "$got" ]; then
+        PASS=$((PASS + 1))
+        mark="✅"
+        echo "[ OK   ] $id $desc"
+    else
+        FAIL=$((FAIL + 1))
+        FAILED+=("$id")
+        mark="❌"
+        echo "[FALHOU] $id $desc (esperado: $expected, obtido: $got)"
+    fi
+
+    # o "|" quebraria a tabela do markdown
+    request=${request//|/\\|}
+    printf '| %s | %s | `%s` | %s | %s | %s |\n' "$id" "$desc" "$request" "$expected" "$got" "$mark" >> "$ROWS"
+}
+
+# check <id> <descrição> <status esperado> <método> <caminho> [corpo]
+check() {
+    req "$4" "$5" "${6-}"
+    record "$1" "$2" "$4 $5" "$3" "$CODE"
+}
+
+# expect <id> <descrição> <expressão jq que deve dar true na última resposta>
+expect() {
+    local got
+    got=$(jq -r "$3" "$TMP/body" 2>/dev/null)
+    record "$1" "$2" "resposta: $3" "true" "${got:-erro}"
+}
+
+# confere o cabeçalho Location da última resposta
+expect_location() {
+    local location
+    location=$(grep -i '^location:' "$TMP/head" | tr -d '\r' | sed 's/^[Ll]ocation: //')
+    record "$1" "$2" "cabeçalho Location" "$BASE$3" "${location:-ausente}"
+}
+
+# upload <id> <descrição> <status esperado> <caminho> <arquivo> [nome do campo]
+upload() {
+    CODE=$(curl -s -o "$TMP/body" -w '%{http_code}' -X POST "$BASE$4" -F "${6:-file}=@$5")
+    record "$1" "$2" "POST $4 (multipart)" "$3" "$CODE"
+}
+
+# preparação
+
+if ! curl -s -o /dev/null "$BASE/categories"; then
+    echo "A API não respondeu em $BASE. Suba o banco e a aplicação antes de rodar a checklist."
+    exit 2
+fi
+
+reset_db
+
+# arquivos para o teste de imagem: um WebP mínimo, um PNG disfarçado e um arquivo grande demais
+printf 'RIFF\x24\x00\x00\x00WEBPVP8 \x18\x00\x00\x000\x01\x00\x9d\x01\x2a\x01\x00\x01\x00\x02\x00\x34\x25\xa4\x00\x03\x70\x00\xfe\xfb\x94\x00\x00' > "$TMP/ok.webp"
+printf '\x89PNG\r\n\x1a\n0000000000000000' > "$TMP/fake.webp"
+head -c 6000000 /dev/zero > "$TMP/big.webp"
+
+# comportamentos gerais
+
+section "Comportamentos gerais"
+
+check GER-01 "URL inexistente" 404 GET /nada
+check GER-02 "Método não suportado" 405 PATCH /categories/1 '{}'
+check GER-03 "JSON com campo desconhecido" 400 POST /categories '{"name":"Teste","foo":1}'
+check GER-04 "JSON quebrado" 400 POST /categories '{"name":'
+check GER-05 "Id com letras" 400 GET /categories/abc
+check GER-06 "Ordenação por campo inexistente" 400 GET "/categories?sort=abc"
+expect GER-07 "Erro no formato userMessage/developerMessage" '.[0] | has("userMessage") and has("developerMessage")'
+CT=text/plain check GER-08 "Content-Type não suportado" 415 POST /categories 'abc'
+check GER-09 "Paginação" 200 GET "/categories?size=2&sort=name"
+expect GER-10 "Página com o tamanho pedido" '.page.size == 2 and (.content | length) == 2'
+check GER-11 "Dados de exemplo com acentos" 200 GET /categories/2
+expect GER-12 "Acentos corretos (B3)" '.name == "Elétricos"'
+
+cors=$(curl -s -o /dev/null -D - -X OPTIONS "$BASE/products" -H "Origin: $ORIGIN" \
+    -H 'Access-Control-Request-Method: POST' | tr -d '\r' | grep -i '^access-control-allow-origin:' | sed 's/^[^:]*: //')
+record GER-13 "CORS: preflight vindo do frontend (F4)" "OPTIONS /products com Origin" "$ORIGIN" "${cors:-ausente}"
+
+# categorias
+
+section "Categorias"
+
+check CAT-01 "Listar" 200 GET /categories
+check CAT-02 "Filtrar por parte do nome" 200 GET "/categories?name=hiper"
+expect CAT-03 "Filtro devolve só a categoria certa" '.page.totalElements == 1 and .content[0].id == 1'
+check CAT-04 "Buscar por id" 200 GET /categories/1
+check CAT-05 "Id inexistente" 404 GET /categories/999
+check CAT-06 "Criar" 201 POST /categories '{"name":"Categoria Teste","description":"Criada pela checklist"}'
+CATEGORY=$(val .id)
+expect_location CAT-07 "Location da categoria criada" "/categories/$CATEGORY"
+check CAT-08 "Nome repetido, mesmo com outra caixa (B9)" 409 POST /categories '{"name":"categoria teste"}'
+check CAT-09 "Dados inválidos" 400 POST /categories '{"name":"","description":"x"}'
+check CAT-10 "Atualizar" 200 PUT "/categories/$CATEGORY" '{"name":"Categoria Teste 2","description":"Alterada"}'
+check CAT-11 "Atualizar para um nome que já existe (B9)" 409 PUT "/categories/$CATEGORY" '{"name":"Hipercarros"}'
+check CAT-12 "Excluir categoria ligada a produto" 400 DELETE /categories/1
+check CAT-13 "Excluir categoria livre" 204 DELETE "/categories/$CATEGORY"
+check CAT-14 "Excluir id inexistente" 404 DELETE /categories/999
+check CAT-15 "Categoria de tipo de tecnologia nos dados de exemplo (F5)" 200 GET "/categories?name=voadores"
+expect CAT-16 "Categoria Voadores existe (F5)" '.page.totalElements == 1'
+TECHNOLOGY=$(val '.content[0].id // 0')
+check CAT-17 "Catálogo filtrado pelo tipo de tecnologia (F5)" 200 GET "/products?summary&categoryId=$TECHNOLOGY"
+expect CAT-18 "Há produto nessa tecnologia (F5)" '.page.totalElements >= 1'
+
+# produtos
+
+section "Produtos"
+
+check PRO-01 "Listar" 200 GET "/products?size=5"
+check PRO-02 "Listagem resumida ordenada por preço" 200 GET "/products?summary&sort=price,desc&size=1"
+expect PRO-03 "Mais caro primeiro" '.content[0].id == 4'
+check PRO-04 "Filtro por nome e faixa de preço" 200 GET "/products?summary&name=volt&minPrice=800000&maxPrice=900000"
+expect PRO-05 "Só o produto esperado" '[.content[].id] == [2]'
+check PRO-06 "Filtro por categoria" 200 GET "/products?summary&categoryId=4&size=50"
+expect PRO-07 "Produto da categoria aparece" '[.content[].id] | index(4) != null'
+check PRO-08 "Filtro por status" 200 GET "/products?summary&status=INACTIVE"
+expect PRO-09 "Só o produto inativo" '[.content[].id] == [6]'
+check PRO-10 "Status inválido no filtro" 400 GET "/products?status=XYZ"
+check PRO-11 "Buscar por id" 200 GET /products/1
+expect PRO-12 "Produto traz média e quantidade de avaliações (F9)" 'has("averageRating") and .reviewCount == 0'
+check PRO-13 "Id inexistente" 404 GET /products/999
+check PRO-14 "Criar" 201 POST /products '{"name":"Produto Teste","description":"Criado pela checklist","price":120000.50,"categoryIds":[4]}'
+PRODUCT=$(val .id)
+expect PRO-15 "Produto nasce ativo" '.status == "ACTIVE"'
+expect_location PRO-16 "Location do produto criado" "/products/$PRODUCT"
+check PRO-17 "Dados inválidos" 400 POST /products '{"name":"A","price":-1,"categoryIds":[]}'
+check PRO-18 "Categoria inexistente" 400 POST /products '{"name":"Produto X","price":10,"categoryIds":[999]}'
+check PRO-19 "Preço com três casas decimais" 400 POST /products '{"name":"Produto X","price":10.123,"categoryIds":[1]}'
+expect PRO-20 "Mensagem do preço com os limites certos (B1, B8)" '.[0].userMessage == "Preço deve ter no máximo 8 dígitos inteiros e 2 casas decimais"'
+check PRO-21 "Preço acima do limite (B8)" 400 POST /products '{"name":"Produto X","price":999999999,"categoryIds":[1]}'
+check PRO-22 "Atualizar" 200 PUT "/products/$PRODUCT" '{"name":"Produto Teste 2","description":"Alterado","price":130000,"categoryIds":[4,2]}'
+check PRO-23 "Ordenar por categoria é recusado (B5)" 400 GET "/products?sort=categories.name"
+check PRO-24 "Mudar status" 200 PUT "/products/$PRODUCT/status" '{"status":"OUT_OF_STOCK","adminId":1,"notes":"Esgotou"}'
+check PRO-25 "Mesmo status" 400 PUT "/products/$PRODUCT/status" '{"status":"OUT_OF_STOCK","adminId":1,"notes":"Esgotou"}'
+check PRO-26 "Administrador inexistente" 400 PUT "/products/$PRODUCT/status" '{"status":"ACTIVE","adminId":99,"notes":"x"}'
+check PRO-27 "Histórico de status" 200 GET "/products/$PRODUCT/status-history"
+expect PRO-28 "Histórico com a mudança e o administrador" '.page.totalElements == 1 and .content[0].changedById == 1'
+check PRO-29 "Excluir produto com histórico" 400 DELETE "/products/$PRODUCT"
+
+upload PRO-30 "Enviar imagem WebP" 200 /products/1/image "$TMP/ok.webp"
+IMAGE=$(val .imageUrl)
+expect PRO-31 "Produto guarda só a URL da imagem" '.imageUrl | startswith("/uploads/products/")'
+check PRO-32 "Ler a imagem pela URL" 200 GET "$IMAGE"
+upload PRO-33 "Trocar a imagem" 200 /products/1/image "$TMP/ok.webp"
+NEW_IMAGE=$(val .imageUrl)
+check PRO-34 "Imagem antiga é apagada" 404 GET "$IMAGE"
+upload PRO-35 "PNG renomeado para .webp" 400 /products/1/image "$TMP/fake.webp"
+upload PRO-36 "Arquivo acima de 5 MB" 413 /products/1/image "$TMP/big.webp"
+upload PRO-37 "Campo do arquivo com nome errado" 400 /products/1/image "$TMP/ok.webp" image
+check PRO-38 "Remover a imagem (F9)" 204 DELETE /products/1/image
+check PRO-39 "Arquivo removido do servidor (F9)" 404 GET "$NEW_IMAGE"
+check PRO-40 "Produto sem imagem depois da remoção" 200 GET /products/1
+expect PRO-41 "imageUrl volta a ser nulo (F9)" '.imageUrl == null'
+
+check PRO-42 "Criar produto para excluir" 201 POST /products '{"name":"Produto Descartável","price":10,"categoryIds":[1]}'
+check PRO-43 "Excluir produto livre" 204 DELETE "/products/$(val .id)"
+
+# clientes
+
+section "Clientes"
+
+check CLI-01 "Cadastrar" 201 POST /clients '{"name":"Carla Dias","email":"carla@email.com","password":"segredo123"}'
+CARLA=$(val .id)
+expect CLI-02 "Resposta sem a senha" '(has("password") or has("passwordHash")) | not'
+expect_location CLI-03 "Location do cliente criado" "/clients/$CARLA"
+check CLI-04 "E-mail repetido, mesmo com outra caixa" 409 POST /clients '{"name":"Carla Dois","email":"CARLA@EMAIL.COM","password":"segredo123"}'
+check CLI-05 "E-mail de administrador" 409 POST /clients '{"name":"Outra Pessoa","email":"admin@acemotors.com","password":"segredo123"}'
+check CLI-06 "Dados inválidos" 400 POST /clients '{"name":"C","email":"naoemail","password":"123"}'
+expect CLI-07 "Um erro para cada campo inválido" 'length == 3'
+check CLI-08 "Filtrar por nome e status" 200 GET "/clients?name=ana&status=ACTIVE"
+expect CLI-09 "Filtro devolve só a Ana" '.page.totalElements == 1 and .content[0].id == 2'
+check CLI-10 "Buscar por id" 200 GET "/clients/$CARLA"
+check CLI-11 "Id de administrador não é cliente" 404 GET /clients/1
+check CLI-12 "Atualizar nome e e-mail" 200 PUT "/clients/$CARLA" '{"name":"Carla Dias Silva","email":"carla.dias@email.com"}'
+check CLI-13 "Atualizar para e-mail de outra pessoa" 409 PUT "/clients/$CARLA" '{"name":"Carla","email":"ana@email.com"}'
+check CLI-14 "Inativar" 200 PUT "/clients/$CARLA/status" '{"status":"INACTIVE","adminId":1,"notes":"Teste da checklist"}'
+check CLI-15 "Mesmo status" 400 PUT "/clients/$CARLA/status" '{"status":"INACTIVE","adminId":1,"notes":"Teste"}'
+check CLI-16 "Histórico de status" 200 GET "/clients/$CARLA/status-history"
+expect CLI-17 "Histórico com motivo e administrador" '.content[0].notes == "Teste da checklist" and .content[0].changedById == 1'
+check CLI-18 "Excluir cliente com histórico" 400 DELETE "/clients/$CARLA"
+
+# cliente com dados ligados, para conferir a exclusão em cascata
+req POST /clients '{"name":"Davi Rocha","email":"davi@email.com","password":"segredo123"}'
+DAVI=$(val .id)
+req POST "/clients/$DAVI/addresses" '{"street":"Rua A","number":"1","neighborhood":"Centro","city":"Toledo","state":"PR","zipCode":"85900000"}'
+req POST "/clients/$DAVI/phones" '{"number":"4533334444"}'
+req POST "/clients/$DAVI/favorites" '{"productId":4}'
+req POST "/clients/$DAVI/cart/items" '{"productId":2,"quantity":1}'
+req POST "/clients/$DAVI/payment-methods" '{"type":"CREDIT_CARD","nickname":"Principal","data":"4111 1111 1111 1111"}'
+check CLI-19 "Excluir cliente com endereço, telefone, favorito, carrinho e cartão" 204 DELETE "/clients/$DAVI"
+check CLI-20 "Cliente excluído não existe mais" 404 GET "/clients/$DAVI"
+
+# administradores
+
+section "Administradores"
+
+check ADM-01 "Listar" 200 GET /administrators
+check ADM-02 "Criar" 201 POST /administrators '{"name":"Admin Dois","email":"admin2@acemotors.com","password":"segredo123"}'
+ADMIN=$(val .id)
+check ADM-03 "E-mail de cliente" 409 POST /administrators '{"name":"Admin Três","email":"ana@email.com","password":"segredo123"}'
+check ADM-04 "Atualizar" 200 PUT "/administrators/$ADMIN" '{"name":"Admin Dois B","email":"admin2@acemotors.com"}'
+check ADM-05 "Excluir administrador sem histórico" 204 DELETE "/administrators/$ADMIN"
+check ADM-06 "Excluir administrador que já alterou status" 400 DELETE /administrators/1
+check ADM-07 "Id de cliente não é administrador" 404 GET /administrators/2
+
+# endereços e telefones
+
+section "Endereços e telefones"
+
+check END-01 "Listar endereços" 200 GET /clients/2/addresses
+check END-02 "Criar endereço" 201 POST /clients/2/addresses '{"street":"Rua das Flores","number":"10","neighborhood":"Centro","city":"Cascavel","state":"PR","zipCode":"85800-100"}'
+ADDRESS=$(val .id)
+check END-03 "UF e CEP inválidos" 400 POST /clients/2/addresses '{"street":"Rua A","number":"1","neighborhood":"C","city":"C","state":"pr","zipCode":"123"}'
+check END-04 "Endereço de outro cliente" 404 GET "/clients/3/addresses/$ADDRESS"
+check END-05 "Atualizar endereço" 200 PUT "/clients/2/addresses/$ADDRESS" '{"street":"Rua das Flores","number":"11","neighborhood":"Centro","city":"Cascavel","state":"PR","zipCode":"85800-100"}'
+check END-06 "Excluir endereço nunca usado" 204 DELETE "/clients/2/addresses/$ADDRESS"
+check END-07 "Cliente inexistente" 404 GET /clients/999/addresses
+
+check TEL-01 "Listar telefones" 200 GET /clients/2/phones
+check TEL-02 "Criar telefone" 201 POST /clients/2/phones '{"number":"45911112222"}'
+PHONE=$(val .id)
+check TEL-03 "Telefone com máscara" 400 POST /clients/2/phones '{"number":"(45) 9111-2222"}'
+check TEL-04 "Buscar telefone por id" 200 GET "/clients/2/phones/$PHONE"
+check TEL-05 "Atualizar telefone" 200 PUT "/clients/2/phones/$PHONE" '{"number":"4532223333"}'
+check TEL-06 "Telefone de outro cliente" 404 PUT "/clients/3/phones/$PHONE" '{"number":"4532223333"}'
+check TEL-07 "Excluir telefone" 204 DELETE "/clients/2/phones/$PHONE"
+
+# favoritos
+
+section "Favoritos"
+
+check FAV-01 "Favoritar" 201 POST /clients/2/favorites '{"productId":1}'
+FAVORITE=$(val .id)
+check FAV-02 "Favoritar produto esgotado" 201 POST /clients/2/favorites '{"productId":4}'
+check FAV-03 "Favoritar o mesmo produto" 409 POST /clients/2/favorites '{"productId":1}'
+check FAV-04 "Produto inexistente" 404 POST /clients/2/favorites '{"productId":999}'
+check FAV-05 "Cliente inativo" 400 POST "/clients/$CARLA/favorites" '{"productId":1}'
+check FAV-06 "Listar" 200 GET /clients/2/favorites
+expect FAV-07 "Favoritos com o resumo do produto e a avaliação (F9)" '.page.totalElements == 2 and (.content[0].product | has("averageRating"))'
+check FAV-08 "Favorito de outro cliente" 404 DELETE "/clients/3/favorites/$FAVORITE"
+check FAV-09 "Remover" 204 DELETE "/clients/2/favorites/$FAVORITE"
+
+# formas de pagamento
+
+section "Formas de pagamento salvas"
+
+check FPG-01 "Salvar cartão de crédito" 201 POST /clients/2/payment-methods '{"type":"CREDIT_CARD","nickname":"Visa","data":"4111-1111-1111-1111"}'
+CARD=$(val .id)
+expect FPG-02 "Só os 4 últimos dígitos são guardados" '.maskedData == "**** 1111"'
+check FPG-03 "Salvar chave PIX" 201 POST /clients/2/payment-methods '{"type":"PIX","nickname":"Chave","data":"ana@email.com"}'
+expect FPG-04 "Chave PIX mascarada" '.maskedData == "ana***com"'
+check FPG-05 "Cartão que não passa no Luhn" 400 POST /clients/2/payment-methods '{"type":"CREDIT_CARD","nickname":"Ruim","data":"4111111111111112"}'
+check FPG-06 "Cliente inativo" 400 POST "/clients/$CARLA/payment-methods" '{"type":"PIX","nickname":"x","data":"chavepix123"}'
+check FPG-07 "Alterar o apelido" 200 PUT "/clients/2/payment-methods/$CARD" '{"nickname":"Visa Black"}'
+check FPG-08 "Tentar alterar o número do cartão" 400 PUT "/clients/2/payment-methods/$CARD" '{"nickname":"x","data":"5555555555554444"}'
+check FPG-09 "Forma de pagamento de outro cliente" 404 GET "/clients/3/payment-methods/$CARD"
+check FPG-10 "Listar" 200 GET /clients/2/payment-methods
+req POST /clients/3/payment-methods '{"type":"CREDIT_CARD","nickname":"Master","data":"5555555555554444"}'
+BRUNO_CARD=$(val .id)
+
+# carrinho
+
+section "Carrinho"
+
+check CAR-01 "Primeiro acesso cria o carrinho" 200 GET /clients/2/cart
+expect CAR-02 "Carrinho novo vazio" '(.items | length) == 0 and .total == 0'
+check CAR-03 "Adicionar item" 201 POST /clients/2/cart/items '{"productId":5,"quantity":1}'
+ITEM=$(val .id)
+check CAR-04 "Adicionar o mesmo produto" 201 POST /clients/2/cart/items '{"productId":5,"quantity":2}'
+expect CAR-05 "Quantidade somada na mesma linha" ".id == $ITEM and .quantity == 3"
+check CAR-06 "Produto esgotado" 400 POST /clients/2/cart/items '{"productId":4,"quantity":1}'
+check CAR-07 "Produto inativo" 400 POST /clients/2/cart/items '{"productId":6,"quantity":1}'
+check CAR-08 "Produto inexistente" 404 POST /clients/2/cart/items '{"productId":999,"quantity":1}'
+check CAR-09 "Quantidade zero" 400 POST /clients/2/cart/items '{"productId":1,"quantity":0}'
+check CAR-10 "Soma acima de 99" 400 POST /clients/2/cart/items '{"productId":5,"quantity":97}'
+check CAR-11 "Cliente inativo" 400 POST "/clients/$CARLA/cart/items" '{"productId":5,"quantity":1}'
+check CAR-12 "Ver o carrinho" 200 GET /clients/2/cart
+expect CAR-13 "Total com o preço atual" '.totalQuantity == 3 and .total == 1350000'
+check CAR-14 "Alterar a quantidade" 200 PUT "/clients/2/cart/items/$ITEM" '{"quantity":1}'
+check CAR-15 "Item de outro cliente" 404 PUT "/clients/3/cart/items/$ITEM" '{"quantity":1}'
+check CAR-16 "Remover item" 204 DELETE "/clients/2/cart/items/$ITEM"
+req POST /clients/2/cart/items '{"productId":2,"quantity":1}'
+check CAR-17 "Esvaziar" 204 DELETE /clients/2/cart
+check CAR-18 "Carrinho depois de esvaziar" 200 GET /clients/2/cart
+expect CAR-19 "Sem itens" '(.items | length) == 0'
+
+# cupons
+
+section "Cupons"
+
+check CUP-01 "Listar" 200 GET /coupons
+check CUP-02 "Filtrar por código, ativo e data" 200 GET "/coupons?code=ace&active=true&validOn=$(date +%F)"
+expect CUP-03 "Filtro devolve o ACE10" '.page.totalElements == 1 and .content[0].code == "ACE10"'
+check CUP-04 "Simular cupom percentual" 200 GET "/coupons/validate?code=ace10&subtotal=1000"
+expect CUP-05 "10% de 1000" '.discount == 100 and .total == 900'
+check CUP-06 "Simular cupom fixo maior que o subtotal" 200 GET "/coupons/validate?code=MENOS5000&subtotal=3000"
+expect CUP-07 "Desconto limitado ao subtotal" '.discount == 3000 and .total == 0'
+check CUP-08 "Cupom expirado" 400 GET "/coupons/validate?code=BLACK2025&subtotal=1000"
+check CUP-09 "Cupom inexistente" 400 GET "/coupons/validate?code=NADA&subtotal=1000"
+check CUP-10 "Subtotal negativo" 400 GET "/coupons/validate?code=ACE10&subtotal=-1"
+check CUP-11 "Criar" 201 POST /coupons '{"code":"teste1","type":"PERCENTAGE","value":50,"startDate":"2026-01-01","expirationDate":"2030-12-31","maxUsage":1}'
+COUPON=$(val .id)
+expect CUP-12 "Código salvo em maiúsculas" '.code == "TESTE1"'
+check CUP-13 "Código repetido" 409 POST /coupons '{"code":"TESTE1","type":"PERCENTAGE","value":50,"startDate":"2026-01-01","expirationDate":"2030-12-31","maxUsage":1}'
+check CUP-14 "Percentual acima de 100" 400 POST /coupons '{"code":"PCT200","type":"PERCENTAGE","value":200,"startDate":"2026-01-01","expirationDate":"2030-12-31","maxUsage":1}'
+check CUP-15 "Expiração antes do início" 400 POST /coupons '{"code":"INVERTIDO","type":"PERCENTAGE","value":5,"startDate":"2030-12-01","expirationDate":"2030-11-01","maxUsage":1}'
+check CUP-16 "Atualizar" 200 PUT "/coupons/$COUPON" '{"code":"TESTE1","type":"PERCENTAGE","value":50,"startDate":"2026-01-01","expirationDate":"2030-12-31","maxUsage":1}'
+req POST /coupons '{"code":"TEMPORARIO","type":"FIXED_VALUE","value":100,"startDate":"2026-01-01","expirationDate":"2030-12-31","maxUsage":5}'
+TEMPORARY=$(val .id)
+check CUP-17 "Desativar" 204 PUT "/coupons/$TEMPORARY/active" 'false'
+check CUP-18 "Cupom desativado não vale" 400 GET "/coupons/validate?code=TEMPORARIO&subtotal=1000"
+check CUP-19 "Excluir cupom nunca usado" 204 DELETE "/coupons/$TEMPORARY"
+req POST /coupons '{"code":"GRATIS","type":"FIXED_VALUE","value":9999999999,"startDate":"2026-01-01","expirationDate":"2030-12-31","maxUsage":5}'
+
+# checkout
+
+section "Checkout"
+
+check PED-01 "Carrinho vazio" 400 POST /clients/2/orders '{"addressId":1}'
+req POST /clients/2/cart/items '{"productId":5,"quantity":2}'
+ITEM_A=$(val .id)
+req POST /clients/2/cart/items '{"productId":2,"quantity":1}'
+check PED-02 "Sem endereço" 400 POST /clients/2/orders '{}'
+check PED-03 "Endereço de outro cliente" 400 POST /clients/2/orders '{"addressId":2}'
+check PED-04 "Cupom inexistente" 400 POST /clients/2/orders '{"addressId":1,"couponCode":"NADA"}'
+check PED-05 "Cupom expirado" 400 POST /clients/2/orders '{"addressId":1,"couponCode":"BLACK2025"}'
+check PED-06 "Item que não é do carrinho" 400 POST /clients/2/orders '{"addressId":1,"cartItemIds":[999]}'
+check PED-07 "Cliente inativo" 400 POST "/clients/$CARLA/orders" '{"addressId":1}'
+check PED-08 "Comprar só um item, com id repetido e cupom (B6)" 201 POST /clients/2/orders "{\"addressId\":1,\"couponCode\":\"ace10\",\"cartItemIds\":[$ITEM_A,$ITEM_A]}"
+ORDER1=$(val .id)
+ORDER1_ITEM=$(val '.items[0].id')
+expect PED-09 "Subtotal, desconto de 10% e total" '.subtotal == 900000 and .discount == 90000 and .total == 810000'
+expect PED-10 "Pedido nasce aguardando pagamento, com o endereço copiado" '.status == "AWAITING_PAYMENT" and (.deliveryAddress | startswith("Av. Brasil, 1500"))'
+expect_location PED-11 "Location aponta para o pedido" "/orders/$ORDER1"
+check PED-12 "Carrinho depois da compra parcial" 200 GET /clients/2/cart
+expect PED-13 "Só o item não comprado continua no carrinho" '[.items[].productId] == [2]'
+check PED-14 "Uso do cupom contado" 200 GET /coupons/1
+expect PED-15 "Um uso" '.currentUsage == 1'
+check PED-16 "Histórico do pedido" 200 GET "/orders/$ORDER1/status-history"
+expect PED-17 "Registro de criação sem administrador" '.content[0].notes == "Pedido criado" and .content[0].changedById == null'
+
+# preço e endereço mudam depois da compra; o pedido não pode mudar
+req PUT /products/5 '{"name":"Ace Spark GT","description":"Esportivo elétrico de entrada","price":999999,"categoryIds":[2,3]}'
+req PUT /clients/2/addresses/1 '{"street":"Rua Nova","number":"9","neighborhood":"Outro","city":"Curitiba","state":"PR","zipCode":"80000-000"}'
+check PED-18 "Pedido depois de mudar preço e endereço" 200 GET "/orders/$ORDER1"
+expect PED-19 "Preço congelado" '.items[0].unitPrice == 450000 and .total == 810000'
+expect PED-20 "Endereço congelado" '.deliveryAddress | startswith("Av. Brasil, 1500")'
+req PUT /products/5 '{"name":"Ace Spark GT","description":"Esportivo elétrico de entrada","price":450000,"categoryIds":[2,3]}'
+check PED-21 "Excluir endereço usado em pedido" 204 DELETE /clients/2/addresses/1
+check PED-22 "Endereço desativado some da lista" 200 GET /clients/2/addresses
+expect PED-23 "Lista sem o endereço" '.page.totalElements == 0'
+check PED-24 "Checkout com endereço desativado" 400 POST /clients/2/orders '{"addressId":1}'
+req POST /clients/2/addresses '{"street":"Av. Brasil","number":"1500","complement":"Ap 12","neighborhood":"Centro","city":"Cascavel","state":"PR","zipCode":"85800-000"}'
+ADDRESS=$(val .id)
+
+check PED-25 "Consultar pedido" 200 GET "/orders/$ORDER1"
+check PED-26 "Pedido inexistente" 404 GET /orders/999
+check PED-27 "Detalhe do pedido pela rota do cliente (F9)" 200 GET "/clients/2/orders/$ORDER1"
+check PED-28 "Pedido de outro cliente pela rota do cliente (F9)" 404 GET "/clients/3/orders/$ORDER1"
+check PED-29 "Histórico de pedidos do cliente" 200 GET /clients/2/orders
+expect PED-30 "Um pedido no histórico" '.page.totalElements == 1'
+check PED-31 "Listagem administrativa com filtros" 200 GET "/orders?clientId=2&status=AWAITING_PAYMENT&from=$(date +%F)&to=$(date +%F)"
+expect PED-32 "Filtros encontram o pedido" ".content[0].id == $ORDER1"
+check PED-33 "Data inválida no filtro" 400 GET "/orders?from=ontem"
+
+# pagamentos
+
+section "Pagamentos"
+
+check PAG-01 "Sem forma de pagamento" 400 POST "/orders/$ORDER1/payments" '{}'
+check PAG-02 "Cartão sem número" 400 POST "/orders/$ORDER1/payments" '{"method":"CREDIT_CARD"}'
+check PAG-03 "Cartão inválido fica registrado como recusado" 201 POST "/orders/$ORDER1/payments" '{"method":"CREDIT_CARD","cardNumber":"4111111111111112"}'
+expect PAG-04 "Pagamento recusado" '.status == "DECLINED" and .amount == 810000'
+check PAG-05 "Cartão salvo de outro cliente" 400 POST "/orders/$ORDER1/payments" "{\"method\":\"CREDIT_CARD\",\"savedPaymentMethodId\":$BRUNO_CARD}"
+check PAG-06 "Cartão salvo de tipo diferente" 400 POST "/orders/$ORDER1/payments" "{\"method\":\"DEBIT_CARD\",\"savedPaymentMethodId\":$CARD}"
+check PAG-07 "Pedido inexistente" 404 POST /orders/999/payments '{"method":"PIX"}'
+check PAG-08 "Cartão válido" 201 POST "/orders/$ORDER1/payments" '{"method":"CREDIT_CARD","cardNumber":"4111 1111 1111 1111"}'
+PAYMENT1=$(val .id)
+expect PAG-09 "Pagamento aprovado" '.status == "APPROVED"'
+expect_location PAG-10 "Location aponta para o pagamento" "/payments/$PAYMENT1"
+check PAG-11 "Pedido depois do pagamento aprovado" 200 GET "/orders/$ORDER1"
+expect PAG-12 "Pedido pago automaticamente" '.status == "PAID"'
+check PAG-13 "Pagar pedido já pago" 400 POST "/orders/$ORDER1/payments" '{"method":"PIX"}'
+check PAG-14 "Tentativas de pagamento do pedido" 200 GET "/orders/$ORDER1/payments"
+expect PAG-15 "Duas tentativas registradas" '.page.totalElements == 2'
+check PAG-16 "Histórico do pagamento" 200 GET "/payments/$PAYMENT1/status-history"
+check PAG-17 "Confirmar pagamento que não é PIX" 400 POST "/payments/$PAYMENT1/confirm"
+
+# pedido 2: o item que sobrou no carrinho, com o cupom de um uso só, pago com PIX
+check PAG-18 "Checkout com cupom de 50%" 201 POST /clients/2/orders "{\"addressId\":$ADDRESS,\"couponCode\":\"TESTE1\"}"
+ORDER2=$(val .id)
+ORDER2_ITEM=$(val '.items[0].id')
+expect PAG-19 "Desconto de 50%" '.subtotal == 890000 and .total == 445000'
+check PAG-20 "Pagar com PIX" 201 POST "/orders/$ORDER2/payments" '{"method":"PIX"}'
+PIX=$(val .id)
+expect PAG-21 "PIX pendente com código copia e cola" '.status == "PENDING" and (.transactionCode | startswith("000201"))'
+check PAG-22 "Outra tentativa com PIX pendente" 400 POST "/orders/$ORDER2/payments" '{"method":"CREDIT_CARD","cardNumber":"4111111111111111"}'
+check PAG-23 "Administrador não marca como pago à mão (B2)" 400 PUT "/orders/$ORDER2/status" '{"status":"PAID","adminId":1,"notes":"manual"}'
+check PAG-24 "Confirmar o PIX" 200 POST "/payments/$PIX/confirm"
+expect PAG-25 "PIX aprovado" '.status == "APPROVED"'
+check PAG-26 "Pedido depois do PIX confirmado" 200 GET "/orders/$ORDER2"
+expect PAG-27 "Pedido pago" '.status == "PAID"'
+check PAG-28 "Confirmar o mesmo PIX de novo" 400 POST "/payments/$PIX/confirm"
+
+# pedido 3: cupom esgotado, cartão salvo e cancelamento com estorno
+req POST /clients/2/cart/items '{"productId":1,"quantity":1}'
+check PAG-29 "Cupom que atingiu o limite de usos" 400 POST /clients/2/orders "{\"addressId\":$ADDRESS,\"couponCode\":\"TESTE1\"}"
+check PAG-30 "Checkout com cupom de valor fixo" 201 POST /clients/2/orders "{\"addressId\":$ADDRESS,\"couponCode\":\"MENOS5000\"}"
+ORDER3=$(val .id)
+expect PAG-31 "Desconto fixo" '.discount == 5000 and .total == 3495000'
+check PAG-32 "Pagar com cartão salvo" 201 POST "/orders/$ORDER3/payments" "{\"method\":\"CREDIT_CARD\",\"savedPaymentMethodId\":$CARD}"
+PAYMENT3=$(val .id)
+expect PAG-33 "Aprovado com a forma salva" ".status == \"APPROVED\" and .savedPaymentMethodId == $CARD"
+check PAG-34 "Excluir forma de pagamento já usada" 400 DELETE "/clients/2/payment-methods/$CARD"
+check PAG-35 "Administrador cancela pedido pago" 200 PUT "/orders/$ORDER3/status" '{"status":"CANCELLED","adminId":1,"notes":"Arrependimento"}'
+check PAG-36 "Pagamento do pedido cancelado" 200 GET "/payments/$PAYMENT3"
+expect PAG-37 "Pagamento estornado" '.status == "REFUNDED"'
+check PAG-38 "Cupom do pedido cancelado" 200 GET /coupons/2
+expect PAG-39 "Uso do cupom devolvido" '.currentUsage == 0'
+check PAG-40 "Pagar pedido cancelado" 400 POST "/orders/$ORDER3/payments" '{"method":"PIX"}'
+
+# pedido 4: o cliente desiste do PIX e depois cancela o próprio pedido
+req POST /clients/2/cart/items '{"productId":5,"quantity":1}'
+req POST /clients/2/orders "{\"addressId\":$ADDRESS,\"couponCode\":\"ACE10\"}"
+ORDER4=$(val .id)
+req POST "/orders/$ORDER4/payments" '{"method":"PIX"}'
+PIX4=$(val .id)
+check PAG-41 "Cancelar PIX pendente (F8)" 200 POST "/payments/$PIX4/cancel"
+expect PAG-42 "PIX cancelado fica recusado (F8)" '.status == "DECLINED"'
+check PAG-43 "Cancelar PIX que não está pendente (F8)" 400 POST "/payments/$PIX4/cancel"
+check PAG-44 "Nova tentativa liberada depois de cancelar o PIX (F8)" 201 POST "/orders/$ORDER4/payments" '{"method":"CREDIT_CARD","cardNumber":"4111111111111112"}'
+check PAG-45 "Outro cliente tenta cancelar o pedido (F10)" 404 POST "/clients/3/orders/$ORDER4/cancel"
+check PAG-46 "Cliente cancela o próprio pedido (F10)" 200 POST "/clients/2/orders/$ORDER4/cancel"
+expect PAG-47 "Pedido cancelado (F10)" '.status == "CANCELLED"'
+check PAG-48 "Cupom depois do cancelamento pelo cliente" 200 GET /coupons/1
+expect PAG-49 "Uso devolvido (resta o do pedido 1)" '.currentUsage == 1'
+check PAG-50 "Cliente tenta cancelar pedido já pago (F10)" 400 POST "/clients/2/orders/$ORDER1/cancel"
+
+# pedido 5: PIX pendente é recusado quando o pedido é cancelado
+req POST /clients/3/cart/items '{"productId":2,"quantity":1}'
+req POST /clients/3/orders '{"addressId":2}'
+ORDER5=$(val .id)
+req POST "/orders/$ORDER5/payments" '{"method":"PIX"}'
+PIX5=$(val .id)
+check PAG-51 "Cancelar pedido com PIX pendente (F10)" 200 POST "/clients/3/orders/$ORDER5/cancel"
+check PAG-52 "PIX do pedido cancelado" 200 GET "/payments/$PIX5"
+expect PAG-53 "PIX pendente recusado" '.status == "DECLINED"'
+
+# pedido 6: cupom cobre o valor inteiro
+req POST /clients/2/cart/items '{"productId":5,"quantity":1}'
+check PAG-54 "Checkout com total zero" 201 POST /clients/2/orders "{\"addressId\":$ADDRESS,\"couponCode\":\"GRATIS\"}"
+ORDER6=$(val .id)
+expect PAG-55 "Pedido sem valor a pagar já sai pago (B10)" '.total == 0 and .status == "PAID"'
+
+# status do pedido
+
+section "Status do pedido"
+
+check STA-01 "Pago direto para entregue" 400 PUT "/orders/$ORDER1/status" '{"status":"DELIVERED","adminId":1,"notes":"x"}'
+check STA-02 "Sem administrador" 400 PUT "/orders/$ORDER1/status" '{"status":"SHIPPED","notes":"x"}'
+check STA-03 "Pago para enviado" 200 PUT "/orders/$ORDER1/status" '{"status":"SHIPPED","adminId":1,"notes":"Enviado"}'
+check STA-04 "Enviado para cancelado" 400 PUT "/orders/$ORDER1/status" '{"status":"CANCELLED","adminId":1,"notes":"x"}'
+check STA-05 "Avaliar antes da entrega" 400 POST "/order-items/$ORDER1_ITEM/review" '{"rating":5}'
+check STA-06 "Enviado para entregue" 200 PUT "/orders/$ORDER1/status" '{"status":"DELIVERED","adminId":1,"notes":"Entregue"}'
+check STA-07 "Reabrir pedido cancelado" 400 PUT "/orders/$ORDER3/status" '{"status":"AWAITING_PAYMENT","adminId":1,"notes":"x"}'
+check STA-08 "Histórico completo do pedido" 200 GET "/orders/$ORDER1/status-history"
+expect STA-09 "Quatro registros: criado, pago, enviado, entregue" '.page.totalElements == 4'
+
+# produto que fica indisponível depois de entrar no carrinho
+req POST /clients/3/cart/items '{"productId":3,"quantity":1}'
+req PUT /products/3/status '{"status":"OUT_OF_STOCK","adminId":1,"notes":"Esgotou"}'
+check STA-10 "Carrinho com produto que esgotou" 200 GET /clients/3/cart
+expect STA-11 "Carrinho mostra o novo status" '.items[0].productStatus == "OUT_OF_STOCK"'
+check STA-12 "Checkout com item indisponível" 400 POST /clients/3/orders '{"addressId":2}'
+req PUT /products/3/status '{"status":"ACTIVE","adminId":1,"notes":"Voltou"}'
+check STA-13 "Checkout depois que o produto volta" 201 POST /clients/3/orders '{"addressId":2}'
+
+# avaliações
+
+section "Avaliações"
+
+check AVA-01 "Avaliar item de pedido entregue" 201 POST "/order-items/$ORDER1_ITEM/review" '{"rating":5,"comment":"Excelente"}'
+REVIEW=$(val .id)
+expect_location AVA-02 "Location aponta para a avaliação" "/reviews/$REVIEW"
+check AVA-03 "Avaliar o mesmo item de novo" 409 POST "/order-items/$ORDER1_ITEM/review" '{"rating":4}'
+check AVA-04 "Nota acima de 5" 400 POST "/order-items/$ORDER1_ITEM/review" '{"rating":6}'
+check AVA-05 "Item de pedido ainda não entregue" 400 POST "/order-items/$ORDER2_ITEM/review" '{"rating":3}'
+check AVA-06 "Item inexistente" 404 POST /order-items/999/review '{"rating":3}'
+check AVA-07 "Avaliações do produto" 200 GET /products/5/reviews
+expect AVA-08 "Lista com a média" '.averageRating == 5 and .reviews.page.totalElements == 1'
+check AVA-09 "Produto avaliado" 200 GET /products/5
+expect AVA-10 "Produto traz a média e a quantidade (F9)" '.averageRating == 5 and .reviewCount == 1'
+check AVA-11 "Catálogo resumido com avaliação" 200 GET "/products?summary&name=spark"
+expect AVA-12 "Resumo traz a média e a quantidade (F9)" '.content[0].averageRating == 5 and .content[0].reviewCount == 1'
+check AVA-13 "Pedido com item avaliado" 200 GET "/orders/$ORDER1"
+expect AVA-14 "Item do pedido aponta para a avaliação (F9)" ".items[0].reviewId == $REVIEW"
+check AVA-15 "Pedido com item não avaliado" 200 GET "/orders/$ORDER2"
+expect AVA-16 "Item sem avaliação vem nulo (F9)" '.items[0].reviewId == null'
+check AVA-17 "Editar avaliação" 200 PUT "/reviews/$REVIEW" '{"rating":4,"comment":"Muito bom"}'
+check AVA-18 "Média depois da edição" 200 GET /products/5/reviews
+expect AVA-19 "Média recalculada" '.averageRating == 4'
+check AVA-20 "Produto sem avaliações" 200 GET /products/1/reviews
+expect AVA-21 "Média nula e lista vazia" '.averageRating == null and .reviews.page.totalElements == 0'
+
+# relatórios
+
+section "Relatórios de vendas"
+
+# vendidos: pedido 1 (entregue, 810.000), pedido 2 (pago, 445.000) e pedido 6 (pago, 0)
+# ficam de fora: pedidos 3, 4 e 5 (cancelados) e o último do Bruno (aguardando pagamento)
+check REL-01 "Vendas por dia" 200 GET /reports/sales/by-day
+expect REL-02 "Três pedidos vendidos, total com desconto" 'length == 1 and .[0].orders == 3 and .[0].total == 1255000'
+check REL-03 "Vendas por produto" 200 GET /reports/sales/by-product
+expect REL-04 "Produto 5: 3 unidades, sem desconto" '(map(select(.productId == 5))[0]) | .quantity == 3 and .total == 1350000'
+expect REL-05 "Produto 2: 1 unidade" '(map(select(.productId == 2))[0]) | .quantity == 1 and .total == 890000'
+check REL-06 "Vendas por categoria" 200 GET /reports/sales/by-category
+expect REL-07 "Elétricos soma os dois produtos" '(map(select(.categoryId == 2))[0]) | .quantity == 4 and .total == 2240000'
+check REL-08 "Período sem vendas" 200 GET "/reports/sales/by-day?from=2025-01-01&to=2025-01-31"
+expect REL-09 "Lista vazia" 'length == 0'
+check REL-10 "Período invertido" 400 GET "/reports/sales/by-product?from=2026-11-30&to=2026-11-01"
+check REL-11 "Data inválida" 400 GET "/reports/sales/by-day?from=abc"
+
+# exclusões com vínculo
+
+section "Exclusões com vínculo"
+
+check EXC-01 "Excluir cupom usado em pedido" 400 DELETE /coupons/1
+check EXC-02 "Excluir produto que está em pedido" 400 DELETE /products/5
+check EXC-03 "Excluir cliente com pedidos" 400 DELETE /clients/2
+check EXC-04 "Dados do cliente continuam lá depois da tentativa" 200 GET /clients/2/payment-methods
+expect EXC-05 "Nada foi apagado pela metade" '.page.totalElements == 2'
+check EXC-06 "Excluir avaliação" 204 DELETE "/reviews/$REVIEW"
+check EXC-07 "Avaliação excluída" 404 GET "/reviews/$REVIEW"
+
+# resultado
+
+reset_db
+
+TOTAL=$((PASS + FAIL))
+echo
+echo "Resultado: $PASS de $TOTAL verificações passaram."
+if [ "$FAIL" -gt 0 ]; then
+    echo "Falharam: ${FAILED[*]}"
+fi
+
+if [ -n "$REPORT" ]; then
+    {
+        echo "# Ace Motors — Checklist de validação"
+        echo
+        echo "> **Escopo deste documento:** lista de verificações de todas as funcionalidades da API, com o resultado da última execução."
+        echo ">"
+        echo "> Este arquivo é **gerado** pelo \`scripts/checklist.sh --report\`. Não edite à mão: altere o script e rode de novo."
+        echo
+        echo "## Como rodar"
+        echo
+        echo "1. \`docker compose up -d\` (MySQL) e \`./mvnw spring-boot:run\` (API em \`localhost:8080\`)."
+        echo "2. \`scripts/checklist.sh\` mostra o resultado no terminal; com \`--report <arquivo>\` também grava este documento."
+        echo
+        echo "O script limpa o banco no início e no fim, deixando só os dados de exemplo. Os códigos entre parênteses (ex: B2, F9) apontam para os itens de \`06-problemas-e-pendencias.md\`. Login, recuperação e troca de senha (F1 a F3) não entram aqui: ficam para o checkpoint 3."
+        echo
+        echo "## Última execução"
+        echo
+        echo "| Data | Commit | Verificações | Passaram | Falharam |"
+        echo "|---|---|---|---|---|"
+        echo "| $(date '+%Y-%m-%d %H:%M') | \`$(git rev-parse --short HEAD)\` ($(git rev-parse --abbrev-ref HEAD)) | $TOTAL | $PASS | $FAIL |"
+        if [ "$FAIL" -gt 0 ]; then
+            echo
+            echo "**Falharam:** ${FAILED[*]}"
+        fi
+        echo
+        echo "## Verificações"
+        cat "$ROWS"
+    } > "$REPORT"
+    echo "Relatório gravado em $REPORT"
+fi
+
+rm -rf "$TMP"
+[ "$FAIL" -eq 0 ]
