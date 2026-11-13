@@ -9,4 +9,9 @@ public interface CategoryRepository extends JpaRepository<Category, Long> {
 
     // Busca por parte do nome, sem diferenciar maiúsculas/minúsculas
     Page<Category> findByNameContainingIgnoreCase(String name, Pageable pageable);
+
+    boolean existsByNameIgnoreCase(String name);
+
+    // Mesmo nome, mas em outra categoria (usado na atualização)
+    boolean existsByNameIgnoreCaseAndIdNot(String name, Long id);
 }

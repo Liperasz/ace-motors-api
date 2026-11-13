@@ -3,9 +3,11 @@ package io.github.liperasz.acemotors.service;
 import io.github.liperasz.acemotors.dto.category.CategoryRequest;
 import io.github.liperasz.acemotors.entity.Category;
 import io.github.liperasz.acemotors.repository.CategoryRepository;
+import io.github.liperasz.acemotors.service.exception.BusinessException;
 import io.github.liperasz.acemotors.service.exception.ResourceNotFoundException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -30,6 +32,8 @@ public class CategoryService {
 
     @Transactional
     public Category create(CategoryRequest request) {
+        validateUniqueName(request.name(), null);
+
         Category category = new Category();
         copyToEntity(request, category);
         return categoryRepository.save(category);
@@ -38,6 +42,8 @@ public class CategoryService {
     @Transactional
     public Category update(Long id, CategoryRequest request) {
         Category category = findById(id);
+        validateUniqueName(request.name(), id);
+
         copyToEntity(request, category);
         return categoryRepository.save(category);
     }
@@ -49,6 +55,19 @@ public class CategoryService {
         categoryRepository.delete(category);
         // flush força o banco a validar as FKs aqui (ex: categoria ainda ligada a produtos)
         categoryRepository.flush();
+    }
+
+    // Duas categorias com o mesmo nome virariam duas opções iguais no filtro do catálogo.
+    // id = null na criação; na atualização é o id da categoria que está sendo alterada
+    private void validateUniqueName(String name, Long id) {
+        boolean inUse = id == null
+                ? categoryRepository.existsByNameIgnoreCase(name)
+                : categoryRepository.existsByNameIgnoreCaseAndIdNot(name, id);
+
+        if (inUse) {
+            throw new BusinessException("category.name-in-use", "Categoria " + name + " já existe",
+                    HttpStatus.CONFLICT);
+        }
     }
 
     private void copyToEntity(CategoryRequest request, Category category) {
