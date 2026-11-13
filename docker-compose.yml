@@ -10,6 +10,31 @@ services:
       - "3306:3306"
     volumes:
       - mysql_data:/var/lib/mysql
+    # a API em container só sobe depois que o banco aceita conexões
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost -u$$MYSQL_USER -p$$MYSQL_PASSWORD"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  # API em container, para a apresentação (RNF06). Só sobe com: docker compose --profile full up -d --build
+  # No dia a dia a API roda fora do container (./mvnw spring-boot:run) e "docker compose up -d" sobe só o MySQL
+  api:
+    build: .
+    profiles: ["full"]
+    env_file: .env
+    environment:
+      DB_HOST: mysql
+      DB_PORT: 3306
+      UPLOAD_DIR: /app/uploads
+    ports:
+      - "8080:8080"
+    volumes:
+      - uploads_data:/app/uploads
+    depends_on:
+      mysql:
+        condition: service_healthy
 
 volumes:
   mysql_data:
+  uploads_data:
