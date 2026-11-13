@@ -46,11 +46,23 @@ public class ProductService {
     }
 
     public Page<Product> filter(ProductFilter filter, Pageable pageable) {
+        validateSort(pageable);
         return productRepository.filter(filter, pageable);
     }
 
     public Page<ProductSummary> summarize(ProductFilter filter, Pageable pageable) {
+        validateSort(pageable);
         return productRepository.summarize(filter, pageable);
+    }
+
+    // Ordenar pelas categorias faria um join que repete o produto, uma vez para cada categoria dele
+    private void validateSort(Pageable pageable) {
+        boolean sortsByCategory = pageable.getSort().stream()
+                .anyMatch(order -> order.getProperty().startsWith("categories"));
+
+        if (sortsByCategory) {
+            throw new BusinessException("parameter.invalid", "Não é possível ordenar produtos por categoria");
+        }
     }
 
     public Product findById(Long id) {
