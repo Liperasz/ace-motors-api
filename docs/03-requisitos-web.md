@@ -23,7 +23,7 @@
 
 | ID | Requisito |
 |---|---|
-| RF-W01 | Tela de **catálogo de produtos**, com busca e filtros (categoria, faixa de preço, tipo de tecnologia). |
+| RF-W01 | Tela de **catálogo de produtos**, com busca e filtros (categoria, faixa de preço, tipo de tecnologia). *O tipo de tecnologia é uma categoria na API (ver RF01 em `02-requisitos-api.md`).* |
 | RF-W02 | Tela de **detalhe do produto**, incluindo exibição das **avaliações** feitas por outros clientes e opção de o cliente logado avaliar o produto. |
 | RF-W03 | Fluxo de **cadastro e login** de clientes. |
 | RF-W04 | Fluxo de **recuperação de senha** (solicitação de token/link de recuperação). |
