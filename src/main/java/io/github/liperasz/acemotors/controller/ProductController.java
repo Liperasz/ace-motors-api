@@ -1,10 +1,12 @@
 package io.github.liperasz.acemotors.controller;
 
 import io.github.liperasz.acemotors.dto.product.*;
+import io.github.liperasz.acemotors.dto.review.ProductRating;
 import io.github.liperasz.acemotors.entity.Product;
 import io.github.liperasz.acemotors.event.ResourceCreatedEvent;
 import io.github.liperasz.acemotors.repository.filter.ProductFilter;
 import io.github.liperasz.acemotors.service.ProductService;
+import io.github.liperasz.acemotors.service.ReviewService;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import org.springframework.context.ApplicationEventPublisher;
@@ -16,34 +18,48 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.util.Map;
+
 @RestController
 @RequestMapping("/products")
 public class ProductController {
 
     private final ProductService productService;
 
+    private final ReviewService reviewService;
+
     private final ApplicationEventPublisher publisher;
 
-    public ProductController (ProductService productService, ApplicationEventPublisher publisher) {
+    public ProductController (ProductService productService, ReviewService reviewService,
+                              ApplicationEventPublisher publisher) {
         this.productService = productService;
+        this.reviewService = reviewService;
         this.publisher = publisher;
     }
 
     // GET /products?name=&minPrice=&maxPrice=&categoryId=&status=&page=&size=&sort=
     @GetMapping
     public Page<ProductResponse> filter(ProductFilter filter, Pageable pageable) {
-        return productService.filter(filter, pageable).map(ProductResponse::from);
+        Page<Product> products = productService.filter(filter, pageable);
+
+        // As avaliações dos produtos da página vêm em uma consulta só
+        Map<Long, ProductRating> ratings = reviewService.ratingsOf(products.map(Product::getId).getContent());
+
+        return products.map(product -> ProductResponse.from(product, ratings.get(product.getId())));
     }
 
     // GET /products?summary -> mesmos filtros, resposta resumida para o catálogo
     @GetMapping(params = "summary")
     public Page<ProductSummary> summarize(ProductFilter filter, Pageable pageable) {
-        return productService.summarize(filter, pageable);
+        Page<ProductSummary> products = productService.summarize(filter, pageable);
+        Map<Long, ProductRating> ratings = reviewService.ratingsOf(products.map(ProductSummary::id).getContent());
+
+        return products.map(product -> product.withRating(ratings.get(product.id())));
     }
 
     @GetMapping("/{id}")
     public ProductResponse findById(@PathVariable Long id) {
-        return ProductResponse.from(productService.findById(id));
+        return toResponse(productService.findById(id));
     }
 
     @PostMapping
@@ -51,12 +67,12 @@ public class ProductController {
                                                   HttpServletResponse response) {
         Product product = productService.create(request);
         publisher.publishEvent(new ResourceCreatedEvent(this, response, product.getId()));
-        return ResponseEntity.status(HttpStatus.CREATED).body(ProductResponse.from(product));
+        return ResponseEntity.status(HttpStatus.CREATED).body(toResponse(product));
     }
 
     @PutMapping("/{id}")
     public ProductResponse update(@PathVariable Long id, @Valid @RequestBody ProductRequest request) {
-        return ProductResponse.from(productService.update(id, request));
+        return toResponse(productService.update(id, request));
     }
 
     @DeleteMapping("/{id}")
@@ -68,7 +84,7 @@ public class ProductController {
     // Atualização parcial: só o status
     @PutMapping("/{id}/status")
     public ProductResponse changeStatus(@PathVariable Long id, @Valid @RequestBody ProductStatusRequest request) {
-        return ProductResponse.from(productService.changeStatus(id, request));
+        return toResponse(productService.changeStatus(id, request));
     }
 
     @GetMapping("/{id}/status-history")
@@ -79,12 +95,17 @@ public class ProductController {
     // Upload da imagem (multipart/form-data, campo "file", só WebP)
     @PostMapping(path = "/{id}/image", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ProductResponse updateImage(@PathVariable Long id, @RequestParam MultipartFile file) {
-        return ProductResponse.from(productService.updateImage(id, file));
+        return toResponse(productService.updateImage(id, file));
     }
 
     @DeleteMapping("/{id}/image")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void removeImage(@PathVariable Long id) {
         productService.removeImage(id);
+    }
+
+    // Produto com a média e a quantidade das avaliações
+    private ProductResponse toResponse(Product product) {
+        return ProductResponse.from(product, reviewService.ratingOf(product.getId()));
     }
 }

@@ -1,10 +1,14 @@
 package io.github.liperasz.acemotors.repository;
 
+import io.github.liperasz.acemotors.dto.review.ProductRating;
 import io.github.liperasz.acemotors.entity.Review;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
+
+import java.util.Collection;
+import java.util.List;
 
 public interface ReviewRepository extends JpaRepository<Review, Long> {
 
@@ -16,4 +20,15 @@ public interface ReviewRepository extends JpaRepository<Review, Long> {
     // Média das notas de um produto (null se ainda não tem avaliação)
     @Query("select avg(r.rating) from Review r where r.orderItem.product.id = :productId")
     Double averageRating(Long productId);
+
+    // Média e quantidade de avaliações de vários produtos em uma consulta só
+    // (produto sem avaliação não aparece no resultado)
+    @Query("""
+            select new io.github.liperasz.acemotors.dto.review.ProductRating(
+                r.orderItem.product.id, avg(r.rating), count(r))
+            from Review r
+            where r.orderItem.product.id in :productIds
+            group by r.orderItem.product.id
+            """)
+    List<ProductRating> findRatings(Collection<Long> productIds);
 }
