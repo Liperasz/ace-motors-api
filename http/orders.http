@@ -29,7 +29,8 @@ GET {{baseUrl}}/orders?clientId=&status=AWAITING_PAYMENT&from=2026-11-01&to=2026
 ### Detalhe do pedido (itens com o preço da época e endereço do momento da compra)
 GET {{baseUrl}}/orders/1
 
-### Mudar status (AWAITING_PAYMENT -> PAID|CANCELLED, PAID -> SHIPPED|CANCELLED, SHIPPED -> DELIVERED)
+### Mudar status (AWAITING_PAYMENT -> CANCELLED, PAID -> SHIPPED|CANCELLED, SHIPPED -> DELIVERED)
+### PAID não é aceito aqui: o pedido só fica pago por um pagamento aprovado
 PUT {{baseUrl}}/orders/1/status
 Content-Type: application/json
 
