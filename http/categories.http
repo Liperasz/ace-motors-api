@@ -33,6 +33,14 @@ Content-Type: application/json
   "name": ""
 }
 
+### ERRO: nome repetido (sem diferenciar maiúsculas) -> 409
+POST {{baseUrl}}/categories
+Content-Type: application/json
+
+{
+  "name": "hipercarros"
+}
+
 ### ERRO: atributo desconhecido -> 400
 POST {{baseUrl}}/categories
 Content-Type: application/json
