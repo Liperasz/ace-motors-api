@@ -3,7 +3,7 @@ package io.github.liperasz.acemotors.dto.order;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
-import java.util.List;
+import java.util.Set;
 
 // Finalização da compra (POST /clients/{clientId}/orders)
 public record CheckoutRequest(
@@ -16,7 +16,7 @@ public record CheckoutRequest(
         @Size(max = 30)
         String couponCode,
 
-        // Opcional: itens do carrinho a comprar. Vazio/ausente = compra o carrinho inteiro
-        List<Long> cartItemIds
+        // Opcional: itens do carrinho a comprar (id repetido conta uma vez). Vazio/ausente = compra o carrinho inteiro
+        Set<Long> cartItemIds
 ) {
 }
