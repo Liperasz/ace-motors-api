@@ -1,5 +1,6 @@
 package io.github.liperasz.acemotors.service;
 
+import io.github.liperasz.acemotors.dto.review.ProductRating;
 import io.github.liperasz.acemotors.dto.review.ReviewRequest;
 import io.github.liperasz.acemotors.entity.OrderItem;
 import io.github.liperasz.acemotors.entity.Review;
@@ -13,6 +14,11 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 
 // Avaliação (RF09): feita sobre um item de pedido, garantindo que o cliente realmente comprou o produto
 @Service
@@ -46,6 +52,22 @@ public class ReviewService {
 
     public Double averageRating(Long productId) {
         return reviewRepository.averageRating(productId);
+    }
+
+    // Avaliação resumida de cada produto pedido (usada nas listagens do catálogo e dos favoritos).
+    // Todo id recebido volta no mapa, mesmo que o produto ainda não tenha avaliações
+    public Map<Long, ProductRating> ratingsOf(Collection<Long> productIds) {
+        Map<Long, ProductRating> ratings = new HashMap<>();
+        productIds.forEach(id -> ratings.put(id, ProductRating.empty(id)));
+
+        reviewRepository.findRatings(productIds)
+                .forEach(rating -> ratings.put(rating.productId(), rating));
+
+        return ratings;
+    }
+
+    public ProductRating ratingOf(Long productId) {
+        return ratingsOf(List.of(productId)).get(productId);
     }
 
     // Só avalia: item de pedido ENTREGUE, de cliente ativo, uma única vez

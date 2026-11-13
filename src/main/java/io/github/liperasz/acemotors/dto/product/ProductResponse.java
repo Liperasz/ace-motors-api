@@ -1,6 +1,7 @@
 package io.github.liperasz.acemotors.dto.product;
 
 import io.github.liperasz.acemotors.dto.category.CategoryResponse;
+import io.github.liperasz.acemotors.dto.review.ProductRating;
 import io.github.liperasz.acemotors.entity.Product;
 import io.github.liperasz.acemotors.enums.ProductStatus;
 
@@ -17,11 +18,13 @@ public record ProductResponse(
         String imageUrl,
         ProductStatus status,
         List<CategoryResponse> categories,
+        Double averageRating,
+        Long reviewCount,
         Instant createdAt,
         Instant updatedAt
 ) {
 
-    public static ProductResponse from(Product product) {
+    public static ProductResponse from(Product product, ProductRating rating) {
         List<CategoryResponse> categories = product.getCategories().stream()
                 .map(CategoryResponse::from)
                 .sorted(Comparator.comparing(CategoryResponse::name))
@@ -29,6 +32,7 @@ public record ProductResponse(
 
         return new ProductResponse(product.getId(), product.getName(), product.getDescription(),
                 product.getPrice(), product.getImageUrl(), product.getStatus(), categories,
+                rating.average(), rating.count(),
                 product.getCreatedAt(), product.getUpdatedAt());
     }
 }
