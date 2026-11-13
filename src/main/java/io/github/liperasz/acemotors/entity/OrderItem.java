@@ -26,6 +26,10 @@ public class OrderItem {
     @Column(nullable = false)
     private BigDecimal subtotal;
 
+    // Lado inverso: a chave estrangeira fica na tabela review. Nulo enquanto o item não for avaliado
+    @OneToOne(mappedBy = "orderItem", fetch = FetchType.LAZY)
+    private Review review;
+
     public OrderItem () {
 
     }
@@ -76,5 +80,13 @@ public class OrderItem {
 
     public void setSubtotal(BigDecimal subtotal) {
         this.subtotal = subtotal;
+    }
+
+    public Review getReview() {
+        return review;
+    }
+
+    public void setReview(Review review) {
+        this.review = review;
     }
 }
