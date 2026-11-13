@@ -33,7 +33,7 @@ Entidades necessárias para suportar as funcionalidades aprovadas (📌 nomes/ca
 
 | ID | Requisito |
 |---|---|
-| RF01 | A API deve expor endpoints de **catálogo de produtos**, com suporte a busca e filtros (categoria, faixa de preço, tipo de tecnologia). |
+| RF01 | A API deve expor endpoints de **catálogo de produtos**, com suporte a busca e filtros (categoria, faixa de preço, tipo de tecnologia). ✅ *Decidido: o tipo de tecnologia é representado por **categorias** (ex: Elétricos, Autônomos, Voadores, Flutuantes) e filtrado pelo mesmo parâmetro `categoryId`; não há campo separado no produto.* |
 | RF02 | A API deve expor endpoints de **cadastro e autenticação de clientes**, com login via JWT. |
 | RF03 | A API deve expor endpoints de **carrinho de compras**. |
 | RF04 | A API deve expor endpoints de **finalização de pedido (checkout)**. Apenas clientes cadastrados e autenticados podem finalizar uma compra (não há checkout como convidado). |
