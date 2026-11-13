@@ -18,7 +18,8 @@ public record ProductRequest(
 
         @NotNull
         @Positive
-        @Digits(integer = 10, fraction = 2)
+        // 8 dígitos inteiros: assim preço x 99 unidades ainda cabe nas colunas DECIMAL(12,2) do pedido
+        @Digits(integer = 8, fraction = 2)
         BigDecimal price,
 
         @NotEmpty
