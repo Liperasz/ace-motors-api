@@ -53,6 +53,9 @@ Content-Type: image/webp
 < ./carro.webp
 --boundary--
 
+### Remover a imagem do produto -> 204 (o arquivo é apagado do servidor)
+DELETE {{baseUrl}}/products/1/image
+
 ### Excluir produto -> 204 (400 se tiver histórico, pedidos, carrinho ou favoritos)
 DELETE {{baseUrl}}/products/1
 
