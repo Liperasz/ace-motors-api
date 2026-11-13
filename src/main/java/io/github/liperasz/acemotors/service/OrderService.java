@@ -205,7 +205,7 @@ public class OrderService {
     }
 
     // Itens do carrinho que vão virar pedido: todos, ou só os ids informados
-    private List<CartItem> findItemsToBuy(Long clientId, List<Long> cartItemIds) {
+    private List<CartItem> findItemsToBuy(Long clientId, Set<Long> cartItemIds) {
         Cart cart = cartRepository.findByClientId(clientId)
                 .orElseThrow(() -> new BusinessException("order.cart-empty", "Cliente não tem carrinho"));
 
