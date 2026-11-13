@@ -146,6 +146,18 @@ public class ProductService {
         return product;
     }
 
+    // Deixa o produto sem imagem (apaga o arquivo da pasta)
+    @Transactional
+    public void removeImage(Long id) {
+        Product product = findById(id);
+        String oldUrl = product.getImageUrl();
+
+        product.setImageUrl(null);
+        productRepository.save(product);
+
+        imageStorageService.delete(oldUrl);
+    }
+
     private void copyToEntity(ProductRequest request, Product product) {
         product.setName(request.name());
         product.setDescription(request.description());

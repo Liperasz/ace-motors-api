@@ -81,4 +81,10 @@ public class ProductController {
     public ProductResponse updateImage(@PathVariable Long id, @RequestParam MultipartFile file) {
         return ProductResponse.from(productService.updateImage(id, file));
     }
+
+    @DeleteMapping("/{id}/image")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void removeImage(@PathVariable Long id) {
+        productService.removeImage(id);
+    }
 }
