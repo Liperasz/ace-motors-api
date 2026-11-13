@@ -5,6 +5,7 @@ import io.github.liperasz.acemotors.service.exception.ResourceNotFoundException;
 import org.springframework.context.MessageSource;
 import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.core.NestedExceptionUtils;
+import org.springframework.dao.ConcurrencyFailureException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.EmptyResultDataAccessException;
 import org.springframework.data.core.PropertyReferenceException;
@@ -104,6 +105,24 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     public ResponseEntity<Object> handleBusiness(BusinessException ex, WebRequest request) {
         List<ApiError> errors = List.of(new ApiError(message(ex.getMessageKey()), ex.getMessage()));
         return handleExceptionInternal(ex, errors, new HttpHeaders(), ex.getStatus(), request);
+    }
+
+    // Duas requisições disputando o mesmo registro (ex: dois pedidos usando o mesmo cupom ao mesmo tempo).
+    // A que perde a disputa não grava nada; basta tentar de novo
+    @ExceptionHandler(ConcurrencyFailureException.class)
+    public ResponseEntity<Object> handleConcurrencyFailure(ConcurrencyFailureException ex, WebRequest request) {
+        List<ApiError> errors = List.of(new ApiError(message("resource.conflict"), rootCause(ex)));
+        return handleExceptionInternal(ex, errors, new HttpHeaders(), HttpStatus.CONFLICT, request);
+    }
+
+    // Qualquer erro não previsto: responde 500 no mesmo formato dos outros erros.
+    // A pilha de execução vai só para o log, nunca para a resposta
+    @ExceptionHandler(Exception.class)
+    public ResponseEntity<Object> handleUnexpected(Exception ex, WebRequest request) {
+        logger.error("Erro inesperado", ex);
+
+        List<ApiError> errors = List.of(new ApiError(message("error.unexpected"), ex.toString()));
+        return handleExceptionInternal(ex, errors, new HttpHeaders(), HttpStatus.INTERNAL_SERVER_ERROR, request);
     }
 
     // Demais erros que o próprio Spring trata (parâmetro faltando, método HTTP errado, URL inexistente...)
