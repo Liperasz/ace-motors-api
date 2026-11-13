@@ -14,7 +14,7 @@
 - **Validação:** Spring Validation
 - **Testes de API:** Postman
 - **Build tool:** Maven
-- **Dependências já decididas no setup inicial:** Spring Web, Spring Data JPA, MySQL Driver, Validation, Lombok, Spring Boot DevTools
+- **Dependências já decididas no setup inicial:** Spring Web, Spring Data JPA, MySQL Driver, Validation, Spring Boot DevTools (o Lombok chegou a ser previsto, mas o projeto usa getters e setters explícitos)
 
 ## Entidades previstas
 
@@ -42,7 +42,7 @@ Entidades necessárias para suportar as funcionalidades aprovadas (📌 nomes/ca
 | RF07 | A API deve expor endpoints administrativos para **relatórios de vendas**. |
 | RF08 | A API deve expor endpoint de **histórico de pedidos** do cliente autenticado. |
 | RF09 | A API deve permitir que clientes **avaliem produtos** (avaliação/review), associada ao produto e ao cliente. |
-| RF10 | A API deve permitir a aplicação de **cupons de desconto** no checkout. 📌 *A confirmar: regras de criação do cupom (percentual vs. valor fixo), validade/expiração, limite de uso — definir junto com a modelagem.* |
+| RF10 | A API deve permitir a aplicação de **cupons de desconto** no checkout. ✅ *Decidido: cupom percentual ou de valor fixo, com período de validade, limite total de usos e ativação/desativação. Não há limite por cliente nem valor mínimo de compra.* |
 | RF11 | A API deve expor fluxo de **recuperação de senha**: geração de token de recuperação, com simulação do envio (token exibido/registrado em log/console, sem envio real de e-mail). 📌 *Funcionalidade futura, apenas se houver tempo: envio real via SMTP.* |
 | RF12 | A API deve expor endpoints para **múltiplos métodos de pagamento** (PIX e cartão), com verificação **genérica/simulada**: validação de formato de cartão (sem comunicação com operadora real) e geração de código PIX fictício (string simulando o "copia e cola"). 📌 *Funcionalidade futura, apenas se houver tempo: integração real com banco/gateway de pagamento.* |
 

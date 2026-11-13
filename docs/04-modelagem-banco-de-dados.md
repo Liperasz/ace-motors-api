@@ -1,6 +1,6 @@
 # Ace Motors — Modelagem do Banco de Dados
 
-> **Escopo deste documento:** descrição das tabelas, atributos e relacionamentos do banco de dados da Ace Motors, de forma legível. O schema técnico equivalente (para importar no dbdiagram.io) está em `ace-motors-schema.dbml`.
+> **Escopo deste documento:** descrição das tabelas, atributos e relacionamentos do banco de dados da Ace Motors, de forma legível. O schema técnico de verdade são as migrations do Flyway, em `src/main/resources/db/migration/`.
 >
 > ⚠️ Documento em revisão — alguns pontos estão marcados como pendentes de confirmação.
 
@@ -27,7 +27,7 @@ Estende Pessoa. Guarda apenas os dados que são específicos de quem compra na l
 | Atributo | Descrição |
 |---|---|
 | id | Mesmo valor do id da Pessoa correspondente |
-| status | `ativo` ou `bloqueado` |
+| status | `ativo` ou `inativo` (no código: `ACTIVE` / `INACTIVE`) |
 
 **Relacionamento:** 1 Pessoa → 1 Cliente (herança).
 
@@ -37,7 +37,7 @@ Estende Pessoa. Por enquanto não tem campos próprios além do vínculo com Pes
 **Relacionamento:** 1 Pessoa → 1 Administrador (herança).
 
 ### Histórico de status do Cliente
-Registra cada mudança de status do cliente (ex: bloqueado por fraude, depois desbloqueado).
+Registra cada mudança de status do cliente (ex: inativado por fraude, depois reativado).
 
 | Atributo | Descrição |
 |---|---|
@@ -101,7 +101,7 @@ Tabela de apoio para o fluxo de "esqueci minha senha", vinculada a Pessoa (serve
 | Atributo | Descrição |
 |---|---|
 | id | Identificador único |
-| nome | Nome da categoria |
+| nome | Nome da categoria, único. Os tipos de tecnologia do catálogo (Elétricos, Autônomos, Voadores...) também são categorias |
 | descricao | Descrição da categoria |
 
 ### Produto
@@ -113,7 +113,7 @@ Tabela de apoio para o fluxo de "esqueci minha senha", vinculada a Pessoa (serve
 | descricao | Descrição do produto |
 | preco | Preço atual |
 | imagem_url | Caminho da imagem (WebP) salva no servidor |
-| status | `ativo`, `inativo` ou `esgotado` |
+| status | `ativo`, `inativo` ou `esgotado`. Não há quantidade em estoque: o status é alterado pelo administrador |
 | created_at / updated_at | Datas de criação e última atualização |
 
 **Relacionamento Produto ↔ Categoria:** muitos-para-muitos — um produto pode pertencer a mais de uma categoria, e uma categoria pode ter vários produtos. Isso é resolvido por uma tabela de associação (`produto_categoria`) que só guarda os pares produto/categoria.

@@ -83,6 +83,9 @@ DELETE {{baseUrl}}/clients/2/addresses/1
 ### Listar telefones do cliente
 GET {{baseUrl}}/clients/2/phones
 
+### Buscar telefone do cliente
+GET {{baseUrl}}/clients/2/phones/1
+
 ### Cadastrar telefone (só dígitos: DDD + número)
 POST {{baseUrl}}/clients/2/phones
 Content-Type: application/json
