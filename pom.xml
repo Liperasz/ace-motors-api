@@ -46,6 +46,11 @@
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-security</artifactId>
         </dependency>
+        <!-- Envio de e-mail (recuperação de senha) -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-mail</artifactId>
+        </dependency>
         <!-- JWT: validação do token (resource server) e assinatura/leitura com a biblioteca Nimbus -->
         <dependency>
             <groupId>org.springframework.security</groupId>

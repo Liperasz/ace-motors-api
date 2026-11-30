@@ -1,6 +1,7 @@
 package io.github.liperasz.acemotors.controller;
 
 import io.github.liperasz.acemotors.dto.administrator.AdministratorUpdateRequest;
+import io.github.liperasz.acemotors.dto.me.PasswordChangeRequest;
 import io.github.liperasz.acemotors.dto.me.ProfileResponse;
 import io.github.liperasz.acemotors.dto.me.ProfileUpdateRequest;
 import io.github.liperasz.acemotors.entity.Person;
@@ -8,6 +9,7 @@ import io.github.liperasz.acemotors.security.CurrentUser;
 import io.github.liperasz.acemotors.service.AccountService;
 import io.github.liperasz.acemotors.service.AdministratorService;
 import io.github.liperasz.acemotors.service.ClientService;
+import io.github.liperasz.acemotors.service.PasswordService;
 import io.github.liperasz.acemotors.service.PersonService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -28,15 +30,18 @@ public class MeController {
 
     private final AccountService accountService;
 
+    private final PasswordService passwordService;
+
     private final CurrentUser currentUser;
 
     public MeController (PersonService personService, ClientService clientService,
                          AdministratorService administratorService, AccountService accountService,
-                         CurrentUser currentUser) {
+                         PasswordService passwordService, CurrentUser currentUser) {
         this.personService = personService;
         this.clientService = clientService;
         this.administratorService = administratorService;
         this.accountService = accountService;
+        this.passwordService = passwordService;
         this.currentUser = currentUser;
     }
 
@@ -54,6 +59,13 @@ public class MeController {
                 : clientService.update(id, request);
 
         return ProfileResponse.from(person);
+    }
+
+    // Troca de senha -> 204. Todas as sessões terminam: o frontend faz login de novo com a senha nova
+    @PutMapping("/password")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void changePassword(@Valid @RequestBody PasswordChangeRequest request) {
+        passwordService.change(currentUser.personId(), request);
     }
 
     // O cliente desativa a própria conta -> 204. As sessões terminam; durante o prazo (30 dias) ele ainda faz

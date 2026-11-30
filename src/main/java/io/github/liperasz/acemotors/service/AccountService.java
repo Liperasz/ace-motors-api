@@ -58,6 +58,8 @@ public class AccountService {
 
     private final PaymentRepository paymentRepository;
 
+    private final PasswordRecoveryRepository passwordRecoveryRepository;
+
     private final SessionService sessionService;
 
     private final PasswordEncoder passwordEncoder;
@@ -69,7 +71,8 @@ public class AccountService {
                            PhoneRepository phoneRepository, FavoriteRepository favoriteRepository,
                            CartRepository cartRepository, CartItemRepository cartItemRepository,
                            SavedPaymentMethodRepository savedPaymentMethodRepository,
-                           PaymentRepository paymentRepository, SessionService sessionService,
+                           PaymentRepository paymentRepository,
+                           PasswordRecoveryRepository passwordRecoveryRepository, SessionService sessionService,
                            PasswordEncoder passwordEncoder,
                            @Value("${app.account.deletion-grace-days}") long gracePeriodDays) {
         this.clientService = clientService;
@@ -83,6 +86,7 @@ public class AccountService {
         this.cartItemRepository = cartItemRepository;
         this.savedPaymentMethodRepository = savedPaymentMethodRepository;
         this.paymentRepository = paymentRepository;
+        this.passwordRecoveryRepository = passwordRecoveryRepository;
         this.sessionService = sessionService;
         this.passwordEncoder = passwordEncoder;
         this.gracePeriodDays = gracePeriodDays;
@@ -155,6 +159,7 @@ public class AccountService {
         client.getPermissions().clear();
 
         phoneRepository.deleteByPersonId(clientId);
+        passwordRecoveryRepository.deleteByPersonId(clientId);
         favoriteRepository.deleteByClientId(clientId);
         cartItemRepository.deleteByCartClientId(clientId);
         cartRepository.deleteByClientId(clientId);

@@ -761,6 +761,79 @@ check EXC-02 "Excluir produto que está em pedido" 400 DELETE /products/5
 check EXC-06 "Excluir avaliação" 204 DELETE "/reviews/$REVIEW"
 check EXC-07 "Avaliação excluída" 404 GET "/reviews/$REVIEW"
 
+# troca e recuperação de senha (RF11)
+
+section "Senha"
+
+AUTH="" req POST /auth/register '{"name":"Iara Melo","email":"iara@email.com","password":"segredo123"}'
+IARA=$(val .id)
+if [ "$MODE" = oauth ]; then
+    rm -f "$TMP/jar.iara"
+    token_req "angular:$(client_secret angular)" -c "$TMP/jar.iara" -d grant_type=password \
+        -d username=iara@email.com -d password=segredo123
+fi
+AUTH="iara@email.com:segredo123" check SEN-01 "Trocar com a senha atual errada" 400 PUT /me/password '{"currentPassword":"errada123","newPassword":"novaSenha123"}'
+expect SEN-02 "Mensagem de senha atual incorreta" '.[0].userMessage == "Senha atual incorreta"'
+AUTH="iara@email.com:segredo123" check SEN-03 "Senha nova igual à atual" 400 PUT /me/password '{"currentPassword":"segredo123","newPassword":"segredo123"}'
+AUTH="iara@email.com:segredo123" check SEN-04 "Senha nova curta demais" 400 PUT /me/password '{"currentPassword":"segredo123","newPassword":"123"}'
+expect SEN-05 "Erro no campo da senha nova" '.[0].userMessage | startswith("Senha nova")'
+AUTH="iara@email.com:segredo123" check SEN-06 "Trocar a senha" 204 PUT /me/password '{"currentPassword":"segredo123","newPassword":"novaSenha123"}'
+TOKENS=()
+AUTH="iara@email.com:segredo123" check SEN-07 "Senha antiga não entra mais" 401 GET /me
+AUTH="iara@email.com:novaSenha123" check SEN-08 "Senha nova entra" 200 GET /me
+if [ "$MODE" = oauth ]; then
+    token_req "angular:$(client_secret angular)" -b "$TMP/jar.iara" -d grant_type=refresh_token
+    record SEN-09 "Sessão aberta antes da troca não renova" "POST /oauth/token grant_type=refresh_token" 400 "$CODE"
+fi
+AUTH=$ADMIN_AUTH check SEN-10 "Administrador troca a própria senha" 204 PUT /me/password '{"currentPassword":"senha12345","newPassword":"adminNova123"}'
+TOKENS=()
+AUTH="admin@acemotors.com:adminNova123" check SEN-11 "Administrador volta para a senha original" 204 PUT /me/password '{"currentPassword":"adminNova123","newPassword":"senha12345"}'
+TOKENS=()
+
+AUTH="" check SEN-12 "Recuperação para e-mail sem conta (não revela)" 204 POST /auth/password-recovery '{"email":"ninguem@email.com"}'
+AUTH="" check SEN-13 "Recuperação com e-mail inválido" 400 POST /auth/password-recovery '{"email":"naoemail"}'
+AUTH="" check SEN-14 "Pedir recuperação" 204 POST /auth/password-recovery '{"email":"IARA@email.com"}'
+count=$(echo "select count(*) from password_recovery where person_id = $IARA and used = 0;" | sql)
+record SEN-15 "Pedido registrado no banco" "SELECT count(*)" "1" "$count"
+AUTH="" check SEN-16 "Token inexistente" 400 POST /auth/password-reset '{"token":"token-que-nao-existe","newPassword":"outraSenha123"}'
+expect SEN-17 "Mensagem de link inválido" '.[0].userMessage == "Link de redefinição inválido ou expirado. Peça um novo"'
+
+# o link "enviado" fica no log da API (e-mail simulado): APP_LOG=<arquivo do log> para testar a redefinição
+recovery_token() {
+    local token="" previous="${2-}"
+    for _ in $(seq 1 10); do
+        token=$(grep -a "Recuperação de senha para $1:" "$APP_LOG" 2>/dev/null | tail -1 | sed 's/.*token=\([^ ]*\).*/\1/')
+        [ -n "$token" ] && [ "$token" != "$previous" ] && break
+        sleep 0.5
+    done
+    echo "$token"
+}
+if [ -n "${APP_LOG-}" ] && [ -f "$APP_LOG" ]; then
+    FIRST=$(recovery_token iara@email.com)
+    record SEN-18 "Link de recuperação \"enviado\" (no log)" "log da API" "true" "$([ -n "$FIRST" ] && echo true || echo false)"
+    count=$(echo "select count(*) from password_recovery where token = '$FIRST';" | sql)
+    record SEN-19 "Banco guarda só o hash do token" "SELECT count(*) pelo token" "0" "$count"
+    AUTH="" req POST /auth/password-recovery '{"email":"iara@email.com"}'
+    SECOND=$(recovery_token iara@email.com "$FIRST")
+    AUTH="" check SEN-20 "Link antigo não vale depois de um pedido novo" 400 POST /auth/password-reset "{\"token\":\"$FIRST\",\"newPassword\":\"outraSenha123\"}"
+    AUTH="" check SEN-21 "Redefinir a senha pelo link" 204 POST /auth/password-reset "{\"token\":\"$SECOND\",\"newPassword\":\"outraSenha123\"}"
+    AUTH="" check SEN-22 "Link usado não vale de novo" 400 POST /auth/password-reset "{\"token\":\"$SECOND\",\"newPassword\":\"maisUma12345\"}"
+    TOKENS=()
+    AUTH="iara@email.com:outraSenha123" check SEN-23 "Login com a senha redefinida" 200 GET /me
+    AUTH="" req POST /auth/password-recovery '{"email":"iara@email.com"}'
+    THIRD=$(recovery_token iara@email.com "$SECOND")
+    echo "update password_recovery set expires_at = now(6) - interval 1 minute where person_id = $IARA and used = 0;" | sql
+    AUTH="" check SEN-24 "Link vencido" 400 POST /auth/password-reset "{\"token\":\"$THIRD\",\"newPassword\":\"outraSenha456\"}"
+    req PUT "/clients/$IARA/status" '{"status":"BLOCKED","notes":"Teste"}'
+    before=$(grep -ac "Recuperação de senha para iara@email.com:" "$APP_LOG")
+    AUTH="" check SEN-25 "Conta bloqueada pede recuperação (mesma resposta)" 204 POST /auth/password-recovery '{"email":"iara@email.com"}'
+    sleep 1
+    after=$(grep -ac "Recuperação de senha para iara@email.com:" "$APP_LOG")
+    record SEN-26 "Conta bloqueada não recebe o link" "log da API" "$before" "$after"
+else
+    echo "[ PULO ] SEN-18 a SEN-26: rode com APP_LOG=<arquivo do log da API> para testar a redefinição pelo link"
+fi
+
 # ciclo de vida da conta: desativação pelo cliente, bloqueio pelo administrador e anonimização (LGPD)
 
 section "Conta"

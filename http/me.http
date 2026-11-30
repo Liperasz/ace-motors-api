@@ -29,6 +29,16 @@ Content-Type: application/json
   "email": "ana@email.com"
 }
 
+### Trocar a senha (cliente ou administrador) -> 204. Todas as sessões terminam: faça o login de novo
+PUT {{baseUrl}}/me/password
+Authorization: Bearer {{clientToken}}
+Content-Type: application/json
+
+{
+  "currentPassword": "senha12345",
+  "newPassword": "novaSenha123"
+}
+
 ### Desativar a minha conta (cliente) -> 204. Pedido aguardando pagamento é cancelado; pedido pago ou enviado
 ### impede (400). Durante 30 dias o login continua funcionando para poder reativar; depois os dados são anonimizados
 DELETE {{baseUrl}}/me

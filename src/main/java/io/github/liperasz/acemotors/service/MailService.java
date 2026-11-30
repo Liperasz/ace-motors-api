@@ -1,0 +1,116 @@
+package io.github.liperasz.acemotors.service;
+
+import jakarta.mail.MessagingException;
+import jakarta.mail.internet.MimeMessage;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.mail.MailException;
+import org.springframework.mail.javamail.JavaMailSender;
+import org.springframework.mail.javamail.MimeMessageHelper;
+import org.springframework.scheduling.annotation.Async;
+import org.springframework.stereotype.Service;
+import org.springframework.web.util.HtmlUtils;
+
+import java.io.UnsupportedEncodingException;
+
+// Envio de e-mails da loja. Com app.mail.enabled=false (padrão) nada sai do servidor: o conteúdo vai para o log,
+// que é a simulação pedida no RF11. @Async: o envio roda em outra thread, então a resposta da API não espera o
+// servidor de e-mail (e não demora mais quando o e-mail existe, o que denunciaria quem tem conta)
+@Service
+public class MailService {
+
+    private static final Logger log = LoggerFactory.getLogger(MailService.class);
+
+    private final ObjectProvider<JavaMailSender> mailSender;
+
+    private final boolean enabled;
+
+    private final String from;
+
+    private final String fromName;
+
+    public MailService (ObjectProvider<JavaMailSender> mailSender, @Value("${app.mail.enabled}") boolean enabled,
+                        @Value("${spring.mail.username}") String from, @Value("${app.mail.from-name}") String fromName) {
+        this.mailSender = mailSender;
+        this.enabled = enabled;
+        this.from = from;
+        this.fromName = fromName;
+    }
+
+    @Async
+    public void sendPasswordRecovery(String to, String name, String link, long expirationMinutes) {
+        if (!enabled) {
+            log.info("[E-mail simulado] Recuperação de senha para {}: {} (vale {} minutos)", to, link, expirationMinutes);
+            return;
+        }
+
+        try {
+            MimeMessage message = mailSender.getObject().createMimeMessage();
+            MimeMessageHelper helper = new MimeMessageHelper(message, true, "UTF-8");
+            helper.setFrom(from, fromName);
+            helper.setTo(to);
+            helper.setSubject("Ace Motors - Redefinição de senha");
+            helper.setText(recoveryText(name, link, expirationMinutes), recoveryHtml(name, link, expirationMinutes));
+            mailSender.getObject().send(message);
+
+            // O link não vai para o log quando o e-mail é de verdade: só o dono da caixa de entrada deve vê-lo
+            log.info("E-mail de recuperação de senha enviado para {}", to);
+        } catch (MessagingException | UnsupportedEncodingException | MailException ex) {
+            log.error("Falha ao enviar o e-mail de recuperação de senha para {}", to, ex);
+        }
+    }
+
+    // Versão em texto puro, para leitores de e-mail sem HTML
+    private String recoveryText(String name, String link, long minutes) {
+        return """
+                Olá, %s!
+
+                Recebemos um pedido para redefinir a senha da sua conta na Ace Motors.
+                Para criar uma senha nova, acesse o link abaixo (ele vale por %d minutos e só pode ser usado uma vez):
+
+                %s
+
+                Se não foi você, ignore este e-mail: a sua senha continua a mesma.
+
+                Equipe Ace Motors
+                """.formatted(name, minutes, link);
+    }
+
+    private String recoveryHtml(String name, String link, long minutes) {
+        String safeName = HtmlUtils.htmlEscape(name);
+        String safeLink = HtmlUtils.htmlEscape(link);
+
+        return """
+                <!doctype html>
+                <html lang="pt-BR">
+                <body style="margin:0;padding:0;background:#0b0d12;font-family:Arial,Helvetica,sans-serif;">
+                  <table role="presentation" width="100%%" cellpadding="0" cellspacing="0" style="background:#0b0d12;padding:32px 0;">
+                    <tr><td align="center">
+                      <table role="presentation" width="560" cellpadding="0" cellspacing="0"
+                             style="background:#151923;border-radius:12px;padding:40px;color:#e8eaf0;">
+                        <tr><td style="font-size:22px;font-weight:bold;letter-spacing:4px;color:#ffffff;">ACE MOTORS</td></tr>
+                        <tr><td style="padding-top:28px;font-size:18px;color:#ffffff;">Olá, %s!</td></tr>
+                        <tr><td style="padding-top:12px;font-size:15px;line-height:22px;color:#c3c7d2;">
+                          Recebemos um pedido para redefinir a senha da sua conta. Clique no botão abaixo para criar uma senha nova.
+                        </td></tr>
+                        <tr><td style="padding:28px 0;">
+                          <a href="%s" style="background:#c9a227;color:#0b0d12;text-decoration:none;font-weight:bold;
+                             padding:14px 28px;border-radius:8px;display:inline-block;">Redefinir senha</a>
+                        </td></tr>
+                        <tr><td style="font-size:13px;line-height:20px;color:#8a90a0;">
+                          O link vale por %d minutos e só pode ser usado uma vez.<br>
+                          Se não foi você, ignore este e-mail: a sua senha continua a mesma.
+                        </td></tr>
+                        <tr><td style="padding-top:28px;font-size:12px;color:#5d6373;word-break:break-all;">
+                          Se o botão não funcionar, copie este endereço no navegador:<br>%s
+                        </td></tr>
+                      </table>
+                    </td></tr>
+                  </table>
+                </body>
+                </html>
+                """.formatted(safeName, safeLink, minutes, safeLink);
+    }
+}
