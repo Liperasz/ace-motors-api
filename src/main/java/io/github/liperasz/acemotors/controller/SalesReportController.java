@@ -5,6 +5,7 @@ import io.github.liperasz.acemotors.dto.report.SalesByDay;
 import io.github.liperasz.acemotors.dto.report.SalesByProduct;
 import io.github.liperasz.acemotors.service.SalesReportService;
 import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -14,6 +15,7 @@ import java.time.LocalDate;
 import java.util.List;
 
 // Relatórios de vendas (área administrativa). from/to opcionais, formato yyyy-MM-dd
+@PreAuthorize("hasAuthority('ROLE_VIEW_REPORTS')")
 @RestController
 @RequestMapping("/reports/sales")
 public class SalesReportController {

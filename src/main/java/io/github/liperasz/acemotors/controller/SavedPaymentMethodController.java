@@ -13,8 +13,10 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
+@PreAuthorize("hasAuthority('ROLE_MANAGE_ACCOUNT')")
 @RestController
 @RequestMapping("/clients/{clientId}/payment-methods")
 public class SavedPaymentMethodController {

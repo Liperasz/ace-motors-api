@@ -10,6 +10,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PagedModel;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
@@ -25,6 +26,7 @@ public class ReviewController {
     }
 
     // Avaliar um item de pedido entregue -> 201 + Location: /reviews/{id}
+    @PreAuthorize("hasAuthority('ROLE_REVIEW_PRODUCT')")
     @PostMapping("/order-items/{orderItemId}/review")
     public ResponseEntity<ReviewResponse> create(@PathVariable Long orderItemId,
                                                  @Valid @RequestBody ReviewRequest request) {
@@ -52,11 +54,13 @@ public class ReviewController {
         return ReviewResponse.from(reviewService.findById(id));
     }
 
+    @PreAuthorize("hasAuthority('ROLE_REVIEW_PRODUCT')")
     @PutMapping("/reviews/{id}")
     public ReviewResponse update(@PathVariable Long id, @Valid @RequestBody ReviewRequest request) {
         return ReviewResponse.from(reviewService.update(id, request));
     }
 
+    @PreAuthorize("hasAnyAuthority('ROLE_REVIEW_PRODUCT', 'ROLE_MODERATE_REVIEW')")
     @DeleteMapping("/reviews/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void delete(@PathVariable Long id) {

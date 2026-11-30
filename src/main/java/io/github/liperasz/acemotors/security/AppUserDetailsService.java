@@ -9,8 +9,10 @@ import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
-import java.util.List;
+import java.util.HashSet;
+import java.util.Set;
 
 // Busca no banco a pessoa (cliente ou administrador) que está fazendo login. O e-mail é o usuário
 @Service
@@ -22,13 +24,25 @@ public class AppUserDetailsService implements UserDetailsService {
         this.personRepository = personRepository;
     }
 
+    // readOnly: só leitura; a transação permite carregar as permissões (LAZY) da pessoa
     @Override
+    @Transactional(readOnly = true)
     public UserDetails loadUserByUsername(String username) throws UsernameNotFoundException {
         // Mesma mensagem para e-mail inexistente e senha errada: não revela quais e-mails têm conta
         Person person = personRepository.findByEmail(PersonService.normalizeEmail(username))
                 .orElseThrow(() -> new UsernameNotFoundException("Usuário e/ou senha incorretos"));
 
-        String role = person instanceof Administrator ? "ROLE_ADMINISTRATOR" : "ROLE_CLIENT";
-        return new AppUser(person, List.of(new SimpleGrantedAuthority(role)));
+        return new AppUser(person, authoritiesOf(person));
+    }
+
+    // As permissões gravadas no banco + o perfil (ROLE_ADMINISTRATOR ou ROLE_CLIENT)
+    private Set<SimpleGrantedAuthority> authoritiesOf(Person person) {
+        Set<SimpleGrantedAuthority> authorities = new HashSet<>();
+        person.getPermissions().forEach(permission ->
+                authorities.add(new SimpleGrantedAuthority(permission.getDescription())));
+
+        authorities.add(new SimpleGrantedAuthority(
+                person instanceof Administrator ? "ROLE_ADMINISTRATOR" : "ROLE_CLIENT"));
+        return authorities;
     }
 }

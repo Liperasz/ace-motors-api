@@ -15,6 +15,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -62,6 +63,7 @@ public class ProductController {
         return toResponse(productService.findById(id));
     }
 
+    @PreAuthorize("hasAuthority('ROLE_REGISTER_PRODUCT')")
     @PostMapping
     public ResponseEntity<ProductResponse> create(@Valid @RequestBody ProductRequest request,
                                                   HttpServletResponse response) {
@@ -70,11 +72,13 @@ public class ProductController {
         return ResponseEntity.status(HttpStatus.CREATED).body(toResponse(product));
     }
 
+    @PreAuthorize("hasAuthority('ROLE_REGISTER_PRODUCT')")
     @PutMapping("/{id}")
     public ProductResponse update(@PathVariable Long id, @Valid @RequestBody ProductRequest request) {
         return toResponse(productService.update(id, request));
     }
 
+    @PreAuthorize("hasAuthority('ROLE_REMOVE_PRODUCT')")
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void delete(@PathVariable Long id) {
@@ -82,22 +86,26 @@ public class ProductController {
     }
 
     // Atualização parcial: só o status
+    @PreAuthorize("hasAuthority('ROLE_REGISTER_PRODUCT')")
     @PutMapping("/{id}/status")
     public ProductResponse changeStatus(@PathVariable Long id, @Valid @RequestBody ProductStatusRequest request) {
         return toResponse(productService.changeStatus(id, request));
     }
 
+    @PreAuthorize("hasAuthority('ROLE_REGISTER_PRODUCT')")
     @GetMapping("/{id}/status-history")
     public Page<ProductStatusHistoryResponse> findStatusHistory(@PathVariable Long id, Pageable pageable) {
         return productService.findStatusHistory(id, pageable).map(ProductStatusHistoryResponse::from);
     }
 
     // Upload da imagem (multipart/form-data, campo "file", só WebP)
+    @PreAuthorize("hasAuthority('ROLE_REGISTER_PRODUCT')")
     @PostMapping(path = "/{id}/image", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ProductResponse updateImage(@PathVariable Long id, @RequestParam MultipartFile file) {
         return toResponse(productService.updateImage(id, file));
     }
 
+    @PreAuthorize("hasAuthority('ROLE_REGISTER_PRODUCT')")
     @DeleteMapping("/{id}/image")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void removeImage(@PathVariable Long id) {

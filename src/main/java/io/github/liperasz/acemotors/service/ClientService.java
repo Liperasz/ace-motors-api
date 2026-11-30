@@ -6,6 +6,7 @@ import io.github.liperasz.acemotors.dto.client.ClientUpdateRequest;
 import io.github.liperasz.acemotors.entity.Client;
 import io.github.liperasz.acemotors.entity.ClientStatusHistory;
 import io.github.liperasz.acemotors.enums.ClientStatus;
+import io.github.liperasz.acemotors.enums.PermissionProfile;
 import io.github.liperasz.acemotors.repository.*;
 import io.github.liperasz.acemotors.repository.filter.ClientFilter;
 import io.github.liperasz.acemotors.service.exception.BusinessException;
@@ -15,6 +16,8 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
+import java.util.HashSet;
 
 @Service
 public class ClientService {
@@ -41,13 +44,15 @@ public class ClientService {
 
     private final PasswordEncoder passwordEncoder;
 
+    private final PermissionRepository permissionRepository;
+
     public ClientService (ClientRepository clientRepository, ClientStatusHistoryRepository historyRepository,
                           AddressRepository addressRepository, PhoneRepository phoneRepository,
                           FavoriteRepository favoriteRepository, CartRepository cartRepository,
                           CartItemRepository cartItemRepository,
                           SavedPaymentMethodRepository savedPaymentMethodRepository,
                           PersonService personService, AdministratorService administratorService,
-                          PasswordEncoder passwordEncoder) {
+                          PasswordEncoder passwordEncoder, PermissionRepository permissionRepository) {
         this.clientRepository = clientRepository;
         this.historyRepository = historyRepository;
         this.addressRepository = addressRepository;
@@ -59,6 +64,7 @@ public class ClientService {
         this.personService = personService;
         this.administratorService = administratorService;
         this.passwordEncoder = passwordEncoder;
+        this.permissionRepository = permissionRepository;
     }
 
     public Page<Client> filter(ClientFilter filter, Pageable pageable) {
@@ -91,6 +97,8 @@ public class ClientService {
         client.setEmail(email);
         // Nunca em texto puro: só o hash BCrypt vai para o banco
         client.setPasswordHash(passwordEncoder.encode(request.password()));
+        // Todo cliente novo recebe as permissões de cliente (comprar, favoritar, avaliar...)
+        client.setPermissions(new HashSet<>(permissionRepository.findByProfile(PermissionProfile.CLIENT)));
 
         return clientRepository.save(client);
     }
