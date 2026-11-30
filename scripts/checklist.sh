@@ -302,6 +302,28 @@ cors=$(curl -s -o /dev/null -D - -X OPTIONS "$BASE/products" -H "Origin: $ORIGIN
     -H 'Access-Control-Request-Method: POST' | tr -d '\r' | grep -i '^access-control-allow-origin:' | sed 's/^[^:]*: //')
 record GER-13 "CORS: preflight vindo do frontend (F4)" "OPTIONS /products com Origin" "$ORIGIN" "${cors:-ausente}"
 
+# CORS na configuração do Spring Security (aula 10): cabeçalhos de uma resposta vinda do frontend
+cors_header() {
+    local name="$1"
+    shift
+    curl -s -o /dev/null -D - "$@" | tr -d '\r' | grep -i "^$name:" | sed 's/^[^:]*: //'
+}
+got=$(cors_header access-control-allow-credentials -X OPTIONS "$BASE/oauth/token" -H "Origin: $ORIGIN" \
+    -H 'Access-Control-Request-Method: POST' -H 'Access-Control-Request-Headers: authorization,content-type')
+record GER-14 "CORS: preflight do login libera credenciais (cookie)" "OPTIONS /oauth/token com Origin" "true" "${got:-ausente}"
+got=$(cors_header access-control-allow-headers -X OPTIONS "$BASE/oauth/token" -H "Origin: $ORIGIN" \
+    -H 'Access-Control-Request-Method: POST' -H 'Access-Control-Request-Headers: authorization,content-type')
+record GER-15 "CORS: cabeçalho Authorization liberado" "OPTIONS /oauth/token com Origin" "true" \
+    "$([[ ${got,,} == *authorization* ]] && echo true || echo false)"
+got=$(cors_header access-control-allow-origin "$BASE/clients" -H "Origin: $ORIGIN")
+record GER-16 "CORS: erro 401 também volta com CORS (o frontend consegue ler)" "GET /clients sem login, com Origin" "$ORIGIN" "${got:-ausente}"
+got=$(cors_header access-control-expose-headers "$BASE/products" -H "Origin: $ORIGIN")
+record GER-17 "CORS: cabeçalho Location exposto" "GET /products com Origin" "true" \
+    "$([[ ${got,,} == *location* ]] && echo true || echo false)"
+CODE=$(curl -s -o /dev/null -w '%{http_code}' -X OPTIONS "$BASE/products" -H "Origin: http://site-estranho.example" \
+    -H 'Access-Control-Request-Method: POST')
+record GER-18 "CORS: origem desconhecida é recusada" "OPTIONS /products com outra Origin" 403 "$CODE"
+
 # categorias
 
 section "Categorias"
