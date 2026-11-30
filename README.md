@@ -130,6 +130,7 @@ Sobe o MySQL e a API (`http://localhost:8080`). As imagens enviadas ficam em um 
 | `LOGIN_MAX_FAILURES`, `LOGIN_LOCK_MINUTES` | | `5`, `15` | Senhas erradas antes de travar o login, e por quanto tempo. |
 | `ACCOUNT_DELETION_GRACE_DAYS` | | `30` | Prazo para reativar a conta desativada. |
 | `ACCOUNT_ANONYMIZATION_CRON` | | `0 0 3 * * *` | Quando roda a anonimização das contas vencidas (todo dia às 3h). |
+| `DEMO_DATA` | | `false` | `true` carrega os dados de demonstração (ver abaixo). |
 | `SWAGGER_ENABLED` | | `true` | Liga/desliga a documentação interativa. |
 | `UPLOAD_DIR` | | `uploads` | Pasta das imagens enviadas. |
 | `SHOW_SQL` | | `false` | Mostra o SQL no log. |
@@ -163,6 +164,19 @@ A senha normal da conta não funciona: o Gmail só aceita envio por SMTP com sen
 | Cliente | `bruno@email.com` | `senha12345` |
 
 O banco também nasce com 7 categorias, 8 produtos (um esgotado e um inativo) e os cupons `ACE10` (10%), `MENOS5000` (R$ 5.000) e `BLACK2025` (expirado). Para testar o pagamento com cartão, use um número válido pelo algoritmo de Luhn, como `4111 1111 1111 1111`.
+
+### Dados de demonstração
+
+Para apresentar o sistema com tudo preenchido, coloque `DEMO_DATA=true` no `.env` antes de subir a API. Ela carrega:
+
+- mais 9 clientes (senha `senha12345`, ex: `carlos.mendes@email.com`), incluindo uma conta **bloqueada** (`beatriz.santos@email.com`) e uma **anonimizada** (LGPD);
+- mais 4 produtos e 3 cupons (`BEMVINDO`, `VIP20` e um desativado);
+- cerca de **40 pedidos dos últimos 4 meses** em todos os status (aguardando pagamento, pago, enviado, entregue e cancelado), com pagamentos por cartão e PIX (aprovados, recusados e estornados), históricos de status e **avaliações**;
+- endereços, telefones, cartões salvos e favoritos.
+
+As datas são relativas ao dia em que o banco é criado, então os **relatórios do mês** sempre aparecem preenchidos. A cliente **Ana** também ganha histórico de compras, favoritos e um pedido aguardando a confirmação do PIX, e é a melhor conta para demonstrar a área do cliente.
+
+Os dados de demonstração ficam separados das migrations (`src/main/resources/db/demo`) e nunca entram num banco com `DEMO_DATA=false`. As imagens dos produtos são enviadas pelo administrador (`POST /products/{id}/image`, também pelo Swagger).
 
 ## Documentação da API
 
@@ -213,6 +227,7 @@ src/main/java/io/github/liperasz/acemotors/
 └── util/                validação e máscara de cartão e PIX
 src/main/resources/
 ├── db/migration/        migrations do Flyway (V1 a V11)
+├── db/demo/             dados de demonstração (só com DEMO_DATA=true)
 ├── application.properties
 └── messages.properties  mensagens de erro em português
 ```
@@ -226,5 +241,6 @@ Antes de publicar em um servidor com domínio próprio:
 - [ ] colocar o domínio do frontend em `CORS_ALLOWED_ORIGINS` e em `FRONTEND_URL`;
 - [ ] `COOKIE_SAME_SITE=None` se o frontend e a API ficarem em domínios diferentes;
 - [ ] configurar o e-mail (`MAIL_ENABLED=true`);
+- [ ] `DEMO_DATA=false`, para o banco não receber dados fictícios;
 - [ ] decidir se o Swagger fica público (`SWAGGER_ENABLED=false` para esconder);
 - [ ] trocar as senhas dos usuários de exemplo (`PUT /me/password`).
