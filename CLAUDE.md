@@ -157,7 +157,7 @@ util/              CardUtils (Luhn e máscaras)
 ## 10. Banco e migrations (Flyway)
 
 - V1 schema · V2/V3 ajustes de histórico e cupom · V4 seed · V5 nome único de categoria · V6 seed de tecnologia · V7 seed (hash das senhas) · V8 tabelas de permissão · V9 seed de permissões · V10 `refresh_token` · V11 ciclo de vida do cliente.
-- **Nunca edite uma migration aplicada.** A próxima é a **V12**. Altere a entidade e a migration juntas (`ddl-auto=validate` derruba a API se não baterem).
+- **Nunca edite uma migration aplicada.** A próxima é a **V12**. (Uma vez, com autorização do usuário e sem banco em produção, só comentários e o nome da V2 foram editados, recriando o banco local com `docker compose down -v`.) Ao renomear ou apagar uma migration, rode `./mvnw clean`: o `target/` guarda a cópia antiga e o Flyway acusa versão duplicada. Altere a entidade e a migration juntas (`ddl-auto=validate` derruba a API se não baterem).
 - **Dados de exemplo ficam em arquivos `V*__*seed_data.sql`, separados da criação de tabelas**: a limpeza do banco depois dos testes reaplica só esses arquivos, em ordem de versão. Dados de demonstração ficam em `db/demo` (não em `db/migration`); o `spring.flyway.ignore-migration-patterns=*:future,repeatable:missing` deixa a API subir com `DEMO_DATA` desligado depois de ligado.
 - Tabelas e colunas em inglês snake_case. A tabela de pedido é `orders` (entidade `Orders`); as demais ficam no singular. `Person` usa herança `JOINED`: `Client` e `Administrator` compartilham o id, por isso o primeiro cliente tem id 2. Os históricos têm `changedBy` opcional (vazio em mudança automática ou feita pelo próprio cliente).
 

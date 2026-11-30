@@ -1,4 +1,4 @@
--- Senhas dos dados de exemplo (V4) passam a ser guardadas com hash BCrypt (RNF-A02).
+-- Senhas dos dados de exemplo (V4) passam a ser guardadas com hash BCrypt.
 -- A senha continua "senha12345"; o hash foi gerado pelo security/util/PasswordGenerator.
 -- Só troca quem ainda está com a senha em texto puro
 UPDATE person
