@@ -6,14 +6,12 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
 // Corpo do PUT /products/{id}/status.
-// adminId vem no corpo por enquanto; no checkpoint 3 virá do usuário logado (JWT)
+// O administrador que fez a mudança vem do token, não do corpo
 public record ProductStatusRequest(
 
         @NotNull
         ProductStatus status,
 
-        @NotNull
-        Long adminId,
 
         @NotBlank
         @Size(max = 255)

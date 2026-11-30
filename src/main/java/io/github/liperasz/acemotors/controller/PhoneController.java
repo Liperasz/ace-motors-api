@@ -4,6 +4,7 @@ import io.github.liperasz.acemotors.dto.phone.PhoneRequest;
 import io.github.liperasz.acemotors.dto.phone.PhoneResponse;
 import io.github.liperasz.acemotors.entity.Phone;
 import io.github.liperasz.acemotors.event.ResourceCreatedEvent;
+import io.github.liperasz.acemotors.security.CurrentUser;
 import io.github.liperasz.acemotors.service.PhoneService;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
@@ -17,46 +18,48 @@ import org.springframework.web.bind.annotation.*;
 
 @PreAuthorize("hasAuthority('ROLE_MANAGE_ACCOUNT')")
 @RestController
-@RequestMapping("/clients/{clientId}/phones")
+@RequestMapping("/me/phones")
 public class PhoneController {
 
     private final PhoneService phoneService;
 
     private final ApplicationEventPublisher publisher;
 
-    public PhoneController (PhoneService phoneService, ApplicationEventPublisher publisher) {
+    private final CurrentUser currentUser;
+
+    public PhoneController (PhoneService phoneService, ApplicationEventPublisher publisher, CurrentUser currentUser) {
         this.phoneService = phoneService;
         this.publisher = publisher;
+        this.currentUser = currentUser;
     }
 
     @GetMapping
-    public Page<PhoneResponse> findAll(@PathVariable Long clientId, Pageable pageable) {
-        return phoneService.findAll(clientId, pageable).map(PhoneResponse::from);
+    public Page<PhoneResponse> findAll(Pageable pageable) {
+        return phoneService.findAll(currentUser.personId(), pageable).map(PhoneResponse::from);
     }
 
     @GetMapping("/{id}")
-    public PhoneResponse findById(@PathVariable Long clientId, @PathVariable Long id) {
-        return PhoneResponse.from(phoneService.findById(clientId, id));
+    public PhoneResponse findById(@PathVariable Long id) {
+        return PhoneResponse.from(phoneService.findById(currentUser.personId(), id));
     }
 
     @PostMapping
-    public ResponseEntity<PhoneResponse> create(@PathVariable Long clientId,
-                                                @Valid @RequestBody PhoneRequest request,
+    public ResponseEntity<PhoneResponse> create(@Valid @RequestBody PhoneRequest request,
                                                 HttpServletResponse response) {
-        Phone phone = phoneService.create(clientId, request);
+        Phone phone = phoneService.create(currentUser.personId(), request);
         publisher.publishEvent(new ResourceCreatedEvent(this, response, phone.getId()));
         return ResponseEntity.status(HttpStatus.CREATED).body(PhoneResponse.from(phone));
     }
 
     @PutMapping("/{id}")
-    public PhoneResponse update(@PathVariable Long clientId, @PathVariable Long id,
+    public PhoneResponse update(@PathVariable Long id,
                                 @Valid @RequestBody PhoneRequest request) {
-        return PhoneResponse.from(phoneService.update(clientId, id, request));
+        return PhoneResponse.from(phoneService.update(currentUser.personId(), id, request));
     }
 
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void delete(@PathVariable Long clientId, @PathVariable Long id) {
-        phoneService.delete(clientId, id);
+    public void delete(@PathVariable Long id) {
+        phoneService.delete(currentUser.personId(), id);
     }
 }

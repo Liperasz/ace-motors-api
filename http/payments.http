@@ -1,5 +1,8 @@
+### ================= CLIENTE (só pedidos do próprio cliente) =================
+
 ### Pagar com cartão digitado (número válido -> APPROVED e o pedido vira PAID; inválido -> DECLINED)
-POST {{baseUrl}}/orders/1/payments
+### -> 201 + Location: /me/payments/{id}
+POST {{baseUrl}}/me/orders/1/payments
 Authorization: Bearer {{clientToken}}
 Content-Type: application/json
 
@@ -9,7 +12,7 @@ Content-Type: application/json
 }
 
 ### Pagar com cartão salvo do cliente
-POST {{baseUrl}}/orders/1/payments
+POST {{baseUrl}}/me/orders/1/payments
 Authorization: Bearer {{clientToken}}
 Content-Type: application/json
 
@@ -19,7 +22,7 @@ Content-Type: application/json
 }
 
 ### Pagar com PIX -> PENDING, com o código "copia e cola" fictício em transactionCode
-POST {{baseUrl}}/orders/2/payments
+POST {{baseUrl}}/me/orders/2/payments
 Authorization: Bearer {{clientToken}}
 Content-Type: application/json
 
@@ -28,14 +31,24 @@ Content-Type: application/json
 }
 
 ### Simular o banco confirmando o PIX -> APPROVED e o pedido vira PAID
-POST {{baseUrl}}/payments/1/confirm
+POST {{baseUrl}}/me/payments/1/confirm
 Authorization: Bearer {{clientToken}}
 
 ### Cancelar um PIX pendente -> DECLINED e o pedido aceita outra tentativa de pagamento
-POST {{baseUrl}}/payments/1/cancel
+POST {{baseUrl}}/me/payments/1/cancel
 Authorization: Bearer {{clientToken}}
 
-### Tentativas de pagamento de um pedido
+### Tentativas de pagamento de um pedido meu (404 se o pedido for de outro cliente)
+GET {{baseUrl}}/me/orders/1/payments
+Authorization: Bearer {{clientToken}}
+
+### Buscar um pagamento meu
+GET {{baseUrl}}/me/payments/1
+Authorization: Bearer {{clientToken}}
+
+### ================= ADMINISTRAÇÃO =================
+
+### Tentativas de pagamento de qualquer pedido
 GET {{baseUrl}}/orders/1/payments
 Authorization: Bearer {{adminToken}}
 

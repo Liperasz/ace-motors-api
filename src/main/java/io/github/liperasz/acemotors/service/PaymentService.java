@@ -55,6 +55,17 @@ public class PaymentService {
         return paymentRepository.findByOrderIdOrderByCreatedAtDesc(orderId, pageable);
     }
 
+    // Visão do cliente: pedido ou pagamento de outro cliente responde como se não existisse (404)
+    public Page<Payment> findByClientOrder(Long clientId, Long orderId, Pageable pageable) {
+        orderService.findByClient(clientId, orderId);
+        return paymentRepository.findByOrderIdOrderByCreatedAtDesc(orderId, pageable);
+    }
+
+    public Payment findByClient(Long clientId, Long id) {
+        return paymentRepository.findByIdAndOrderClientId(id, clientId)
+                .orElseThrow(() -> new ResourceNotFoundException("Pagamento", id));
+    }
+
     public Page<PaymentStatusHistory> findStatusHistory(Long id, Pageable pageable) {
         findById(id);
         return historyRepository.findByPaymentIdOrderByUpdateTimeDesc(id, pageable);
@@ -63,9 +74,9 @@ public class PaymentService {
     // Cria uma tentativa de pagamento para o pedido.
     // PIX: fica PENDING até ser confirmado. Cartão: já sai APPROVED (número válido) ou DECLINED
     @Transactional
-    public Payment pay(Long orderId, PaymentRequest request) {
-        Orders order = orderService.findById(orderId);
-        clientService.findActive(order.getClient().getId());
+    public Payment pay(Long clientId, Long orderId, PaymentRequest request) {
+        Orders order = orderService.findByClient(clientId, orderId);
+        clientService.findActive(clientId);
 
         if (order.getStatus() != OrderStatus.AWAITING_PAYMENT) {
             throw new BusinessException("payment.order-not-awaiting",
@@ -116,8 +127,8 @@ public class PaymentService {
 
     // Simula a confirmação do PIX pelo banco (na vida real seria um aviso/webhook do banco)
     @Transactional
-    public Payment confirmPix(Long id) {
-        Payment payment = findPendingPix(id);
+    public Payment confirmPix(Long clientId, Long id) {
+        Payment payment = findPendingPix(clientId, id);
 
         saveHistory(payment, PaymentStatus.PENDING, PaymentStatus.APPROVED);
         payment.setStatus(PaymentStatus.APPROVED);
@@ -129,16 +140,16 @@ public class PaymentService {
 
     // O cliente desistiu do PIX: o pagamento fica DECLINED e o pedido volta a aceitar outra tentativa
     @Transactional
-    public Payment cancelPix(Long id) {
-        Payment payment = findPendingPix(id);
+    public Payment cancelPix(Long clientId, Long id) {
+        Payment payment = findPendingPix(clientId, id);
 
         saveHistory(payment, PaymentStatus.PENDING, PaymentStatus.DECLINED);
         payment.setStatus(PaymentStatus.DECLINED);
         return paymentRepository.save(payment);
     }
 
-    private Payment findPendingPix(Long id) {
-        Payment payment = findById(id);
+    private Payment findPendingPix(Long clientId, Long id) {
+        Payment payment = findByClient(clientId, id);
 
         if (payment.getMethod() != PaymentMethod.PIX || payment.getStatus() != PaymentStatus.PENDING) {
             throw new BusinessException("payment.not-pending-pix", "Pagamento " + id + " não é um PIX pendente");

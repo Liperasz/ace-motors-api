@@ -1,10 +1,10 @@
 ### Ver carrinho (criado automaticamente no primeiro acesso)
-GET {{baseUrl}}/clients/2/cart
+GET {{baseUrl}}/me/cart
 Authorization: Bearer {{clientToken}}
 
 ### Adicionar produto -> 201 (se já estiver no carrinho, só soma a quantidade -> 200)
 ### 400 se o cliente estiver inativo ou o produto não estiver ACTIVE
-POST {{baseUrl}}/clients/2/cart/items
+POST {{baseUrl}}/me/cart/items
 Authorization: Bearer {{clientToken}}
 Content-Type: application/json
 
@@ -14,7 +14,7 @@ Content-Type: application/json
 }
 
 ### Alterar quantidade de um item
-PUT {{baseUrl}}/clients/2/cart/items/1
+PUT {{baseUrl}}/me/cart/items/1
 Authorization: Bearer {{clientToken}}
 Content-Type: application/json
 
@@ -23,9 +23,9 @@ Content-Type: application/json
 }
 
 ### Remover item
-DELETE {{baseUrl}}/clients/2/cart/items/1
+DELETE {{baseUrl}}/me/cart/items/1
 Authorization: Bearer {{clientToken}}
 
 ### Esvaziar carrinho
-DELETE {{baseUrl}}/clients/2/cart
+DELETE {{baseUrl}}/me/cart
 Authorization: Bearer {{clientToken}}

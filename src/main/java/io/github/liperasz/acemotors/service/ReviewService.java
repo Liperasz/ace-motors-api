@@ -72,8 +72,9 @@ public class ReviewService {
 
     // Só avalia: item de pedido ENTREGUE, de cliente ativo, uma única vez
     @Transactional
-    public Review create(Long orderItemId, ReviewRequest request) {
-        OrderItem item = orderItemRepository.findById(orderItemId)
+    public Review create(Long clientId, Long orderItemId, ReviewRequest request) {
+        // Só o cliente que comprou avalia: item de pedido de outro cliente responde como se não existisse
+        OrderItem item = orderItemRepository.findByIdAndOrderClientId(orderItemId, clientId)
                 .orElseThrow(() -> new ResourceNotFoundException("Item do pedido", orderItemId));
 
         if (item.getOrder().getStatus() != OrderStatus.DELIVERED) {
@@ -96,17 +97,29 @@ public class ReviewService {
     }
 
     @Transactional
-    public Review update(Long id, ReviewRequest request) {
-        Review review = findById(id);
-        clientService.findActive(review.getOrderItem().getOrder().getClient().getId());
+    public Review update(Long clientId, Long id, ReviewRequest request) {
+        Review review = findByClient(clientId, id);
+        clientService.findActive(clientId);
 
         review.setRating(request.rating());
         review.setComment(request.comment());
         return reviewRepository.save(review);
     }
 
+    // O próprio cliente apaga a avaliação dele
+    @Transactional
+    public void deleteByClient(Long clientId, Long id) {
+        reviewRepository.delete(findByClient(clientId, id));
+    }
+
+    // Moderação: o administrador apaga qualquer avaliação (ex: conteúdo ofensivo)
     @Transactional
     public void delete(Long id) {
         reviewRepository.delete(findById(id));
+    }
+
+    private Review findByClient(Long clientId, Long id) {
+        return reviewRepository.findByIdAndOrderItemOrderClientId(id, clientId)
+                .orElseThrow(() -> new ResourceNotFoundException("Avaliação", id));
     }
 }

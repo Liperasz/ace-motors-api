@@ -30,10 +30,7 @@ public class BasicSecurityConfig {
                 .cors(Customizer.withDefaults())
                 .csrf(csrf -> csrf.disable())
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-                .authorizeHttpRequests(auth -> {
-                    PublicRoutes.permit(auth);
-                    auth.anyRequest().authenticated();
-                })
+                .authorizeHttpRequests(auth -> RouteRules.apply(auth, false))
                 .httpBasic(basic -> basic.authenticationEntryPoint(entryPoint))
                 .exceptionHandling(exceptions -> exceptions
                         .authenticationEntryPoint(entryPoint)

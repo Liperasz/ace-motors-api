@@ -1,13 +1,13 @@
 ### Listar formas de pagamento salvas do cliente
-GET {{baseUrl}}/clients/2/payment-methods
+GET {{baseUrl}}/me/payment-methods
 Authorization: Bearer {{clientToken}}
 
 ### Buscar forma de pagamento
-GET {{baseUrl}}/clients/2/payment-methods/1
+GET {{baseUrl}}/me/payment-methods/1
 Authorization: Bearer {{clientToken}}
 
 ### Salvar cartão (o número é validado e só "**** 1111" é guardado)
-POST {{baseUrl}}/clients/2/payment-methods
+POST {{baseUrl}}/me/payment-methods
 Authorization: Bearer {{clientToken}}
 Content-Type: application/json
 
@@ -18,7 +18,7 @@ Content-Type: application/json
 }
 
 ### Salvar chave PIX (guardada mascarada)
-POST {{baseUrl}}/clients/2/payment-methods
+POST {{baseUrl}}/me/payment-methods
 Authorization: Bearer {{clientToken}}
 Content-Type: application/json
 
@@ -29,7 +29,7 @@ Content-Type: application/json
 }
 
 ### Alterar apelido
-PUT {{baseUrl}}/clients/2/payment-methods/1
+PUT {{baseUrl}}/me/payment-methods/1
 Authorization: Bearer {{clientToken}}
 Content-Type: application/json
 
@@ -38,5 +38,5 @@ Content-Type: application/json
 }
 
 ### Excluir (400 se já foi usada em algum pagamento)
-DELETE {{baseUrl}}/clients/2/payment-methods/1
+DELETE {{baseUrl}}/me/payment-methods/1
 Authorization: Bearer {{clientToken}}

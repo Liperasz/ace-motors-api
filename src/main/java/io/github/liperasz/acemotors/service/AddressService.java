@@ -10,7 +10,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-// Endereços sempre acessados a partir do cliente: /clients/{clientId}/addresses
+// Endereços sempre acessados a partir do cliente: /me/addresses (o cliente) e GET /clients/{id}/addresses (o administrador)
 @Service
 public class AddressService {
 

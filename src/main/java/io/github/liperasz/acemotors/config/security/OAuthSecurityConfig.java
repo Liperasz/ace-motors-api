@@ -9,7 +9,6 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Primary;
 import org.springframework.context.annotation.Profile;
-import org.springframework.http.HttpMethod;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
@@ -69,15 +68,9 @@ public class OAuthSecurityConfig {
                 .cors(Customizer.withDefaults())
                 .csrf(csrf -> csrf.disable())
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-                .authorizeHttpRequests(auth -> {
-                    auth.requestMatchers(HttpMethod.POST, "/oauth/token", "/oauth/revoke").permitAll();
-                    PublicRoutes.permit(auth);
-
-                    // Escopo da aplicação que pediu o token: "read" só consulta (GET), "write" altera.
-                    // As permissões do usuário são conferidas depois, no @PreAuthorize de cada endpoint
-                    auth.requestMatchers(HttpMethod.GET, "/**").hasAuthority("SCOPE_read");
-                    auth.anyRequest().hasAuthority("SCOPE_write");
-                })
+                // Perfil e escopo da aplicação ("read" só consulta, "write" altera) por URL; a permissão específica
+                // de cada endpoint é conferida depois, no @PreAuthorize
+                .authorizeHttpRequests(auth -> RouteRules.apply(auth, true))
                 .oauth2ResourceServer(oauth -> oauth
                         .jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter()))
                         .authenticationEntryPoint(errorHandler)

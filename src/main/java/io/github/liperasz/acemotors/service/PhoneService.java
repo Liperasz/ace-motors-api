@@ -9,7 +9,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-// Telefones sempre acessados a partir do cliente: /clients/{clientId}/phones
+// Telefones sempre acessados a partir do cliente: /me/phones (o cliente) e GET /clients/{id}/phones (o administrador)
 @Service
 public class PhoneService {
 

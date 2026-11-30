@@ -25,4 +25,11 @@ public class CurrentUser {
         // Só acontece se um endpoint protegido for liberado sem login por engano
         throw new IllegalStateException("Nenhum usuário autenticado na requisição");
     }
+
+    // Perfil do usuário logado, gravado como permissão (ROLE_ADMINISTRATOR) no login e no token
+    public boolean isAdministrator() {
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        return authentication != null && authentication.getAuthorities().stream()
+                .anyMatch(authority -> "ROLE_ADMINISTRATOR".equals(authority.getAuthority()));
+    }
 }

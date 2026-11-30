@@ -2,7 +2,7 @@ package io.github.liperasz.acemotors.service;
 
 import io.github.liperasz.acemotors.dto.client.ClientCreateRequest;
 import io.github.liperasz.acemotors.dto.client.ClientStatusRequest;
-import io.github.liperasz.acemotors.dto.client.ClientUpdateRequest;
+import io.github.liperasz.acemotors.dto.me.ProfileUpdateRequest;
 import io.github.liperasz.acemotors.entity.Client;
 import io.github.liperasz.acemotors.entity.ClientStatusHistory;
 import io.github.liperasz.acemotors.enums.ClientStatus;
@@ -104,7 +104,7 @@ public class ClientService {
     }
 
     @Transactional
-    public Client update(Long id, ClientUpdateRequest request) {
+    public Client update(Long id, ProfileUpdateRequest request) {
         Client client = findById(id);
         String email = PersonService.normalizeEmail(request.email());
         personService.validateUniqueEmail(email, id);
@@ -115,25 +115,9 @@ public class ClientService {
         return clientRepository.save(client);
     }
 
-    // Apaga junto telefones, endereços, favoritos, carrinho e formas de pagamento.
-    // Se o cliente já tiver pedidos ou histórico, o banco barra (400) e nada é apagado
-    @Transactional
-    public void delete(Long id) {
-        Client client = findById(id);
-
-        favoriteRepository.deleteByClientId(id);
-        cartItemRepository.deleteByCartClientId(id);
-        cartRepository.deleteByClientId(id);
-        savedPaymentMethodRepository.deleteByClientId(id);
-        phoneRepository.deleteByPersonId(id);
-        addressRepository.deleteByPersonId(id);
-        clientRepository.delete(client);
-        clientRepository.flush();
-    }
-
     // Atualização parcial: ativa/inativa o cliente e registra no histórico
     @Transactional
-    public Client changeStatus(Long id, ClientStatusRequest request) {
+    public Client changeStatus(Long id, ClientStatusRequest request, Long adminId) {
         Client client = findById(id);
 
         if (client.getStatus() == request.status()) {
@@ -142,7 +126,7 @@ public class ClientService {
 
         ClientStatusHistory history = new ClientStatusHistory();
         history.setClient(client);
-        history.setChangedBy(administratorService.findForAction(request.adminId()));
+        history.setChangedBy(administratorService.findForAction(adminId));
         history.setPreviousStatus(client.getStatus());
         history.setNewStatus(request.status());
         history.setUpdateNotes(request.notes());

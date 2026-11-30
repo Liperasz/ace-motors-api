@@ -1,31 +1,41 @@
 package io.github.liperasz.acemotors.controller;
 
-import io.github.liperasz.acemotors.dto.client.*;
-import io.github.liperasz.acemotors.entity.Client;
-import io.github.liperasz.acemotors.event.ResourceCreatedEvent;
+import io.github.liperasz.acemotors.dto.address.AddressResponse;
+import io.github.liperasz.acemotors.dto.client.ClientResponse;
+import io.github.liperasz.acemotors.dto.client.ClientStatusHistoryResponse;
+import io.github.liperasz.acemotors.dto.client.ClientStatusRequest;
+import io.github.liperasz.acemotors.dto.phone.PhoneResponse;
 import io.github.liperasz.acemotors.repository.filter.ClientFilter;
+import io.github.liperasz.acemotors.security.CurrentUser;
+import io.github.liperasz.acemotors.service.AddressService;
 import io.github.liperasz.acemotors.service.ClientService;
-import jakarta.servlet.http.HttpServletResponse;
+import io.github.liperasz.acemotors.service.PhoneService;
 import jakarta.validation.Valid;
-import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
-import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
+// Clientes vistos pelo administrador (consulta e bloqueio). O cadastro é público em POST /auth/register
+// e o próprio cliente cuida dos dados dele em /me/...
 @RestController
 @RequestMapping("/clients")
 public class ClientController {
 
     private final ClientService clientService;
 
-    private final ApplicationEventPublisher publisher;
+    private final AddressService addressService;
 
-    public ClientController (ClientService clientService, ApplicationEventPublisher publisher) {
+    private final PhoneService phoneService;
+
+    private final CurrentUser currentUser;
+
+    public ClientController (ClientService clientService, AddressService addressService, PhoneService phoneService,
+                             CurrentUser currentUser) {
         this.clientService = clientService;
-        this.publisher = publisher;
+        this.addressService = addressService;
+        this.phoneService = phoneService;
+        this.currentUser = currentUser;
     }
 
     // GET /clients?name=&email=&status=&page=&size=&sort=
@@ -35,39 +45,30 @@ public class ClientController {
         return clientService.filter(filter, pageable).map(ClientResponse::from);
     }
 
-    @PreAuthorize("hasAnyAuthority('ROLE_SEARCH_CLIENT', 'ROLE_MANAGE_ACCOUNT')")
+    @PreAuthorize("hasAuthority('ROLE_SEARCH_CLIENT')")
     @GetMapping("/{id}")
     public ClientResponse findById(@PathVariable Long id) {
         return ClientResponse.from(clientService.findById(id));
     }
 
-    // Cadastro de cliente (o login com JWT entra no checkpoint 3)
-    @PostMapping
-    public ResponseEntity<ClientResponse> create(@Valid @RequestBody ClientCreateRequest request,
-                                                 HttpServletResponse response) {
-        Client client = clientService.create(request);
-        publisher.publishEvent(new ResourceCreatedEvent(this, response, client.getId()));
-        return ResponseEntity.status(HttpStatus.CREATED).body(ClientResponse.from(client));
+    // Contato do cliente para o atendimento (só leitura)
+    @PreAuthorize("hasAuthority('ROLE_SEARCH_CLIENT')")
+    @GetMapping("/{id}/addresses")
+    public Page<AddressResponse> findAddresses(@PathVariable Long id, Pageable pageable) {
+        return addressService.findAll(id, pageable).map(AddressResponse::from);
     }
 
-    @PreAuthorize("hasAuthority('ROLE_MANAGE_ACCOUNT')")
-    @PutMapping("/{id}")
-    public ClientResponse update(@PathVariable Long id, @Valid @RequestBody ClientUpdateRequest request) {
-        return ClientResponse.from(clientService.update(id, request));
+    @PreAuthorize("hasAuthority('ROLE_SEARCH_CLIENT')")
+    @GetMapping("/{id}/phones")
+    public Page<PhoneResponse> findPhones(@PathVariable Long id, Pageable pageable) {
+        return phoneService.findAll(id, pageable).map(PhoneResponse::from);
     }
 
-    @PreAuthorize("hasAuthority('ROLE_MANAGE_ACCOUNT')")
-    @DeleteMapping("/{id}")
-    @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void delete(@PathVariable Long id) {
-        clientService.delete(id);
-    }
-
-    // Atualização parcial: só o status (ACTIVE / INACTIVE)
+    // Atualização parcial: só o status, registrando o administrador logado no histórico
     @PreAuthorize("hasAuthority('ROLE_BLOCK_CLIENT')")
     @PutMapping("/{id}/status")
     public ClientResponse changeStatus(@PathVariable Long id, @Valid @RequestBody ClientStatusRequest request) {
-        return ClientResponse.from(clientService.changeStatus(id, request));
+        return ClientResponse.from(clientService.changeStatus(id, request, currentUser.personId()));
     }
 
     @PreAuthorize("hasAuthority('ROLE_SEARCH_CLIENT')")

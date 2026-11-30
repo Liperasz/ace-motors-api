@@ -1,7 +1,7 @@
 ### ================= CLIENTE =================
 
-### Finalizar compra do carrinho inteiro -> 201 + Location: /orders/{id}
-POST {{baseUrl}}/clients/2/orders
+### Finalizar compra do carrinho inteiro -> 201 + Location: /me/orders/{id}
+POST {{baseUrl}}/me/orders
 Authorization: Bearer {{clientToken}}
 Content-Type: application/json
 
@@ -10,7 +10,7 @@ Content-Type: application/json
 }
 
 ### Finalizar compra só de alguns itens do carrinho, com cupom
-POST {{baseUrl}}/clients/2/orders
+POST {{baseUrl}}/me/orders
 Authorization: Bearer {{clientToken}}
 Content-Type: application/json
 
@@ -21,15 +21,15 @@ Content-Type: application/json
 }
 
 ### Histórico de pedidos do cliente (filtros opcionais: status e período)
-GET {{baseUrl}}/clients/2/orders?status=&from=2026-11-01&to=2026-11-30&page=0&size=10
+GET {{baseUrl}}/me/orders?status=&from=2026-11-01&to=2026-11-30&page=0&size=10
 Authorization: Bearer {{clientToken}}
 
 ### Detalhe de um pedido do cliente (404 se o pedido for de outro cliente)
-GET {{baseUrl}}/clients/2/orders/1
+GET {{baseUrl}}/me/orders/1
 Authorization: Bearer {{clientToken}}
 
 ### Cliente cancela o próprio pedido (só enquanto aguarda pagamento; depois disso -> 400)
-POST {{baseUrl}}/clients/2/orders/1/cancel
+POST {{baseUrl}}/me/orders/1/cancel
 Authorization: Bearer {{clientToken}}
 
 ### ================= ADMINISTRAÇÃO =================
@@ -50,7 +50,6 @@ Content-Type: application/json
 
 {
   "status": "SHIPPED",
-  "adminId": 1,
   "notes": "Enviado pela transportadora"
 }
 

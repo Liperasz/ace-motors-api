@@ -2,7 +2,6 @@ package io.github.liperasz.acemotors.controller;
 
 import io.github.liperasz.acemotors.dto.coupon.CouponRequest;
 import io.github.liperasz.acemotors.dto.coupon.CouponResponse;
-import io.github.liperasz.acemotors.dto.coupon.CouponValidationResponse;
 import io.github.liperasz.acemotors.entity.Coupon;
 import io.github.liperasz.acemotors.event.ResourceCreatedEvent;
 import io.github.liperasz.acemotors.repository.filter.CouponFilter;
@@ -10,7 +9,6 @@ import io.github.liperasz.acemotors.service.CouponService;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.Positive;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -18,8 +16,6 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
-
-import java.math.BigDecimal;
 
 @RestController
 @RequestMapping("/coupons")
@@ -45,14 +41,6 @@ public class CouponController {
     @GetMapping("/{id}")
     public CouponResponse findById(@PathVariable Long id) {
         return CouponResponse.from(couponService.findById(id));
-    }
-
-    // GET /coupons/validate?code=ACE10&subtotal=1000 -> desconto calculado ou 400 com o motivo
-    @PreAuthorize("hasAuthority('ROLE_PLACE_ORDER')")
-    @GetMapping("/validate")
-    public CouponValidationResponse validate(@RequestParam String code,
-                                             @RequestParam @NotNull @Positive BigDecimal subtotal) {
-        return couponService.simulate(code, subtotal);
     }
 
     @PreAuthorize("hasAuthority('ROLE_REGISTER_COUPON')")

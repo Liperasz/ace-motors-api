@@ -44,8 +44,8 @@ public class AdministratorService {
                 .orElseThrow(() -> new ResourceNotFoundException("Administrador", id));
     }
 
-    // Usado quando o adminId vem no corpo de outra requisição (ex: mudança de status).
-    // Por isso é 400 (dado inválido no pedido) e não 404
+    // Administrador logado que registra uma mudança de status (o id vem do token).
+    // 400 e não 404: o recurso da URL existe; quem não existe mais é o autor da mudança
     public Administrator findForAction(Long adminId) {
         return administratorRepository.findById(adminId)
                 .orElseThrow(() -> new BusinessException("administrator.not-found",

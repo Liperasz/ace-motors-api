@@ -5,6 +5,7 @@ import io.github.liperasz.acemotors.dto.review.ProductRating;
 import io.github.liperasz.acemotors.entity.Product;
 import io.github.liperasz.acemotors.event.ResourceCreatedEvent;
 import io.github.liperasz.acemotors.repository.filter.ProductFilter;
+import io.github.liperasz.acemotors.security.CurrentUser;
 import io.github.liperasz.acemotors.service.ProductService;
 import io.github.liperasz.acemotors.service.ReviewService;
 import jakarta.servlet.http.HttpServletResponse;
@@ -31,11 +32,14 @@ public class ProductController {
 
     private final ApplicationEventPublisher publisher;
 
+    private final CurrentUser currentUser;
+
     public ProductController (ProductService productService, ReviewService reviewService,
-                              ApplicationEventPublisher publisher) {
+                              ApplicationEventPublisher publisher, CurrentUser currentUser) {
         this.productService = productService;
         this.reviewService = reviewService;
         this.publisher = publisher;
+        this.currentUser = currentUser;
     }
 
     // GET /products?name=&minPrice=&maxPrice=&categoryId=&status=&page=&size=&sort=
@@ -89,7 +93,7 @@ public class ProductController {
     @PreAuthorize("hasAuthority('ROLE_REGISTER_PRODUCT')")
     @PutMapping("/{id}/status")
     public ProductResponse changeStatus(@PathVariable Long id, @Valid @RequestBody ProductStatusRequest request) {
-        return toResponse(productService.changeStatus(id, request));
+        return toResponse(productService.changeStatus(id, request, currentUser.personId()));
     }
 
     @PreAuthorize("hasAuthority('ROLE_REGISTER_PRODUCT')")

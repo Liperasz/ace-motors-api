@@ -9,6 +9,7 @@ import org.springframework.data.jpa.repository.Query;
 
 import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 
 public interface ReviewRepository extends JpaRepository<Review, Long> {
 
@@ -16,6 +17,9 @@ public interface ReviewRepository extends JpaRepository<Review, Long> {
     Page<Review> findByOrderItemProductId(Long productId, Pageable pageable);
 
     boolean existsByOrderItemId(Long orderItemId);
+
+    // Avaliação do próprio cliente (para editar ou excluir)
+    Optional<Review> findByIdAndOrderItemOrderClientId(Long id, Long clientId);
 
     // Média das notas de um produto (null se ainda não tem avaliação)
     @Query("select avg(r.rating) from Review r where r.orderItem.product.id = :productId")
