@@ -5,6 +5,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 
+import java.time.Instant;
 import java.util.Optional;
 
 public interface PasswordRecoveryRepository extends JpaRepository<PasswordRecovery, Long> {
@@ -18,4 +19,7 @@ public interface PasswordRecoveryRepository extends JpaRepository<PasswordRecove
     int invalidateAll(Long personId);
 
     void deleteByPersonId(Long personId);
+
+    // Quantos links a pessoa pediu desde um momento (limite de pedidos por hora)
+    long countByPersonIdAndCreatedAtAfter(Long personId, Instant since);
 }

@@ -2,10 +2,12 @@ package io.github.liperasz.acemotors.config;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.CacheControl;
 import org.springframework.web.servlet.config.annotation.ResourceHandlerRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
 import java.nio.file.Path;
+import java.time.Duration;
 
 // Configurações da camada web: arquivos estáticos de /uploads. O CORS fica em config/security/CorsConfig
 @Configuration
@@ -26,6 +28,10 @@ public class WebConfig implements WebMvcConfigurer {
             location += "/";
         }
 
-        registry.addResourceHandler("/uploads/**").addResourceLocations(location);
+        // Cache HTTP (RNF-A07): o navegador guarda a imagem por 30 dias e não baixa de novo a cada página.
+        // É seguro porque cada imagem nova ganha um nome novo (UUID): trocar a foto muda a URL no produto
+        registry.addResourceHandler("/uploads/**")
+                .addResourceLocations(location)
+                .setCacheControl(CacheControl.maxAge(Duration.ofDays(30)).cachePublic());
     }
 }

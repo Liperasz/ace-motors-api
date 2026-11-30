@@ -384,6 +384,9 @@ upload PRO-30 "Enviar imagem WebP" 200 /products/1/image "$TMP/ok.webp"
 IMAGE=$(val .imageUrl)
 expect PRO-31 "Produto guarda só a URL da imagem" '.imageUrl | startswith("/uploads/products/")'
 check PRO-32 "Ler a imagem pela URL" 200 GET "$IMAGE"
+cache=$(grep -i '^cache-control:' "$TMP/head" | tr -d '\r' | sed 's/^[^:]*: //')
+record PRO-44 "Imagem com cache HTTP de 30 dias (RNF-A07)" "cabeçalho Cache-Control" "true" \
+    "$([[ $cache == *max-age=2592000* && $cache == *public* ]] && echo true || echo false)"
 upload PRO-33 "Trocar a imagem" 200 /products/1/image "$TMP/ok.webp"
 NEW_IMAGE=$(val .imageUrl)
 check PRO-34 "Imagem antiga é apagada" 404 GET "$IMAGE"
@@ -840,6 +843,14 @@ else
     echo "[ PULO ] SEN-18 a SEN-26: rode com APP_LOG=<arquivo do log da API> para testar a redefinição pelo link"
 fi
 
+# limite de links de recuperação por conta (RNF-A08): passou do limite, responde 204 mas não gera link
+for _ in 1 2 3 4 5 6 7; do
+    AUTH="" req POST /auth/password-recovery '{"email":"bruno@email.com"}'
+done
+record SEN-27 "Sete pedidos de recuperação seguidos" "POST /auth/password-recovery (7x)" 204 "$CODE"
+count=$(echo "select count(*) from password_recovery where person_id = 3;" | sql)
+record SEN-28 "Só 5 links por hora para a mesma conta" "SELECT count(*)" "5" "$count"
+
 # ciclo de vida da conta: desativação pelo cliente, bloqueio pelo administrador e anonimização (LGPD)
 
 section "Conta"
@@ -1019,7 +1030,7 @@ if [ "$MODE" = oauth ]; then
     token_req "$ANGULAR" -d grant_type=password -d username=ana@email.com -d password=errada
     record SEG-38 "Login com senha errada" "POST /oauth/token" 400 "$CODE"
     expect SEG-39 "Mensagem de login inválido" '.[0].userMessage == "E-mail e/ou senha incorretos"'
-    token_req "$ANGULAR" -d grant_type=password -d username=ninguem@email.com -d password=senha12345
+    token_req "$ANGULAR" -d grant_type=password -d username="ninguem-$RANDOM@email.com" -d password=senha12345
     record SEG-40 "Login com e-mail sem conta (mesma resposta)" "POST /oauth/token" 400 "$CODE"
     token_req "" -d grant_type=password -d username=ana@email.com -d password=senha12345
     record SEG-41 "Login sem identificar a aplicação" "POST /oauth/token" 401 "$CODE"
@@ -1107,6 +1118,24 @@ if [ "$MODE" = oauth ]; then
     token_req "$MOBILE" -b "$jar" -d grant_type=refresh_token
     record SEG-76 "Refresh token de outra aplicação" "POST /oauth/token (mobile)" 400 "$CODE"
     BEARER=$REFRESH check SEG-77 "Refresh token no lugar do access token" 401 GET /me/cart
+
+    # limite de senhas erradas (RNF-A08): conta nova a cada execução, para a trava não sobrar para a próxima
+    BRUTE="forca-$RANDOM$RANDOM@email.com"
+    AUTH="" req POST /auth/register "{\"name\":\"Teste Forca\",\"email\":\"$BRUTE\",\"password\":\"segredo123\"}"
+    wrong=""
+    for attempt in 1 2 3 4 5; do
+        token_req "$ANGULAR" -d grant_type=password --data-urlencode "username=$BRUTE" -d password=errada$attempt
+        wrong="$wrong$CODE "
+    done
+    record SEG-91 "Cinco senhas erradas seguidas" "POST /oauth/token (5x)" "400 400 400 400 400 " "$wrong"
+    token_req "$ANGULAR" -d grant_type=password --data-urlencode "username=$BRUTE" -d password=segredo123
+    record SEG-92 "Depois disso, nem a senha certa entra (travado)" "POST /oauth/token" 429 "$CODE"
+    expect SEG-93 "Mensagem de excesso de tentativas" '.[0].userMessage | startswith("Muitas tentativas de login")'
+    retry=$(grep -i '^retry-after:' "$TMP/head" | tr -d '\r' | sed 's/^[^:]*: //')
+    record SEG-94 "Cabeçalho Retry-After com os segundos que faltam" "cabeçalho Retry-After" "true" \
+        "$([[ $retry =~ ^[0-9]+$ && $retry -gt 0 && $retry -le 900 ]] && echo true || echo false)"
+    token_req "$ANGULAR" -d grant_type=password -d username=ana@email.com -d password=senha12345
+    record SEG-95 "A trava é só desse e-mail: outra conta entra normalmente" "POST /oauth/token" 200 "$CODE"
 
     CLIENT_ID=mobile
     AUTH=$ANA_AUTH check SEG-55 "Aplicação mobile (escopo read) consulta" 200 GET /me/cart

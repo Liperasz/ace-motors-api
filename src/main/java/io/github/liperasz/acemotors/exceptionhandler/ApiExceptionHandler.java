@@ -2,6 +2,7 @@ package io.github.liperasz.acemotors.exceptionhandler;
 
 import io.github.liperasz.acemotors.service.exception.BusinessException;
 import io.github.liperasz.acemotors.service.exception.ResourceNotFoundException;
+import io.github.liperasz.acemotors.service.exception.TooManyRequestsException;
 import org.springframework.context.MessageSource;
 import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.core.NestedExceptionUtils;
@@ -102,6 +103,16 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     public ResponseEntity<Object> handlePropertyReference(PropertyReferenceException ex, WebRequest request) {
         List<ApiError> errors = List.of(new ApiError(message("parameter.invalid"), ex.getMessage()));
         return handleExceptionInternal(ex, errors, new HttpHeaders(), HttpStatus.BAD_REQUEST, request);
+    }
+
+    // Limite de tentativas (RNF-A08): 429 + Retry-After, para o frontend saber quanto esperar
+    @ExceptionHandler(TooManyRequestsException.class)
+    public ResponseEntity<Object> handleTooManyRequests(TooManyRequestsException ex, WebRequest request) {
+        HttpHeaders headers = new HttpHeaders();
+        headers.set(HttpHeaders.RETRY_AFTER, String.valueOf(ex.getRetryAfterSeconds()));
+
+        List<ApiError> errors = List.of(new ApiError(message(ex.getMessageKey()), ex.getMessage()));
+        return handleExceptionInternal(ex, errors, headers, HttpStatus.TOO_MANY_REQUESTS, request);
     }
 
     // Regras de negócio (ex: cliente inativo, cupom expirado)
