@@ -60,6 +60,8 @@ Backend Spring Boot do **Ace Motors**, e-commerce fictício de carros de luxo e 
 4. Parar a API **num comando separado**: `pkill -f 'acemotors.AceMotorsApplicatio[n]'; pkill -f 'spring-boot:ru[n]'`. O colchete evita que o `pkill` mate o próprio shell, e um comando que também contenha `spring-boot:run` seria morto junto.
 5. No fim, o banco fica só com os dados de exemplo (a checklist já faz) e a pasta `uploads/` é apagada. Limpeza manual: `TRUNCATE` de todas as tabelas menos `flyway_schema_history` (com `SET FOREIGN_KEY_CHECKS=0`) e reaplicar, em ordem de versão (`sort -V`), todos os `V*seed_data.sql` com `--default-character-set=utf8mb4`. Sem esse parâmetro os acentos são corrompidos.
 
+**Dados de demonstração** (`DEMO_DATA=true`): `src/main/resources/db/demo/R__demo_data.sql`, uma migration repetível e idempotente (`INSERT IGNORE`, ids a partir de 101 para pessoas e 1001 para pedidos, datas relativas a `NOW()`), acrescentada pelo `config/DemoDataConfig`. São 9 clientes (108 bloqueado, 110 anonimizado), produtos 9–12, cupons 101–103 e cerca de 40 pedidos. A checklist testa sem eles e, se estavam carregados, recarrega no fim. Se mudar o arquivo, a recarga por cima não corrige linhas antigas: limpe o banco (a checklist faz).
+
 **Dados de exemplo:** admin id 1 (`admin@acemotors.com`), clientes 2 (Ana, `ana@email.com`) e 3 (Bruno, `bruno@email.com`), todos com a senha `senha12345`. Endereços 1 (Ana) e 2 (Bruno). Categorias 1–7, produtos 1–8 (o 4 está OUT_OF_STOCK e o 6 INACTIVE). Cupons `ACE10`, `MENOS5000` e `BLACK2025` (expirado).
 
 ## 5. Arquitetura
@@ -157,7 +159,7 @@ util/              CardUtils (Luhn e máscaras)
 
 - V1 schema · V2/V3 ajustes de histórico e cupom · V4 seed · V5 nome único de categoria · V6 seed de tecnologia · V7 seed (hash das senhas) · V8 tabelas de permissão · V9 seed de permissões · V10 `refresh_token` · V11 ciclo de vida do cliente.
 - **Nunca edite uma migration aplicada.** A próxima é a **V12**. Altere a entidade e a migration juntas (`ddl-auto=validate` derruba a API se não baterem).
-- **Dados de exemplo ficam em arquivos `V*__*seed_data.sql`, separados da criação de tabelas**: a limpeza da checklist reaplica só esses arquivos, em ordem de versão.
+- **Dados de exemplo ficam em arquivos `V*__*seed_data.sql`, separados da criação de tabelas**: a limpeza da checklist reaplica só esses arquivos, em ordem de versão. Dados de demonstração ficam em `db/demo` (não em `db/migration`); o `spring.flyway.ignore-migration-patterns=*:future,repeatable:missing` deixa a API subir com `DEMO_DATA` desligado depois de ligado.
 - Tabelas e colunas em inglês snake_case. A tabela de pedido é `orders` (entidade `Orders`); as demais ficam no singular. `Person` usa herança `JOINED`: `Client` e `Administrator` compartilham o id, por isso o primeiro cliente tem id 2. Os históricos têm `changedBy` opcional (vazio em mudança automática ou feita pelo próprio cliente).
 
 ## 11. Particularidades do Spring Boot 4 / Spring Security 7 (já resolvidas, não "conserte")

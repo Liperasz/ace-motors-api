@@ -38,3 +38,6 @@ uploads/
 
 ### Logs ###
 *.log
+
+### Skills do Claude Code (de terceiros, locais) ###
+.claude/skills/
