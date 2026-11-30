@@ -44,6 +44,26 @@ grant_type=refresh_token
 ### Logout: revoga o refresh token do cookie e apaga o cookie -> 204
 POST {{baseUrl}}/oauth/revoke
 
+### ================= RECUPERAÇÃO DE SENHA (RF11) =================
+
+### Esqueci a senha -> sempre 204 (mesmo para e-mail sem conta). Com MAIL_ENABLED=false o link aparece no log
+### da API; com MAIL_ENABLED=true chega por e-mail: <FRONTEND_URL>/reset-password?token=...
+POST {{baseUrl}}/auth/password-recovery
+Content-Type: application/json
+
+{
+  "email": "ana@email.com"
+}
+
+### Nova senha com o token do link -> 204 (400 se o token for inválido, vencido ou já usado)
+POST {{baseUrl}}/auth/password-reset
+Content-Type: application/json
+
+{
+  "token": "cole-aqui-o-token-do-link",
+  "newPassword": "novaSenha123"
+}
+
 ### Senha errada -> 400 "E-mail e/ou senha incorretos"
 POST {{baseUrl}}/oauth/token
 Authorization: Basic angular {{angularSecret}}

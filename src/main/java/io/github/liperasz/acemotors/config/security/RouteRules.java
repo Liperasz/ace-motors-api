@@ -31,8 +31,9 @@ public final class RouteRules {
     public static void apply(
             AuthorizeHttpRequestsConfigurer<HttpSecurity>.AuthorizationManagerRequestMatcherRegistry auth,
             boolean checkScopes) {
-        // Públicas (RNF-A01): login, logout, cadastro, catálogo e imagens
-        auth.requestMatchers(HttpMethod.POST, "/oauth/token", "/oauth/revoke", "/auth/register").permitAll();
+        // Públicas (RNF-A01): login, logout, cadastro, recuperação de senha, catálogo e imagens
+        auth.requestMatchers(HttpMethod.POST, "/oauth/token", "/oauth/revoke", "/auth/register",
+                "/auth/password-recovery", "/auth/password-reset").permitAll();
         auth.requestMatchers(HttpMethod.GET, "/products/*/status-history").access(access(ADMINISTRATOR, checkScopes));
         auth.requestMatchers(HttpMethod.GET, "/products", "/products/**", "/categories", "/categories/**",
                 "/reviews/*", "/uploads/**").permitAll();
@@ -40,7 +41,7 @@ public final class RouteRules {
         auth.requestMatchers("/error").permitAll();
 
         // Conta de quem está logado (cliente ou administrador)
-        auth.requestMatchers("/me").access(access(null, checkScopes));
+        auth.requestMatchers("/me", "/me/password").access(access(null, checkScopes));
 
         // Área do cliente: carrinho, pedidos, pagamentos, endereços...
         auth.requestMatchers("/me/**").access(access(CLIENT, checkScopes));
