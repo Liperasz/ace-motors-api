@@ -3,6 +3,7 @@ package io.github.liperasz.acemotors.controller;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import io.github.liperasz.acemotors.config.security.OAuthClientProperties;
 import io.github.liperasz.acemotors.security.AppUser;
+import io.github.liperasz.acemotors.security.LoginAttemptService;
 import io.github.liperasz.acemotors.security.RefreshTokenCookie;
 import io.github.liperasz.acemotors.security.TokenService;
 import io.github.liperasz.acemotors.service.exception.BusinessException;
@@ -16,6 +17,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.DisabledException;
 import org.springframework.security.authentication.LockedException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -47,12 +49,16 @@ public class TokenController {
 
     private final OAuthClientProperties clientProperties;
 
+    private final LoginAttemptService loginAttemptService;
+
     public TokenController (AuthenticationManager authenticationManager, TokenService tokenService,
-                            RefreshTokenCookie refreshTokenCookie, OAuthClientProperties clientProperties) {
+                            RefreshTokenCookie refreshTokenCookie, OAuthClientProperties clientProperties,
+                            LoginAttemptService loginAttemptService) {
         this.authenticationManager = authenticationManager;
         this.tokenService = tokenService;
         this.refreshTokenCookie = refreshTokenCookie;
         this.clientProperties = clientProperties;
+        this.loginAttemptService = loginAttemptService;
     }
 
     // Nomes dos campos no padrão OAuth 2 (snake_case), que bibliotecas de frontend já esperam.
@@ -81,7 +87,7 @@ public class TokenController {
                     throw new BusinessException("auth.credentials-required",
                             "Os parâmetros username e password são obrigatórios");
                 }
-                yield tokenService.issue(client, authenticateUser(username, password));
+                yield tokenService.issue(client, authenticateUser(username, password, request.getRemoteAddr()));
             }
             case "refresh_token" -> {
                 if (!StringUtils.hasText(refreshToken)) {
@@ -119,12 +125,19 @@ public class TokenController {
         response.addHeader(HttpHeaders.SET_COOKIE, refreshTokenCookie.clear(request));
     }
 
-    // E-mail e senha conferidos pelo Spring Security (AppUserDetailsService + BCrypt)
-    private AppUser authenticateUser(String username, String password) {
+    // E-mail e senha conferidos pelo Spring Security (AppUserDetailsService + BCrypt).
+    // Senhas erradas seguidas do mesmo IP para o mesmo e-mail travam o login por um tempo (429)
+    private AppUser authenticateUser(String username, String password, String ip) {
+        loginAttemptService.checkAllowed(ip, username);
+
         try {
             Authentication authentication = authenticationManager.authenticate(
                     UsernamePasswordAuthenticationToken.unauthenticated(username, password));
+            loginAttemptService.recordSuccess(ip, username);
             return (AppUser) authentication.getPrincipal();
+        } catch (BadCredentialsException ex) {
+            loginAttemptService.recordFailure(ip, username);
+            throw new BusinessException("auth.invalid-grant", ex.getMessage());
         } catch (LockedException ex) {
             throw new BusinessException("auth.account-blocked", ex.getMessage());
         } catch (DisabledException ex) {

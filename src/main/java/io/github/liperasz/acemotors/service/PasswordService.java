@@ -10,6 +10,8 @@ import io.github.liperasz.acemotors.security.AppUser;
 import io.github.liperasz.acemotors.security.AppUserDetailsService;
 import io.github.liperasz.acemotors.security.SessionService;
 import io.github.liperasz.acemotors.service.exception.BusinessException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -29,6 +31,8 @@ import java.util.Optional;
 @Service
 public class PasswordService {
 
+    private static final Logger log = LoggerFactory.getLogger(PasswordService.class);
+
     private static final SecureRandom RANDOM = new SecureRandom();
 
     private final PersonRepository personRepository;
@@ -45,12 +49,15 @@ public class PasswordService {
 
     private final long expirationMinutes;
 
+    private final long maxPerHour;
+
     private final String frontendUrl;
 
     public PasswordService (PersonRepository personRepository, PasswordRecoveryRepository recoveryRepository,
                             AppUserDetailsService userDetailsService, PasswordEncoder passwordEncoder,
                             SessionService sessionService, MailService mailService,
                             @Value("${app.password-recovery.expiration-minutes}") long expirationMinutes,
+                            @Value("${app.password-recovery.max-per-hour}") long maxPerHour,
                             @Value("${app.frontend-url}") String frontendUrl) {
         this.personRepository = personRepository;
         this.recoveryRepository = recoveryRepository;
@@ -59,6 +66,7 @@ public class PasswordService {
         this.sessionService = sessionService;
         this.mailService = mailService;
         this.expirationMinutes = expirationMinutes;
+        this.maxPerHour = maxPerHour;
         this.frontendUrl = frontendUrl;
     }
 
@@ -89,6 +97,16 @@ public class PasswordService {
         }
 
         Person person = found.get();
+
+        // Limite de pedidos por conta (RNF-A08): impede usar a API para encher a caixa de e-mail de alguém.
+        // A resposta continua 204, então quem pede não descobre nada
+        Instant oneHourAgo = Instant.now().minus(1, ChronoUnit.HOURS);
+        if (recoveryRepository.countByPersonIdAndCreatedAtAfter(person.getId(), oneHourAgo) >= maxPerHour) {
+            log.warn("Pedido de recuperação de senha ignorado: pessoa {} passou de {} pedidos por hora",
+                    person.getId(), maxPerHour);
+            return;
+        }
+
         recoveryRepository.invalidateAll(person.getId());
 
         // O token vai só no link do e-mail; o banco guarda o hash, então quem ler o banco não consegue usá-lo
