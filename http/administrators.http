@@ -1,11 +1,14 @@
 ### Listar administradores (paginado)
 GET {{baseUrl}}/administrators?page=0&size=10&sort=name
+Authorization: Bearer {{adminToken}}
 
 ### Buscar administrador pelo id
 GET {{baseUrl}}/administrators/1
+Authorization: Bearer {{adminToken}}
 
 ### Criar administrador -> 201 + Location (409 se o e-mail já existir)
 POST {{baseUrl}}/administrators
+Authorization: Bearer {{adminToken}}
 Content-Type: application/json
 
 {
@@ -16,6 +19,7 @@ Content-Type: application/json
 
 ### Atualizar administrador (a senha não muda por aqui)
 PUT {{baseUrl}}/administrators/1
+Authorization: Bearer {{adminToken}}
 Content-Type: application/json
 
 {
@@ -25,3 +29,4 @@ Content-Type: application/json
 
 ### Excluir administrador -> 204 (400 se já tiver alterado algum status)
 DELETE {{baseUrl}}/administrators/1
+Authorization: Bearer {{adminToken}}

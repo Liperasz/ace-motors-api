@@ -1,5 +1,6 @@
 ### Avaliar um item de pedido (só pedido DELIVERED, uma vez por item) -> 201 + Location: /reviews/{id}
 POST {{baseUrl}}/order-items/1/review
+Authorization: Bearer {{clientToken}}
 Content-Type: application/json
 
 {
@@ -15,6 +16,7 @@ GET {{baseUrl}}/reviews/1
 
 ### Atualizar avaliação
 PUT {{baseUrl}}/reviews/1
+Authorization: Bearer {{clientToken}}
 Content-Type: application/json
 
 {
@@ -24,3 +26,4 @@ Content-Type: application/json
 
 ### Excluir avaliação
 DELETE {{baseUrl}}/reviews/1
+Authorization: Bearer {{adminToken}}
