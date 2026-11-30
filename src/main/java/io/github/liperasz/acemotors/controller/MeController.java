@@ -5,10 +5,13 @@ import io.github.liperasz.acemotors.dto.me.ProfileResponse;
 import io.github.liperasz.acemotors.dto.me.ProfileUpdateRequest;
 import io.github.liperasz.acemotors.entity.Person;
 import io.github.liperasz.acemotors.security.CurrentUser;
+import io.github.liperasz.acemotors.service.AccountService;
 import io.github.liperasz.acemotors.service.AdministratorService;
 import io.github.liperasz.acemotors.service.ClientService;
 import io.github.liperasz.acemotors.service.PersonService;
 import jakarta.validation.Valid;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 // Conta de quem está logado (cliente ou administrador): o id vem do token, nunca da URL.
@@ -23,13 +26,17 @@ public class MeController {
 
     private final AdministratorService administratorService;
 
+    private final AccountService accountService;
+
     private final CurrentUser currentUser;
 
     public MeController (PersonService personService, ClientService clientService,
-                         AdministratorService administratorService, CurrentUser currentUser) {
+                         AdministratorService administratorService, AccountService accountService,
+                         CurrentUser currentUser) {
         this.personService = personService;
         this.clientService = clientService;
         this.administratorService = administratorService;
+        this.accountService = accountService;
         this.currentUser = currentUser;
     }
 
@@ -47,5 +54,21 @@ public class MeController {
                 : clientService.update(id, request);
 
         return ProfileResponse.from(person);
+    }
+
+    // O cliente desativa a própria conta -> 204. As sessões terminam; durante o prazo (30 dias) ele ainda faz
+    // login e pode reativar; depois disso os dados pessoais são anonimizados
+    @PreAuthorize("hasAuthority('ROLE_MANAGE_ACCOUNT')")
+    @DeleteMapping
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void deactivate() {
+        accountService.deactivate(currentUser.personId());
+    }
+
+    // Reativa a conta desativada, dentro do prazo
+    @PreAuthorize("hasAuthority('ROLE_MANAGE_ACCOUNT')")
+    @PostMapping("/reactivate")
+    public ProfileResponse reactivate() {
+        return ProfileResponse.from(accountService.reactivate(currentUser.personId()));
     }
 }

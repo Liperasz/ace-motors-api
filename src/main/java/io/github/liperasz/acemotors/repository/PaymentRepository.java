@@ -19,4 +19,7 @@ public interface PaymentRepository extends JpaRepository<Payment, Long> {
     List<Payment> findByOrderIdAndStatus(Long orderId, PaymentStatus status);
 
     boolean existsByOrderIdAndStatus(Long orderId, PaymentStatus status);
+
+    // Forma de pagamento salva que já foi usada (não pode ser apagada: o pagamento aponta para ela)
+    boolean existsByPaymentMethodId(Long paymentMethodId);
 }

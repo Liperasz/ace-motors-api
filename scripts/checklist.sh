@@ -411,10 +411,10 @@ check CLI-11 "Id de administrador não é cliente" 404 GET /clients/1
 AUTH=$(client_auth $CARLA) check CLI-12 "Cliente atualiza o próprio nome e e-mail" 200 PUT /me '{"name":"Carla Dias Silva","email":"Carla.Dias@Email.com"}'
 expect CLI-21 "E-mail salvo em minúsculas" '.email == "carla.dias@email.com"'
 AUTH=$(client_auth $CARLA) check CLI-13 "Atualizar para e-mail de outra pessoa" 409 PUT /me '{"name":"Carla","email":"ana@email.com"}'
-check CLI-14 "Inativar" 200 PUT "/clients/$CARLA/status" '{"status":"INACTIVE","notes":"Teste da checklist"}'
-check CLI-15 "Mesmo status" 400 PUT "/clients/$CARLA/status" '{"status":"INACTIVE","notes":"Teste"}'
+AUTH=$(client_auth $CARLA) check CLI-14 "Cliente desativa a própria conta" 204 DELETE /me
+AUTH=$(client_auth $CARLA) check CLI-15 "Desativar de novo" 400 DELETE /me
 check CLI-16 "Histórico de status" 200 GET "/clients/$CARLA/status-history"
-expect CLI-17 "Histórico com motivo e administrador" '.content[0].notes == "Teste da checklist" and .content[0].changedById == 1'
+expect CLI-17 "Histórico da desativação, sem administrador" '.content[0].notes == "Conta desativada pelo cliente" and .content[0].changedById == null and .content[0].newStatus == "INACTIVE"'
 check CLI-18 "Endereços do cliente (atendimento)" 200 GET /clients/2/addresses
 expect CLI-19 "Endereços da Ana" '.page.totalElements >= 1'
 check CLI-20 "Telefones do cliente (atendimento)" 200 GET /clients/2/phones
@@ -760,6 +760,109 @@ check EXC-01 "Excluir cupom usado em pedido" 400 DELETE /coupons/1
 check EXC-02 "Excluir produto que está em pedido" 400 DELETE /products/5
 check EXC-06 "Excluir avaliação" 204 DELETE "/reviews/$REVIEW"
 check EXC-07 "Avaliação excluída" 404 GET "/reviews/$REVIEW"
+
+# ciclo de vida da conta: desativação pelo cliente, bloqueio pelo administrador e anonimização (LGPD)
+
+section "Conta"
+
+# cliente com pedidos, para conferir o que acontece com eles
+AUTH="" req POST /auth/register '{"name":"Hugo Reis","email":"hugo@email.com","password":"segredo123"}'
+HUGO=$(val .id)
+HUGO_AUTH="hugo@email.com:segredo123"
+AUTH=$HUGO_AUTH req POST /me/addresses '{"street":"Rua B","number":"2","neighborhood":"Centro","city":"Toledo","state":"PR","zipCode":"85900000"}'
+HUGO_ADDRESS=$(val .id)
+AUTH=$HUGO_AUTH req POST /me/phones '{"number":"4533335555"}'
+AUTH=$HUGO_AUTH req POST /me/favorites '{"productId":1}'
+AUTH=$HUGO_AUTH req POST /me/payment-methods '{"type":"PIX","nickname":"Meu PIX","data":"hugo@email.com"}'
+AUTH=$HUGO_AUTH req POST /me/cart/items '{"productId":1,"quantity":1}'
+AUTH=$HUGO_AUTH req POST /me/orders "{\"addressId\":$HUGO_ADDRESS}"
+HUGO_PAID=$(val .id)
+AUTH=$HUGO_AUTH req POST "/me/orders/$HUGO_PAID/payments" '{"method":"CREDIT_CARD","cardNumber":"4111111111111111"}'
+AUTH=$HUGO_AUTH check CON-01 "Não desativa com pedido pago ainda não entregue" 400 DELETE /me
+expect CON-02 "Motivo: pedido em andamento" '.[0].userMessage | startswith("Há pedidos pagos ou em entrega")'
+req PUT "/orders/$HUGO_PAID/status" '{"status":"SHIPPED","notes":"Enviado"}'
+req PUT "/orders/$HUGO_PAID/status" '{"status":"DELIVERED","notes":"Entregue"}'
+AUTH=$HUGO_AUTH req POST /me/cart/items '{"productId":1,"quantity":1}'
+AUTH=$HUGO_AUTH req POST /me/orders "{\"addressId\":$HUGO_ADDRESS}"
+HUGO_WAITING=$(val .id)
+AUTH=$HUGO_AUTH req POST /me/cart/items '{"productId":2,"quantity":1}'
+AUTH=$HUGO_AUTH check CON-03 "Desativa depois que o pedido foi entregue" 204 DELETE /me
+check CON-04 "Pedido aguardando pagamento é cancelado junto" 200 GET "/orders/$HUGO_WAITING"
+expect CON-05 "Pedido cancelado" '.status == "CANCELLED"'
+check CON-06 "Pedido entregue continua como estava" 200 GET "/orders/$HUGO_PAID"
+expect CON-07 "Pedido entregue" '.status == "DELIVERED"'
+
+TOKENS=()
+AUTH=$HUGO_AUTH check CON-08 "Conta desativada ainda faz login dentro do prazo" 200 GET /me
+expect CON-09 "Status INACTIVE e data da desativação" '.status == "INACTIVE" and .deactivatedAt != null'
+AUTH=$HUGO_AUTH check CON-10 "Conta desativada não compra" 400 POST /me/cart/items '{"productId":1,"quantity":1}'
+AUTH=$HUGO_AUTH check CON-11 "Reativar dentro do prazo" 200 POST /me/reactivate
+expect CON-12 "Conta ativa de novo" '.status == "ACTIVE" and .deactivatedAt == null'
+AUTH=$HUGO_AUTH check CON-13 "Reativar conta que já está ativa" 400 POST /me/reactivate
+AUTH=$HUGO_AUTH check CON-14 "Volta a comprar" 200 GET /me/cart
+AUTH=$ADMIN_AUTH check CON-15 "Administrador não desativa conta pelo /me" 403 DELETE /me
+check CON-16 "Administrador não deixa o cliente INACTIVE" 400 PUT "/clients/$HUGO/status" '{"status":"INACTIVE","notes":"x"}'
+
+# bloqueio pelo administrador
+if [ "$MODE" = oauth ]; then
+    rm -f "$TMP/jar.hugo"
+    token_req "angular:$(client_secret angular)" -c "$TMP/jar.hugo" -d grant_type=password \
+        -d username=hugo@email.com -d password=segredo123
+fi
+check CON-17 "Administrador bloqueia o cliente" 200 PUT "/clients/$HUGO/status" '{"status":"BLOCKED","notes":"Suspeita de fraude"}'
+# com token, o access token emitido antes do bloqueio ainda vale por até 15 min: o service barra a compra
+# (no Basic Auth cada requisição confere a conta de novo, então o bloqueado já recebe 401)
+if [ "$MODE" = oauth ]; then
+    AUTH=$HUGO_AUTH check CON-18 "Token emitido antes do bloqueio não compra mais" 400 POST /me/cart/items '{"productId":1,"quantity":1}'
+    expect CON-19 "Motivo: conta bloqueada" '.[0].userMessage == "Conta bloqueada pela administração"'
+fi
+TOKENS=()
+AUTH=$HUGO_AUTH check CON-20 "Cliente bloqueado não faz login" 401 GET /me
+if [ "$MODE" = oauth ]; then
+    token_req "angular:$(client_secret angular)" -d grant_type=password -d username=hugo@email.com -d password=segredo123
+    record CON-21 "Login de conta bloqueada" "POST /oauth/token" 400 "$CODE"
+    expect CON-22 "Mensagem de conta bloqueada" '.[0].userMessage == "Conta bloqueada. Entre em contato com o atendimento"'
+    token_req "angular:$(client_secret angular)" -d password=x -d grant_type=password -d username=hugo@email.com
+    expect CON-23 "Senha errada não revela o bloqueio" '.[0].userMessage == "E-mail e/ou senha incorretos"'
+    token_req "angular:$(client_secret angular)" -b "$TMP/jar.hugo" -d grant_type=refresh_token
+    record CON-24 "Sessão aberta antes do bloqueio não renova" "POST /oauth/token grant_type=refresh_token" 400 "$CODE"
+fi
+check CON-25 "Administrador desbloqueia" 200 PUT "/clients/$HUGO/status" '{"status":"ACTIVE","notes":"Verificado"}'
+TOKENS=()
+AUTH=$HUGO_AUTH check CON-26 "Desbloqueado faz login de novo" 200 GET /me
+
+# prazo de 30 dias e anonimização
+AUTH=$HUGO_AUTH check CON-27 "Desativar de novo" 204 DELETE /me
+echo "update client set deactivated_at = now(6) - interval 31 day where id = $HUGO;" | sql
+TOKENS=()
+AUTH=$HUGO_AUTH check CON-28 "Depois do prazo, o login é recusado" 401 GET /me
+if [ "$MODE" = oauth ]; then
+    token_req "angular:$(client_secret angular)" -d grant_type=password -d username=hugo@email.com -d password=segredo123
+    record CON-29 "Login depois do prazo" "POST /oauth/token" 400 "$CODE"
+fi
+
+# a anonimização é da tarefa agendada: só dá para conferir com a API rodando com um cron rápido
+# (ex: ACCOUNT_ANONYMIZATION_CRON="*/5 * * * * *" ./mvnw spring-boot:run)
+anonymized=""
+for _ in $(seq 1 12); do
+    anonymized=$(echo "select count(*) from client where id = $HUGO and anonymized_at is not null;" | sql)
+    [ "$anonymized" = 1 ] && break
+    sleep 1
+done
+if [ "$anonymized" = 1 ]; then
+    record CON-30 "Tarefa agendada anonimiza a conta vencida" "SELECT client.anonymized_at" "1" "$anonymized"
+    check CON-31 "Cliente anonimizado (visto pelo administrador)" 200 GET "/clients/$HUGO"
+    expect CON-32 "Sem nome e e-mail reais" ".name == \"Cliente removido\" and .email == \"removed-$HUGO@anonymized.invalid\" and .anonymizedAt != null"
+    count=$(echo "select (select count(*) from phone where person_id = $HUGO) + (select count(*) from favorite where client_id = $HUGO)
+                 + (select count(*) from cart where client_id = $HUGO) + (select count(*) from person_permission where person_id = $HUGO);" | sql)
+    record CON-33 "Telefones, favoritos, carrinho e permissões apagados" "SELECT count(*)" "0" "$count"
+    street=$(echo "select street from address where id = $HUGO_ADDRESS;" | sql)
+    record CON-34 "Endereço usado em pedido fica sem os dados" "SELECT address.street" "Removido" "$street"
+    check CON-35 "Pedidos continuam (relatórios)" 200 GET "/orders/$HUGO_PAID"
+    check CON-36 "Conta anonimizada não muda de status" 400 PUT "/clients/$HUGO/status" '{"status":"ACTIVE","notes":"x"}'
+else
+    echo "[ PULO ] CON-30 a CON-36: suba a API com ACCOUNT_ANONYMIZATION_CRON=\"*/5 * * * * *\" para testar a anonimização"
+fi
 
 # segurança
 

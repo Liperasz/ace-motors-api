@@ -14,6 +14,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.DisabledException;
+import org.springframework.security.authentication.LockedException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.AuthenticationException;
@@ -118,6 +120,10 @@ public class TokenController {
             Authentication authentication = authenticationManager.authenticate(
                     UsernamePasswordAuthenticationToken.unauthenticated(username, password));
             return (AppUser) authentication.getPrincipal();
+        } catch (LockedException ex) {
+            throw new BusinessException("auth.account-blocked", ex.getMessage());
+        } catch (DisabledException ex) {
+            throw new BusinessException("auth.account-closed", ex.getMessage());
         } catch (AuthenticationException ex) {
             throw new BusinessException("auth.invalid-grant", ex.getMessage());
         }

@@ -1,9 +1,12 @@
 package io.github.liperasz.acemotors.security;
 
 import io.github.liperasz.acemotors.entity.Administrator;
+import io.github.liperasz.acemotors.entity.Client;
 import io.github.liperasz.acemotors.entity.Person;
+import io.github.liperasz.acemotors.enums.ClientStatus;
 import io.github.liperasz.acemotors.repository.PersonRepository;
 import io.github.liperasz.acemotors.service.PersonService;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
@@ -11,6 +14,8 @@ import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.HashSet;
 import java.util.Set;
 
@@ -20,8 +25,12 @@ public class AppUserDetailsService implements UserDetailsService {
 
     private final PersonRepository personRepository;
 
-    public AppUserDetailsService (PersonRepository personRepository) {
+    private final long gracePeriodDays;
+
+    public AppUserDetailsService (PersonRepository personRepository,
+                                  @Value("${app.account.deletion-grace-days}") long gracePeriodDays) {
         this.personRepository = personRepository;
+        this.gracePeriodDays = gracePeriodDays;
     }
 
     // readOnly: só leitura; a transação permite carregar as permissões (LAZY) da pessoa
@@ -32,7 +41,7 @@ public class AppUserDetailsService implements UserDetailsService {
         Person person = personRepository.findByEmail(PersonService.normalizeEmail(username))
                 .orElseThrow(() -> new UsernameNotFoundException("Usuário e/ou senha incorretos"));
 
-        return new AppUser(person, authoritiesOf(person));
+        return toAppUser(person);
     }
 
     // Usado na renovação do token: o refresh token guarda o id, que não muda se a pessoa trocar de e-mail
@@ -41,7 +50,23 @@ public class AppUserDetailsService implements UserDetailsService {
         Person person = personRepository.findById(personId)
                 .orElseThrow(() -> new UsernameNotFoundException("Pessoa " + personId + " não existe mais"));
 
-        return new AppUser(person, authoritiesOf(person));
+        return toAppUser(person);
+    }
+
+    // Situação da conta: cliente bloqueado não entra; cliente que desativou a conta entra só dentro do prazo
+    // (para poder reativar); depois do prazo ou já anonimizado, a conta está encerrada
+    private AppUser toAppUser(Person person) {
+        boolean enabled = true;
+        boolean locked = false;
+
+        if (person instanceof Client client) {
+            locked = client.getStatus() == ClientStatus.BLOCKED;
+            boolean deadlinePassed = client.getStatus() == ClientStatus.INACTIVE && client.getDeactivatedAt() != null
+                    && client.getDeactivatedAt().plus(gracePeriodDays, ChronoUnit.DAYS).isBefore(Instant.now());
+            enabled = client.getAnonymizedAt() == null && !deadlinePassed;
+        }
+
+        return new AppUser(person, enabled, locked, authoritiesOf(person));
     }
 
     // As permissões gravadas no banco + o perfil (ROLE_ADMINISTRATOR ou ROLE_CLIENT)

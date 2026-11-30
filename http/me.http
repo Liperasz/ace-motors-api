@@ -29,6 +29,15 @@ Content-Type: application/json
   "email": "ana@email.com"
 }
 
+### Desativar a minha conta (cliente) -> 204. Pedido aguardando pagamento é cancelado; pedido pago ou enviado
+### impede (400). Durante 30 dias o login continua funcionando para poder reativar; depois os dados são anonimizados
+DELETE {{baseUrl}}/me
+Authorization: Bearer {{clientToken}}
+
+### Reativar a conta dentro do prazo -> 200 (400 se não estiver desativada ou se o prazo acabou)
+POST {{baseUrl}}/me/reactivate
+Authorization: Bearer {{clientToken}}
+
 ### ================= ENDEREÇOS =================
 
 ### Listar meus endereços ativos
