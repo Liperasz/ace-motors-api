@@ -856,6 +856,63 @@ if [ "$MODE" = oauth ]; then
     CODE=$(curl -s -o "$TMP/body" -w '%{http_code}' -u "$ADMIN_AUTH" "$BASE/clients")
     record SEG-54 "Basic Auth não vale no profile de token" "GET /clients com -u" 401 "$CODE"
 
+    # refresh token no cookie, rotação e logout (aulas 07 a 09 e 14)
+    jar="$TMP/jar"
+    cookie_value() { awk '$6 == "refreshToken" {print $7}' "$1"; }
+    set_cookie() { grep -i '^set-cookie: refreshToken=' "$TMP/head" | tr -d '\r'; }
+
+    sessions() { echo "select count(*) from refresh_token where person_id = 3 and revoked_at $1;" | sql; }
+    before=$(sessions "is null")
+    token_req "$ANGULAR" -c "$jar" -d grant_type=password -d username=bruno@email.com -d password=senha12345
+    record SEG-57 "Login grava o refresh token no cookie" "POST /oauth/token" 200 "$CODE"
+    cookie=$(set_cookie)
+    record SEG-58 "Cookie HttpOnly, SameSite=Strict, só para /oauth, 24 h" "cabeçalho Set-Cookie" "true" \
+        "$([[ $cookie == *HttpOnly* && $cookie == *SameSite=Strict* && $cookie == *"Path=/oauth;"* && $cookie == *Max-Age=86400* ]] && echo true || echo false)"
+    expect SEG-59 "Refresh token fora do corpo da resposta" 'has("refresh_token") | not'
+    record SEG-60 "Login registra mais uma sessão no banco" "SELECT count(*)" "$((before + 1))" "$(sessions "is null")"
+    revoked_before=$(sessions "is not null")
+    cp "$jar" "$TMP/jar.first"
+
+    token_req "$ANGULAR" -b "$jar" -c "$jar" -d grant_type=refresh_token
+    record SEG-61 "Renovar o access token com o cookie" "POST /oauth/token grant_type=refresh_token" 200 "$CODE"
+    expect SEG-62 "Renovação devolve um access token novo" '(.access_token | length) > 100 and .expires_in == 900'
+    BEARER=$(val .access_token) check SEG-63 "Access token renovado funciona" 200 GET /clients/3/cart
+    record SEG-64 "Cookie trocado a cada renovação (rotação)" "cookie antes x depois" "true" \
+        "$([ "$(cookie_value "$jar")" != "$(cookie_value "$TMP/jar.first")" ] && echo true || echo false)"
+    record SEG-65 "Refresh token usado fica revogado" "SELECT count(*)" "$((revoked_before + 1))" "$(sessions "is not null")"
+
+    token_req "$ANGULAR" -b "$TMP/jar.first" -d grant_type=refresh_token
+    record SEG-66 "Reusar um refresh token já trocado" "POST /oauth/token (cookie antigo)" 400 "$CODE"
+    token_req "$ANGULAR" -b "$jar" -d grant_type=refresh_token
+    record SEG-67 "Reuso encerra todas as sessões (o token mais novo também cai)" "POST /oauth/token (cookie novo)" 400 "$CODE"
+    record SEG-68 "Cookie recusado é apagado" "cabeçalho Set-Cookie" "true" \
+        "$([[ $(set_cookie) == *Max-Age=0* ]] && echo true || echo false)"
+
+    rm -f "$jar"
+    token_req "$ANGULAR" -c "$jar" -d grant_type=password -d username=bruno@email.com -d password=senha12345
+    cp "$jar" "$TMP/jar.before-logout"
+    CODE=$(curl -s -o "$TMP/body" -D "$TMP/head" -w '%{http_code}' -X POST -b "$jar" -c "$jar" "$BASE/oauth/revoke")
+    record SEG-69 "Logout" "POST /oauth/revoke" 204 "$CODE"
+    record SEG-70 "Logout apaga o cookie" "cabeçalho Set-Cookie" "true" \
+        "$([[ $(set_cookie) == *Max-Age=0* ]] && echo true || echo false)"
+    token_req "$ANGULAR" -b "$TMP/jar.before-logout" -d grant_type=refresh_token
+    record SEG-71 "Cópia do refresh token não vale depois do logout" "POST /oauth/token" 400 "$CODE"
+    CODE=$(curl -s -o "$TMP/body" -w '%{http_code}' -X POST "$BASE/oauth/revoke")
+    record SEG-72 "Logout sem cookie" "POST /oauth/revoke" 204 "$CODE"
+
+    token_req "$ANGULAR" -d grant_type=refresh_token
+    record SEG-73 "Renovar sem cookie" "POST /oauth/token" 400 "$CODE"
+    token_req "$ANGULAR" -b "refreshToken=abc.def.ghi" -d grant_type=refresh_token
+    record SEG-74 "Renovar com cookie inválido" "POST /oauth/token" 400 "$CODE"
+    token_req "$ANGULAR" -b "refreshToken=$ANA_TOKEN" -d grant_type=refresh_token
+    record SEG-75 "Access token no lugar do refresh token" "POST /oauth/token" 400 "$CODE"
+    rm -f "$jar"
+    token_req "$ANGULAR" -c "$jar" -d grant_type=password -d username=bruno@email.com -d password=senha12345
+    REFRESH=$(cookie_value "$jar")
+    token_req "$MOBILE" -b "$jar" -d grant_type=refresh_token
+    record SEG-76 "Refresh token de outra aplicação" "POST /oauth/token (mobile)" 400 "$CODE"
+    BEARER=$REFRESH check SEG-77 "Refresh token no lugar do access token" 401 GET /clients/3/cart
+
     CLIENT_ID=mobile
     check SEG-55 "Aplicação mobile (escopo read) consulta" 200 GET /clients/2/cart
     check SEG-56 "Aplicação mobile (escopo read) não altera" 403 POST /clients/2/cart/items '{"productId":1,"quantity":1}'

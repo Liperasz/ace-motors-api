@@ -35,6 +35,15 @@ public class AppUserDetailsService implements UserDetailsService {
         return new AppUser(person, authoritiesOf(person));
     }
 
+    // Usado na renovação do token: o refresh token guarda o id, que não muda se a pessoa trocar de e-mail
+    @Transactional(readOnly = true)
+    public AppUser loadUserById(Long personId) throws UsernameNotFoundException {
+        Person person = personRepository.findById(personId)
+                .orElseThrow(() -> new UsernameNotFoundException("Pessoa " + personId + " não existe mais"));
+
+        return new AppUser(person, authoritiesOf(person));
+    }
+
     // As permissões gravadas no banco + o perfil (ROLE_ADMINISTRATOR ou ROLE_CLIENT)
     private Set<SimpleGrantedAuthority> authoritiesOf(Person person) {
         Set<SimpleGrantedAuthority> authorities = new HashSet<>();

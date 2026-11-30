@@ -2,7 +2,7 @@
 ### Rode estes primeiro: cada login guarda o token numa variável usada pelos outros arquivos.
 ### O segredo da aplicação vem de http-client.private.env.json (fora do git), com o mesmo valor do .env:
 ###   { "dev": { "angularSecret": "<OAUTH_ANGULAR_SECRET>", "mobileSecret": "<OAUTH_MOBILE_SECRET>" } }
-### O access token vale 15 minutos; depois disso, faça o login de novo
+### O access token vale 15 minutos; depois disso, use a renovação (refresh token) ou faça o login de novo
 
 ### Login do administrador -> 200 { access_token, token_type, expires_in, scope }
 POST {{baseUrl}}/oauth/token
@@ -30,6 +30,19 @@ Content-Type: application/x-www-form-urlencoded
 grant_type=password&username=ana@email.com&password=senha12345
 
 > {% client.global.set("mobileToken", response.body.access_token); %}
+
+### Renovar o access token (o refresh token vai sozinho no cookie HttpOnly gravado pelo login).
+### Cada renovação troca o cookie: o anterior deixa de valer. Reusar um cookie antigo encerra todas as sessões
+POST {{baseUrl}}/oauth/token
+Authorization: Basic angular {{angularSecret}}
+Content-Type: application/x-www-form-urlencoded
+
+grant_type=refresh_token
+
+> {% client.global.set("clientToken", response.body.access_token); %}
+
+### Logout: revoga o refresh token do cookie e apaga o cookie -> 204
+POST {{baseUrl}}/oauth/revoke
 
 ### Senha errada -> 400 "E-mail e/ou senha incorretos"
 POST {{baseUrl}}/oauth/token

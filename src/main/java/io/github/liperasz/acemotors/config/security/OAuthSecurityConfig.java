@@ -7,6 +7,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Primary;
 import org.springframework.context.annotation.Profile;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.authentication.AuthenticationManager;
@@ -69,7 +70,7 @@ public class OAuthSecurityConfig {
                 .csrf(csrf -> csrf.disable())
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> {
-                    auth.requestMatchers(HttpMethod.POST, "/oauth/token").permitAll();
+                    auth.requestMatchers(HttpMethod.POST, "/oauth/token", "/oauth/revoke").permitAll();
                     PublicRoutes.permit(auth);
 
                     // Escopo da aplicação que pediu o token: "read" só consulta (GET), "write" altera.
@@ -88,19 +89,30 @@ public class OAuthSecurityConfig {
         return http.build();
     }
 
-    // Confere o access token: assinatura HS256, expiração (sem tolerância), emissor e tipo "access"
+    // Confere o access token de cada requisição: assinatura HS256, expiração (sem tolerância), emissor e tipo
     @Bean
+    @Primary
     public JwtDecoder jwtDecoder() {
+        return decoderFor(TokenService.ACCESS);
+    }
+
+    // Mesmas conferências, para o refresh token do cookie (usado só no POST /oauth/token)
+    @Bean
+    public JwtDecoder refreshTokenDecoder() {
+        return decoderFor(TokenService.REFRESH);
+    }
+
+    private JwtDecoder decoderFor(String tokenUse) {
         NimbusJwtDecoder decoder = NimbusJwtDecoder.withSecretKey(key).macAlgorithm(MacAlgorithm.HS256).build();
 
-        OAuth2TokenValidator<Jwt> accessTokenOnly = jwt -> TokenService.ACCESS.equals(jwt.getClaimAsString("token_use"))
+        OAuth2TokenValidator<Jwt> rightType = jwt -> tokenUse.equals(jwt.getClaimAsString("token_use"))
                 ? OAuth2TokenValidatorResult.success()
-                : OAuth2TokenValidatorResult.failure(new OAuth2Error("invalid_token", "Não é um access token", null));
+                : OAuth2TokenValidatorResult.failure(new OAuth2Error("invalid_token", "Token não é do tipo " + tokenUse, null));
 
         decoder.setJwtValidator(new DelegatingOAuth2TokenValidator<>(
                 new JwtTimestampValidator(Duration.ZERO),
                 new JwtIssuerValidator(TokenService.ISSUER),
-                accessTokenOnly));
+                rightType));
         return decoder;
     }
 

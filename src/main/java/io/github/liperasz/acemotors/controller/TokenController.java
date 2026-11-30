@@ -3,12 +3,16 @@ package io.github.liperasz.acemotors.controller;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import io.github.liperasz.acemotors.config.security.OAuthClientProperties;
 import io.github.liperasz.acemotors.security.AppUser;
+import io.github.liperasz.acemotors.security.RefreshTokenCookie;
 import io.github.liperasz.acemotors.security.TokenService;
 import io.github.liperasz.acemotors.service.exception.BusinessException;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.context.annotation.Profile;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
@@ -20,9 +24,11 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.Base64;
 
-// Login (RF02) no formato OAuth 2 "password flow" (aulas 03 a 06):
-// POST /oauth/token, com a aplicação no cabeçalho "Authorization: Basic base64(id:segredo)" e o formulário
-// grant_type=password&username=<e-mail>&password=<senha>
+// Login (RF02) no formato OAuth 2 (aulas 03 a 09 e 14). A aplicação sempre se identifica no cabeçalho
+// "Authorization: Basic base64(id:segredo)". Formulário (application/x-www-form-urlencoded):
+// - login:      grant_type=password&username=<e-mail>&password=<senha>
+// - renovação:  grant_type=refresh_token (o refresh token vai sozinho, no cookie HttpOnly)
+// As duas respostas trazem o access token no corpo e um refresh token novo no cookie
 @Profile("oauth-security")
 @RestController
 @RequestMapping("/oauth")
@@ -32,16 +38,20 @@ public class TokenController {
 
     private final TokenService tokenService;
 
+    private final RefreshTokenCookie refreshTokenCookie;
+
     private final OAuthClientProperties clientProperties;
 
     public TokenController (AuthenticationManager authenticationManager, TokenService tokenService,
-                            OAuthClientProperties clientProperties) {
+                            RefreshTokenCookie refreshTokenCookie, OAuthClientProperties clientProperties) {
         this.authenticationManager = authenticationManager;
         this.tokenService = tokenService;
+        this.refreshTokenCookie = refreshTokenCookie;
         this.clientProperties = clientProperties;
     }
 
-    // Nomes dos campos no padrão OAuth 2 (snake_case), que bibliotecas de frontend já esperam
+    // Nomes dos campos no padrão OAuth 2 (snake_case), que bibliotecas de frontend já esperam.
+    // O refresh token nunca vem no corpo: só no cookie, fora do alcance do JavaScript
     public record TokenResponse(
             @JsonProperty("access_token") String accessToken,
             @JsonProperty("token_type") String tokenType,
@@ -50,23 +60,56 @@ public class TokenController {
     }
 
     @PostMapping(path = "/token", consumes = MediaType.APPLICATION_FORM_URLENCODED_VALUE)
-    public TokenResponse token(@RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
-                               @RequestParam("grant_type") String grantType,
-                               @RequestParam(required = false) String username,
-                               @RequestParam(required = false) String password) {
+    public ResponseEntity<TokenResponse> token(
+            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
+            @RequestParam("grant_type") String grantType,
+            @RequestParam(required = false) String username,
+            @RequestParam(required = false) String password,
+            @CookieValue(name = RefreshTokenCookie.NAME, required = false) String refreshToken,
+            HttpServletRequest request, HttpServletResponse response) {
         OAuthClientProperties.Client client = authenticateClient(authorization);
 
-        if (!"password".equals(grantType)) {
-            throw new BusinessException("auth.unsupported-grant-type", "grant_type " + grantType + " não é suportado");
-        }
+        TokenService.IssuedTokens tokens = switch (grantType) {
+            case "password" -> {
+                if (!StringUtils.hasText(username) || !StringUtils.hasText(password)) {
+                    throw new BusinessException("auth.credentials-required",
+                            "Os parâmetros username e password são obrigatórios");
+                }
+                yield tokenService.issue(client, authenticateUser(username, password));
+            }
+            case "refresh_token" -> {
+                if (!StringUtils.hasText(refreshToken)) {
+                    throw new BusinessException("auth.refresh-token-required", "O cookie refreshToken não foi enviado");
+                }
+                try {
+                    yield tokenService.refresh(client, refreshToken);
+                } catch (BusinessException ex) {
+                    // Cookie que não vale mais é apagado, para o frontend parar de tentar e pedir login
+                    response.addHeader(HttpHeaders.SET_COOKIE, refreshTokenCookie.clear(request));
+                    throw ex;
+                }
+            }
+            default -> throw new BusinessException("auth.unsupported-grant-type",
+                    "grant_type " + grantType + " não é suportado (use password ou refresh_token)");
+        };
 
-        if (!StringUtils.hasText(username) || !StringUtils.hasText(password)) {
-            throw new BusinessException("auth.credentials-required", "Os parâmetros username e password são obrigatórios");
-        }
+        return ResponseEntity.ok()
+                .header(HttpHeaders.SET_COOKIE,
+                        refreshTokenCookie.create(tokens.refreshToken(), tokens.refreshExpiresInSeconds(), request))
+                .body(new TokenResponse(tokens.accessToken(), "bearer", tokens.accessExpiresInSeconds(),
+                        tokens.scope()));
+    }
 
-        AppUser user = authenticateUser(username, password);
-        TokenService.IssuedToken token = tokenService.issueAccessToken(client, user);
-        return new TokenResponse(token.value(), "bearer", token.expiresInSeconds(), token.scope());
+    // Logout (aula 14): revoga o refresh token no banco e apaga o cookie. Sempre 204, mesmo sem cookie.
+    // O access token que o frontend tem em memória vale no máximo mais 15 minutos e deve ser descartado
+    @PostMapping("/revoke")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void revoke(@CookieValue(name = RefreshTokenCookie.NAME, required = false) String refreshToken,
+                       HttpServletRequest request, HttpServletResponse response) {
+        if (StringUtils.hasText(refreshToken)) {
+            tokenService.revoke(refreshToken);
+        }
+        response.addHeader(HttpHeaders.SET_COOKIE, refreshTokenCookie.clear(request));
     }
 
     // E-mail e senha conferidos pelo Spring Security (AppUserDetailsService + BCrypt)
