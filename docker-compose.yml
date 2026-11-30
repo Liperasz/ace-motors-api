@@ -17,7 +17,7 @@ services:
       timeout: 5s
       retries: 20
 
-  # API em container, para a apresentação (RNF06). Só sobe com: docker compose --profile full up -d --build
+  # API em container. Só sobe com: docker compose --profile full up -d --build
   # No dia a dia a API roda fora do container (./mvnw spring-boot:run) e "docker compose up -d" sobe só o MySQL
   api:
     build: .

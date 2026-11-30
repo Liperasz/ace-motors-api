@@ -2,7 +2,6 @@
 
 API REST do **Ace Motors**, um e-commerce de carros de luxo e de tecnologia futurista (elétricos, autônomos, voadores e flutuantes). Este repositório é o backend: cadastro e login de clientes, catálogo, carrinho, checkout com cupons, pagamento simulado (cartão e PIX), avaliações, área administrativa e relatórios de vendas. O frontend em Angular (`ace-motors-web`) fica em um repositório separado e consome esta API.
 
-> Projeto final da disciplina de Desenvolvimento de Sistemas (UTFPR).
 
 ## Sumário
 
@@ -91,7 +90,7 @@ docker compose up -d          # sobe só o MySQL (porta 3306)
 
 Na primeira execução o Flyway cria as tabelas e os dados de exemplo.
 
-### 2b. Tudo em containers (apresentação / servidor)
+### 2b. Tudo em containers (servidor)
 
 ```bash
 docker compose --profile full up -d --build
@@ -115,7 +114,7 @@ Sobe o MySQL e a API (`http://localhost:8080`). As imagens enviadas ficam em um 
 | `JWT_EXPIRATION_MINUTES` | | `15` | Validade do access token. |
 | `JWT_REFRESH_EXPIRATION_HOURS` | | `24` | Validade do refresh token (cookie). |
 | `OAUTH_ANGULAR_SECRET`, `OAUTH_MOBILE_SECRET` | ✅ | | Segredos das aplicações que pedem token (`angular` lê e altera; `mobile` só lê). |
-| `SECURITY_PROFILE` | | `oauth-security` | `oauth-security` (token) ou `basic-security` (e-mail e senha em toda requisição, para demonstrar Basic Auth). |
+| `SECURITY_PROFILE` | | `oauth-security` | `oauth-security` (token) ou `basic-security` (e-mail e senha em toda requisição, HTTP Basic). |
 | `COOKIE_SECURE` | | `false` | `true` em produção com HTTPS. |
 | `COOKIE_SAME_SITE` | | `Strict` | `None` se frontend e API ficarem em domínios diferentes (exige `COOKIE_SECURE=true`). |
 | `CORS_ALLOWED_ORIGINS` | | `http://localhost:4200` | Endereços do frontend, separados por vírgula. |
@@ -167,7 +166,7 @@ O banco também nasce com 7 categorias, 8 produtos (um esgotado e um inativo) e 
 
 ### Dados de demonstração
 
-Para apresentar o sistema com tudo preenchido, coloque `DEMO_DATA=true` no `.env` antes de subir a API. Ela carrega:
+Para ver o sistema funcionando com tudo preenchido, coloque `DEMO_DATA=true` no `.env` antes de subir a API. Ela carrega:
 
 - mais 9 clientes (senha `senha12345`, ex: `carlos.mendes@email.com`), incluindo uma conta **bloqueada** (`beatriz.santos@email.com`) e uma **anonimizada** (LGPD);
 - mais 4 produtos e 3 cupons (`BEMVINDO`, `VIP20` e um desativado);

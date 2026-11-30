@@ -16,7 +16,7 @@ import org.springframework.web.util.HtmlUtils;
 import java.io.UnsupportedEncodingException;
 
 // Envio de e-mails da loja. Com app.mail.enabled=false (padrão) nada sai do servidor: o conteúdo vai para o log,
-// que é a simulação pedida no RF11. @Async: o envio roda em outra thread, então a resposta da API não espera o
+// simulando o envio. @Async: o envio roda em outra thread, então a resposta da API não espera o
 // servidor de e-mail (e não demora mais quando o e-mail existe, o que denunciaria quem tem conta)
 @Service
 public class MailService {

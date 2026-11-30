@@ -40,7 +40,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 
-// Segurança com OAuth 2 + JWT (aulas 03 a 06). Ativada com SECURITY_PROFILE=oauth-security (padrão).
+// Segurança com OAuth 2 + JWT. Ativada com SECURITY_PROFILE=oauth-security (padrão).
 // O login é feito em POST /oauth/token (password flow); as demais requisições mandam o token no cabeçalho
 // "Authorization: Bearer <token>", que é conferido aqui (assinatura, validade, emissor e tipo)
 @Profile("oauth-security")

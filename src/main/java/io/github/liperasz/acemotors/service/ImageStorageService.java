@@ -11,7 +11,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.UUID;
 
-// Salva as imagens em uma pasta do servidor; o banco guarda só a URL (RNF-A04..06)
+// Salva as imagens em uma pasta do servidor; o banco guarda só a URL
 @Service
 public class ImageStorageService {
 

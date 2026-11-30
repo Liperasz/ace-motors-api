@@ -1,6 +1,6 @@
 package io.github.liperasz.acemotors.util;
 
-// Funções simples para cartão (validação simulada, sem falar com operadora - RF12)
+// Funções simples para cartão (validação simulada, sem falar com operadora)
 public class CardUtils {
 
     private CardUtils () {

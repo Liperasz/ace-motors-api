@@ -97,7 +97,7 @@ public class CouponService {
     }
 
     // Regras de uso do cupom: existe, ativo, dentro da validade e com usos sobrando.
-    // Também usado no checkout (Passo 6)
+    // Também usado no checkout
     public Coupon findValidForUse(String code) {
         Coupon coupon = couponRepository.findByCode(code.toUpperCase())
                 .orElseThrow(() -> new BusinessException("coupon.not-found", "Cupom " + code + " não existe"));

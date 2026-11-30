@@ -21,7 +21,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.UUID;
 
-// Pagamentos simulados (RF12): nenhuma comunicação com banco/operadora real
+// Pagamentos simulados: nenhuma comunicação com banco/operadora real
 @Service
 public class PaymentService {
 

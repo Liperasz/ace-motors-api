@@ -17,7 +17,7 @@ import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
 import java.net.URI;
 
-// Rotas públicas de conta: cadastro de cliente (RF02) e recuperação de senha (RF11). O login fica em POST /oauth/token
+// Rotas públicas de conta: cadastro de cliente e recuperação de senha. O login fica em POST /oauth/token
 @Tag(name = "Autenticação", description = "Login, renovação e logout (OAuth 2 + JWT), cadastro e recuperação de senha")
 @RestController
 @RequestMapping("/auth")

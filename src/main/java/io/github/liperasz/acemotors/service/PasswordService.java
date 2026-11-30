@@ -27,7 +27,7 @@ import java.util.Base64;
 import java.util.HexFormat;
 import java.util.Optional;
 
-// Troca de senha (logado) e recuperação de senha por e-mail (RF11)
+// Troca de senha (logado) e recuperação de senha por e-mail
 @Service
 public class PasswordService {
 
@@ -98,7 +98,7 @@ public class PasswordService {
 
         Person person = found.get();
 
-        // Limite de pedidos por conta (RNF-A08): impede usar a API para encher a caixa de e-mail de alguém.
+        // Limite de pedidos por conta: impede usar a API para encher a caixa de e-mail de alguém.
         // A resposta continua 204, então quem pede não descobre nada
         Instant oneHourAgo = Instant.now().minus(1, ChronoUnit.HOURS);
         if (recoveryRepository.countByPersonIdAndCreatedAtAfter(person.getId(), oneHourAgo) >= maxPerHour) {

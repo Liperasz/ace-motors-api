@@ -9,7 +9,7 @@ import java.time.Instant;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
-// Proteção contra quem tenta adivinhar senhas (RNF-A08): conta as senhas erradas por IP + e-mail.
+// Proteção contra quem tenta adivinhar senhas: conta as senhas erradas por IP + e-mail.
 // Depois de N erros dentro da janela, o login desse e-mail a partir desse IP fica travado até a janela acabar.
 // Login certo zera a contagem. Fica em memória: reiniciar a API zera tudo (suficiente para uma instância só)
 @Service

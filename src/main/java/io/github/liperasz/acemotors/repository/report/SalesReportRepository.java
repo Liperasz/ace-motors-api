@@ -13,8 +13,8 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
 
-// Consultas de relatório (RF07) com Criteria API: agrupam e somam direto no banco,
-// montando os DTOs com builder.construct (como o porCategoria/porDia do projeto do professor)
+// Consultas de relatório com Criteria API: agrupam e somam direto no banco,
+// montando os DTOs com builder.construct
 @Repository
 public class SalesReportRepository {
 

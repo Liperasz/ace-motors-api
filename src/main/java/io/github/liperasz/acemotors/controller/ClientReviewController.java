@@ -16,7 +16,7 @@ import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
 import java.net.URI;
 
-// Avaliações feitas pelo cliente logado (RF09): só de itens que ele mesmo comprou
+// Avaliações feitas pelo cliente logado: só de itens que ele mesmo comprou
 @Tag(name = "Cliente - Avaliações", description = "Avaliações de itens comprados e entregues")
 @PreAuthorize("hasAuthority('ROLE_REVIEW_PRODUCT')")
 @RestController

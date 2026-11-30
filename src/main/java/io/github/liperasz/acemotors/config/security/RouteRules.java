@@ -31,7 +31,7 @@ public final class RouteRules {
     public static void apply(
             AuthorizeHttpRequestsConfigurer<HttpSecurity>.AuthorizationManagerRequestMatcherRegistry auth,
             boolean checkScopes) {
-        // Públicas (RNF-A01): login, logout, cadastro, recuperação de senha, catálogo e imagens
+        // Públicas: login, logout, cadastro, recuperação de senha, catálogo e imagens
         auth.requestMatchers(HttpMethod.POST, "/oauth/token", "/oauth/revoke", "/auth/register",
                 "/auth/password-recovery", "/auth/password-reset").permitAll();
         auth.requestMatchers(HttpMethod.GET, "/products/*/status-history").access(access(ADMINISTRATOR, checkScopes));

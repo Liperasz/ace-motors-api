@@ -95,6 +95,7 @@ util/              CardUtils (Luhn e máscaras)
 ## 6. Estilo de código
 
 - Comentários curtos, em português, só onde explicam o "porquê" ou a regra de negócio.
+- Comentários, mensagens e documentação falam **só do projeto**: nada de referências externas como apresentação, professor, aulas, checkpoints ou códigos de requisito (RF/RNF). Exceção: migrations já aplicadas não são editadas, nem para corrigir comentário (o Flyway confere a soma de verificação).
 - Imports: `jakarta.persistence.*` nas entidades e `org.springframework.web.bind.annotation.*` nos controllers.
 - **Entidades:** campos `private` com uma linha em branco entre eles; construtor vazio `public Xxx () {\n\n    }`; getters/setters explícitos (`boolean` usa `isX()`); auditoria com `Instant` + `@CreationTimestamp`/`@UpdateTimestamp`, datas de calendário com `LocalDate`; `@Enumerated(EnumType.STRING)`; relacionamentos `LAZY`.
 - **Demais classes:** injeção por construtor com campos `private final`; construtor escrito `public XxxService (Deps...) {` (com espaço antes do parêntese); atribuições na ordem dos campos.

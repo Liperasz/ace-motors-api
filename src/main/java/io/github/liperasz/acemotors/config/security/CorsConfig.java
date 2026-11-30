@@ -11,7 +11,7 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 import java.util.Arrays;
 import java.util.List;
 
-// CORS (aula 10): libera o frontend, que roda em outra origem (ex: localhost:4200), para chamar a API pelo navegador.
+// CORS: libera o frontend, que roda em outra origem (ex: localhost:4200), para chamar a API pelo navegador.
 // Fica na configuração do Spring Security (.cors() nos dois profiles), que responde o "preflight" (OPTIONS) antes
 // de exigir login. allowCredentials permite o cookie do refresh token; por isso as origens são uma lista fixa
 // (com credenciais, o navegador não aceita "*")
