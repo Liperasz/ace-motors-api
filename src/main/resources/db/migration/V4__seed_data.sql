@@ -1,6 +1,6 @@
 -- ---------------------------------------------------------------------
 -- Dados de exemplo para testar a API
--- Senhas em texto puro por enquanto ("senha12345"); no checkpoint 3 viram hash BCrypt
+-- A senha de todos é "senha12345"; a V7 troca o texto pelo hash BCrypt
 -- ---------------------------------------------------------------------
 
 -- Pessoas: 1 administrador e 2 clientes

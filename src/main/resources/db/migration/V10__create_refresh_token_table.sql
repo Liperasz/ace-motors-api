@@ -1,4 +1,4 @@
--- Refresh tokens emitidos (aulas 07 a 09 e 14). O token em si fica só no cookie do navegador;
+-- Refresh tokens emitidos. O token em si fica só no cookie do navegador;
 -- aqui fica o registro dele (pelo jti), para poder revogar no logout, na troca de senha e quando um
 -- token já usado aparece de novo (sinal de roubo)
 CREATE TABLE refresh_token (

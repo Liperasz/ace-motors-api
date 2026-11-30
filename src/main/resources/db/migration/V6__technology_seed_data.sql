@@ -1,5 +1,5 @@
 -- ---------------------------------------------------------------------
--- Dados de exemplo: tipos de tecnologia (RF01)
+-- Dados de exemplo: tipos de tecnologia
 -- O "tipo de tecnologia" do catálogo é uma categoria; o filtro é o mesmo
 -- (?categoryId=). Aqui entram as categorias e os produtos do conceito da
 -- Ace Motors que faltavam na V4

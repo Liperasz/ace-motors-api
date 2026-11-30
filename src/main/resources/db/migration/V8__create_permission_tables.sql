@@ -1,4 +1,4 @@
--- Permissões de acesso (aulas 11 a 13): cada pessoa tem um conjunto de permissões, checadas com @PreAuthorize.
+-- Permissões de acesso: cada pessoa tem um conjunto de permissões, checadas com @PreAuthorize.
 -- profile diz a quem a permissão é dada por padrão no cadastro (ADMINISTRATOR ou CLIENT)
 CREATE TABLE permission (
     id          BIGINT      NOT NULL AUTO_INCREMENT,
