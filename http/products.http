@@ -9,6 +9,7 @@ GET {{baseUrl}}/products/1
 
 ### Criar produto -> 201 + Location (nasce ACTIVE)
 POST {{baseUrl}}/products
+Authorization: Bearer {{adminToken}}
 Content-Type: application/json
 
 {
@@ -20,6 +21,7 @@ Content-Type: application/json
 
 ### Atualizar produto
 PUT {{baseUrl}}/products/1
+Authorization: Bearer {{adminToken}}
 Content-Type: application/json
 
 {
@@ -31,6 +33,7 @@ Content-Type: application/json
 
 ### Mudar status (atualização parcial) e registrar no histórico
 PUT {{baseUrl}}/products/1/status
+Authorization: Bearer {{adminToken}}
 Content-Type: application/json
 
 {
@@ -41,9 +44,11 @@ Content-Type: application/json
 
 ### Histórico de status do produto
 GET {{baseUrl}}/products/1/status-history
+Authorization: Bearer {{adminToken}}
 
 ### Enviar imagem (somente WebP)
 POST {{baseUrl}}/products/1/image
+Authorization: Bearer {{adminToken}}
 Content-Type: multipart/form-data; boundary=boundary
 
 --boundary
@@ -55,12 +60,15 @@ Content-Type: image/webp
 
 ### Remover a imagem do produto -> 204 (o arquivo é apagado do servidor)
 DELETE {{baseUrl}}/products/1/image
+Authorization: Bearer {{adminToken}}
 
 ### Excluir produto -> 204 (400 se tiver histórico, pedidos, carrinho ou favoritos)
 DELETE {{baseUrl}}/products/1
+Authorization: Bearer {{adminToken}}
 
 ### ERRO: validação -> 400
 POST {{baseUrl}}/products
+Authorization: Bearer {{adminToken}}
 Content-Type: application/json
 
 {
@@ -71,6 +79,7 @@ Content-Type: application/json
 
 ### ERRO: categoria inexistente -> 400
 POST {{baseUrl}}/products
+Authorization: Bearer {{adminToken}}
 Content-Type: application/json
 
 {

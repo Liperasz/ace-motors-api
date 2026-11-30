@@ -13,9 +13,14 @@ set -u
 cd "$(dirname "$0")/.."
 
 BASE=${BASE_URL:-http://localhost:8080}
-# usuário das requisições (Basic Auth).
+# tipo de segurança da API: oauth (padrão, token JWT pedido em /oauth/token) ou basic (SECURITY_MODE=basic)
+MODE=${SECURITY_MODE:-oauth}
+# aplicação (client OAuth) que pede os tokens; CLIENT_ID=mobile pede token só de leitura
+CLIENT_ID=angular
+
+# usuário das requisições.
 # AUTH=auto (padrão): ação de cliente vai com o login do cliente dono do recurso, o resto com o administrador.
-# AUTH="" faz a requisição sem login; AUTH="email:senha" usa esse login
+# AUTH="" faz a requisição sem login; AUTH="email:senha" usa esse login; BEARER=<token> manda esse token
 ADMIN_AUTH="admin@acemotors.com:senha12345"
 ANA_AUTH="ana@email.com:senha12345"
 BRUNO_AUTH="bruno@email.com:senha12345"
@@ -114,18 +119,86 @@ auto_auth() {
     if [ -n "$owner" ]; then client_auth "$owner"; else echo "$ANA_AUTH"; fi
 }
 
-# opções de login do curl para a requisição atual
-auth_args() {
+# segredo de uma aplicação: da variável OAUTH_<ID>_SECRET ou do .env (nunca é impresso)
+client_secret() {
+    local var="OAUTH_${1^^}_SECRET"
+    if [ -n "${!var-}" ]; then
+        echo "${!var}"
+    else
+        grep "^$var=" .env | cut -d= -f2-
+    fi
+}
+
+# token de um login ("email:senha"), pedido uma vez só por aplicação e guardado em TOKENS
+declare -A TOKENS
+token_for() {
+    local key="$CLIENT_ID|$1"
+
+    if [ -z "${TOKENS[$key]+x}" ]; then
+        TOKENS[$key]=$(curl -s -u "$CLIENT_ID:$(client_secret "$CLIENT_ID")" "$BASE/oauth/token" \
+            -d grant_type=password --data-urlencode "username=${1%%:*}" --data-urlencode "password=${1#*:}" \
+            | jq -r '.access_token // empty' 2>/dev/null)
+    fi
+
+    TOKEN=${TOKENS[$key]}
+}
+
+# monta em AUTH_OPTS as opções de login do curl para a requisição atual
+set_auth() {
+    AUTH_OPTS=()
+
+    if [ -n "${BEARER-}" ]; then
+        AUTH_OPTS=(-H "Authorization: Bearer $BEARER")
+        return
+    fi
+
     local login="$AUTH"
     [ "$login" = auto ] && login=$(auto_auth "$1" "$2")
-    [ -n "$login" ] && printf '%s\n' -u "$login"
+    [ -z "$login" ] && return
+
+    if [ "$MODE" = basic ]; then
+        AUTH_OPTS=(-u "$login")
+        return
+    fi
+
+    # login que não gera token (senha errada) segue sem o cabeçalho, como um usuário não logado
+    token_for "$login"
+    [ -n "$TOKEN" ] && AUTH_OPTS=(-H "Authorization: Bearer $TOKEN")
+}
+
+# pede um token: token_req <aplicação:segredo ou ""> <campos do formulário...>
+token_req() {
+    local client="$1" opts=()
+    shift
+    [ -n "$client" ] && opts=(-u "$client")
+    CODE=$(curl -s -o "$TMP/body" -D "$TMP/head" -w '%{http_code}' "$BASE/oauth/token" "${opts[@]}" "$@")
+}
+
+# parte do meio (payload) de um JWT, como JSON
+jwt_payload() {
+    local part
+    part=$(echo "$1" | cut -d. -f2 | tr '_-' '/+')
+    while [ $((${#part} % 4)) -ne 0 ]; do part="$part="; done
+    echo "$part" | base64 -d 2>/dev/null
+}
+
+# assina um JWT com o segredo informado (para testar tokens forjados, vencidos ou de outro tipo)
+base64url() {
+    base64 -w0 | tr '+/' '-_' | tr -d '='
+}
+forge_jwt() {
+    local payload="$1" secret="$2" header body signature
+    header=$(printf '{"alg":"HS256"}' | base64url)
+    body=$(printf '%s' "$payload" | base64url)
+    signature=$(printf '%s.%s' "$header" "$body" | openssl dgst -sha256 -hmac "$secret" -binary | base64url)
+    echo "$header.$body.$signature"
 }
 
 # faz a requisição e guarda status, corpo e cabeçalhos (CT troca o Content-Type)
 req() {
     local method="$1" path="$2" body="${3-}"
-    local auth=()
-    mapfile -t auth < <(auth_args "$method" "$path")
+    set_auth "$method" "$path"
+    local auth=("${AUTH_OPTS[@]}")
 
     if [ -n "$body" ]; then
         CODE=$(curl -s -o "$TMP/body" -D "$TMP/head" -w '%{http_code}' -X "$method" "$BASE$path" "${auth[@]}" \
@@ -188,8 +261,8 @@ expect_location() {
 
 # upload <id> <descrição> <status esperado> <caminho> <arquivo> [nome do campo]
 upload() {
-    local auth=()
-    mapfile -t auth < <(auth_args POST "$4")
+    set_auth POST "$4"
+    local auth=("${AUTH_OPTS[@]}")
     CODE=$(curl -s -o "$TMP/body" -w '%{http_code}' -X POST "$BASE$4" "${auth[@]}" -F "${6:-file}=@$5")
     record "$1" "$2" "POST $4 (multipart)" "$3" "$CODE"
 }
@@ -730,6 +803,64 @@ AUTH=$ADMIN_AUTH check SEG-28 "Administrador não exclui a própria conta" 400 D
 expect SEG-29 "Motivo: a própria conta" '.[0].userMessage == "Você não pode excluir a sua própria conta de administrador"'
 count=$(echo "select count(*) from person_permission where person_id = 1;" | sql)
 record SEG-30 "Administrador dos dados de exemplo tem as 17 permissões de administrador" "SELECT count(*)" "17" "$count"
+
+# login OAuth 2 + JWT (aulas 03 a 06): só no profile oauth-security
+if [ "$MODE" = oauth ]; then
+    ANGULAR="angular:$(client_secret angular)"
+    MOBILE="mobile:$(client_secret mobile)"
+    JWT_SECRET_VALUE=$(grep '^JWT_SECRET=' .env | cut -d= -f2-)
+
+    token_req "$ANGULAR" -d grant_type=password -d username=ana@email.com -d password=senha12345
+    record SEG-31 "Login com e-mail e senha (password flow)" "POST /oauth/token" 200 "$CODE"
+    expect SEG-32 "Resposta no padrão OAuth 2" '.token_type == "bearer" and .expires_in == 900 and .scope == "read write" and (.access_token | length) > 100'
+    ANA_TOKEN=$(val .access_token)
+    jwt_payload "$ANA_TOKEN" > "$TMP/body"
+    expect SEG-33 "Token traz quem é o usuário e as permissões dele" '.sub == "ana@email.com" and .person_id == 2 and .user_type == "CLIENT" and .token_use == "access" and .iss == "ace-motors-api" and (.authorities | index("ROLE_MANAGE_CART")) != null'
+    expect SEG-34 "Token não carrega a senha" '[.. | strings | select(test("senha|\\$2a\\$"))] | length == 0'
+    expect SEG-35 "Token vence em 15 minutos" '.exp - .iat == 900'
+    BEARER=$ANA_TOKEN check SEG-36 "Token do cliente acessa o carrinho" 200 GET /clients/2/cart
+    BEARER=$ANA_TOKEN check SEG-37 "Token do cliente em rota de administrador" 403 GET /clients
+
+    token_req "$ANGULAR" -d grant_type=password -d username=ana@email.com -d password=errada
+    record SEG-38 "Login com senha errada" "POST /oauth/token" 400 "$CODE"
+    expect SEG-39 "Mensagem de login inválido" '.[0].userMessage == "E-mail e/ou senha incorretos"'
+    token_req "$ANGULAR" -d grant_type=password -d username=ninguem@email.com -d password=senha12345
+    record SEG-40 "Login com e-mail sem conta (mesma resposta)" "POST /oauth/token" 400 "$CODE"
+    token_req "" -d grant_type=password -d username=ana@email.com -d password=senha12345
+    record SEG-41 "Login sem identificar a aplicação" "POST /oauth/token" 401 "$CODE"
+    token_req "angular:errado" -d grant_type=password -d username=ana@email.com -d password=senha12345
+    record SEG-42 "Aplicação com segredo errado" "POST /oauth/token" 401 "$CODE"
+    expect SEG-43 "Mensagem de aplicação não autorizada" '.[0].userMessage == "Aplicação não autorizada a pedir token"'
+    token_req "$ANGULAR" -d grant_type=client_credentials
+    record SEG-44 "Tipo de autorização não suportado" "POST /oauth/token" 400 "$CODE"
+    token_req "$ANGULAR" -d grant_type=password -d username=ana@email.com
+    record SEG-45 "Login sem senha" "POST /oauth/token" 400 "$CODE"
+    token_req "$ANGULAR" -d username=ana@email.com -d password=senha12345
+    record SEG-46 "Login sem grant_type" "POST /oauth/token" 400 "$CODE"
+
+    now=$(date +%s)
+    claims='"sub":"ana@email.com","person_id":2,"authorities":["ROLE_MANAGE_CART"],"scope":"read write"'
+    BEARER=$(forge_jwt "{$claims,\"iss\":\"ace-motors-api\",\"token_use\":\"access\",\"iat\":$now,\"exp\":$((now + 300))}" "$JWT_SECRET_VALUE") \
+        check SEG-47 "Controle: token montado com o segredo certo é aceito" 200 GET /clients/2/cart
+    BEARER="abc.def.ghi" check SEG-48 "Token mal formado" 401 GET /clients/2/cart
+    BEARER=$(forge_jwt "{$claims,\"iss\":\"ace-motors-api\",\"token_use\":\"access\",\"iat\":$now,\"exp\":$((now + 300))}" "segredo-de-quem-quer-falsificar-o-token-0123456789") \
+        check SEG-49 "Token assinado com outro segredo" 401 GET /clients/2/cart
+    BEARER=$(forge_jwt "{$claims,\"iss\":\"ace-motors-api\",\"token_use\":\"access\",\"iat\":$((now - 1000)),\"exp\":$((now - 10))}" "$JWT_SECRET_VALUE") \
+        check SEG-50 "Token vencido" 401 GET /clients/2/cart
+    BEARER=$(forge_jwt "{$claims,\"iss\":\"ace-motors-api\",\"token_use\":\"refresh\",\"iat\":$now,\"exp\":$((now + 300))}" "$JWT_SECRET_VALUE") \
+        check SEG-51 "Token de outro tipo (refresh) no lugar do access" 401 GET /clients/2/cart
+    BEARER=$(forge_jwt "{$claims,\"iss\":\"outra-api\",\"token_use\":\"access\",\"iat\":$now,\"exp\":$((now + 300))}" "$JWT_SECRET_VALUE") \
+        check SEG-52 "Token de outro emissor" 401 GET /clients/2/cart
+    tampered=$(echo "$ANA_TOKEN" | cut -d. -f1).$(printf '{"sub":"admin@acemotors.com","person_id":1,"authorities":["ROLE_SEARCH_CLIENT"],"scope":"read write","iss":"ace-motors-api","token_use":"access","exp":%s}' $((now + 300)) | base64url).$(echo "$ANA_TOKEN" | cut -d. -f3)
+    BEARER=$tampered check SEG-53 "Token com o conteúdo alterado (assinatura não bate)" 401 GET /clients
+    CODE=$(curl -s -o "$TMP/body" -w '%{http_code}' -u "$ADMIN_AUTH" "$BASE/clients")
+    record SEG-54 "Basic Auth não vale no profile de token" "GET /clients com -u" 401 "$CODE"
+
+    CLIENT_ID=mobile
+    check SEG-55 "Aplicação mobile (escopo read) consulta" 200 GET /clients/2/cart
+    check SEG-56 "Aplicação mobile (escopo read) não altera" 403 POST /clients/2/cart/items '{"productId":1,"quantity":1}'
+    CLIENT_ID=angular
+fi
 
 # resultado
 

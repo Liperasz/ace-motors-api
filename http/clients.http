@@ -1,8 +1,10 @@
 ### Listar clientes com filtros opcionais e paginação
 GET {{baseUrl}}/clients?name=ana&email=&status=ACTIVE&page=0&size=10&sort=name
+Authorization: Bearer {{adminToken}}
 
 ### Buscar cliente pelo id
 GET {{baseUrl}}/clients/2
+Authorization: Bearer {{adminToken}}
 
 ### Cadastrar cliente -> 201 + Location (409 se o e-mail já existir)
 POST {{baseUrl}}/clients
@@ -16,6 +18,7 @@ Content-Type: application/json
 
 ### Atualizar cliente (a senha não muda por aqui)
 PUT {{baseUrl}}/clients/2
+Authorization: Bearer {{clientToken}}
 Content-Type: application/json
 
 {
@@ -25,6 +28,7 @@ Content-Type: application/json
 
 ### Mudar status (atualização parcial) e registrar no histórico
 PUT {{baseUrl}}/clients/2/status
+Authorization: Bearer {{adminToken}}
 Content-Type: application/json
 
 {
@@ -35,20 +39,25 @@ Content-Type: application/json
 
 ### Histórico de status do cliente
 GET {{baseUrl}}/clients/2/status-history
+Authorization: Bearer {{adminToken}}
 
 ### Excluir cliente -> 204 (apaga telefones e endereços; 400 se tiver pedidos, carrinho ou histórico)
 DELETE {{baseUrl}}/clients/2
+Authorization: Bearer {{clientToken}}
 
 ### ================= ENDEREÇOS =================
 
 ### Listar endereços ativos do cliente
 GET {{baseUrl}}/clients/2/addresses
+Authorization: Bearer {{clientToken}}
 
 ### Buscar endereço
 GET {{baseUrl}}/clients/2/addresses/1
+Authorization: Bearer {{clientToken}}
 
 ### Cadastrar endereço
 POST {{baseUrl}}/clients/2/addresses
+Authorization: Bearer {{clientToken}}
 Content-Type: application/json
 
 {
@@ -63,6 +72,7 @@ Content-Type: application/json
 
 ### Atualizar endereço
 PUT {{baseUrl}}/clients/2/addresses/1
+Authorization: Bearer {{clientToken}}
 Content-Type: application/json
 
 {
@@ -77,17 +87,21 @@ Content-Type: application/json
 
 ### Excluir endereço -> 204 (se já foi usado em pedido, só é desativado)
 DELETE {{baseUrl}}/clients/2/addresses/1
+Authorization: Bearer {{clientToken}}
 
 ### ================= TELEFONES =================
 
 ### Listar telefones do cliente
 GET {{baseUrl}}/clients/2/phones
+Authorization: Bearer {{clientToken}}
 
 ### Buscar telefone do cliente
 GET {{baseUrl}}/clients/2/phones/1
+Authorization: Bearer {{clientToken}}
 
 ### Cadastrar telefone (só dígitos: DDD + número)
 POST {{baseUrl}}/clients/2/phones
+Authorization: Bearer {{clientToken}}
 Content-Type: application/json
 
 {
@@ -96,6 +110,7 @@ Content-Type: application/json
 
 ### Atualizar telefone
 PUT {{baseUrl}}/clients/2/phones/1
+Authorization: Bearer {{clientToken}}
 Content-Type: application/json
 
 {
@@ -104,3 +119,4 @@ Content-Type: application/json
 
 ### Excluir telefone
 DELETE {{baseUrl}}/clients/2/phones/1
+Authorization: Bearer {{clientToken}}

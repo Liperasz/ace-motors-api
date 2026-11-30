@@ -1,5 +1,6 @@
 ### Pagar com cartão digitado (número válido -> APPROVED e o pedido vira PAID; inválido -> DECLINED)
 POST {{baseUrl}}/orders/1/payments
+Authorization: Bearer {{clientToken}}
 Content-Type: application/json
 
 {
@@ -9,6 +10,7 @@ Content-Type: application/json
 
 ### Pagar com cartão salvo do cliente
 POST {{baseUrl}}/orders/1/payments
+Authorization: Bearer {{clientToken}}
 Content-Type: application/json
 
 {
@@ -18,6 +20,7 @@ Content-Type: application/json
 
 ### Pagar com PIX -> PENDING, com o código "copia e cola" fictício em transactionCode
 POST {{baseUrl}}/orders/2/payments
+Authorization: Bearer {{clientToken}}
 Content-Type: application/json
 
 {
@@ -26,15 +29,20 @@ Content-Type: application/json
 
 ### Simular o banco confirmando o PIX -> APPROVED e o pedido vira PAID
 POST {{baseUrl}}/payments/1/confirm
+Authorization: Bearer {{clientToken}}
 
 ### Cancelar um PIX pendente -> DECLINED e o pedido aceita outra tentativa de pagamento
 POST {{baseUrl}}/payments/1/cancel
+Authorization: Bearer {{clientToken}}
 
 ### Tentativas de pagamento de um pedido
 GET {{baseUrl}}/orders/1/payments
+Authorization: Bearer {{adminToken}}
 
 ### Buscar pagamento
 GET {{baseUrl}}/payments/1
+Authorization: Bearer {{adminToken}}
 
 ### Histórico de status do pagamento
 GET {{baseUrl}}/payments/1/status-history
+Authorization: Bearer {{adminToken}}

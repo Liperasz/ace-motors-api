@@ -37,3 +37,9 @@ CLAUDE.md
 .env
 ### Imagens enviadas ###
 uploads/
+
+### Segredos locais da coleção http/ (mesmos valores do .env) ###
+http/http-client.private.env.json
+
+### Logs ###
+*.log
