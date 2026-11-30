@@ -78,11 +78,12 @@ public class ClientService {
 
     @Transactional
     public Client create(ClientCreateRequest request) {
-        personService.validateUniqueEmail(request.email(), null);
+        String email = PersonService.normalizeEmail(request.email());
+        personService.validateUniqueEmail(email, null);
 
         Client client = new Client();
         client.setName(request.name());
-        client.setEmail(request.email());
+        client.setEmail(email);
         // TODO checkpoint 3: salvar a senha com hash (BCrypt)
         client.setPasswordHash(request.password());
 
@@ -92,10 +93,11 @@ public class ClientService {
     @Transactional
     public Client update(Long id, ClientUpdateRequest request) {
         Client client = findById(id);
-        personService.validateUniqueEmail(request.email(), id);
+        String email = PersonService.normalizeEmail(request.email());
+        personService.validateUniqueEmail(email, id);
 
         client.setName(request.name());
-        client.setEmail(request.email());
+        client.setEmail(email);
 
         return clientRepository.save(client);
     }

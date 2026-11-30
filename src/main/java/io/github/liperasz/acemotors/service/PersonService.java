@@ -5,6 +5,8 @@ import io.github.liperasz.acemotors.service.exception.BusinessException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 
+import java.util.Locale;
+
 // Regras comuns a cliente e administrador
 @Service
 public class PersonService {
@@ -13,6 +15,11 @@ public class PersonService {
 
     public PersonService (PersonRepository personRepository) {
         this.personRepository = personRepository;
+    }
+
+    // O e-mail é o login: guardado sempre sem espaços e em minúsculas, para "Ana@X.com" e "ana@x.com" serem a mesma conta
+    public static String normalizeEmail(String email) {
+        return email == null ? null : email.trim().toLowerCase(Locale.ROOT);
     }
 
     // O e-mail é o login, então não pode repetir entre nenhuma pessoa do sistema.
