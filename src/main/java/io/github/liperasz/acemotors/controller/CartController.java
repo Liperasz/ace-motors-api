@@ -8,6 +8,8 @@ import io.github.liperasz.acemotors.entity.Cart;
 import io.github.liperasz.acemotors.event.ResourceCreatedEvent;
 import io.github.liperasz.acemotors.security.CurrentUser;
 import io.github.liperasz.acemotors.service.CartService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import org.springframework.context.ApplicationEventPublisher;
@@ -18,6 +20,7 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
+@Tag(name = "Cliente - Carrinho", description = "Carrinho do cliente logado (preço atual dos produtos)")
 @PreAuthorize("hasAuthority('ROLE_MANAGE_CART')")
 @RestController
 @RequestMapping("/me/cart")
@@ -36,6 +39,7 @@ public class CartController {
     }
 
     // Carrinho com os itens e o total (calculado com o preço atual dos produtos)
+    @Operation(summary = "Ver o carrinho com o total")
     @GetMapping
     public CartResponse find() {
         Cart cart = cartService.getOrCreateCart(currentUser.personId());
@@ -45,6 +49,7 @@ public class CartController {
         return CartResponse.from(cart.getId(), items);
     }
 
+    @Operation(summary = "Adicionar produto (201 cria, 200 soma a quantidade)")
     @PostMapping("/items")
     public ResponseEntity<CartItemResponse> addItem(@Valid @RequestBody CartItemRequest request,
                                                     HttpServletResponse response) {
@@ -60,12 +65,14 @@ public class CartController {
         return ResponseEntity.status(HttpStatus.CREATED).body(body);
     }
 
+    @Operation(summary = "Mudar a quantidade de um item")
     @PutMapping("/items/{itemId}")
     public CartItemResponse updateQuantity(@PathVariable Long itemId,
                                            @Valid @RequestBody CartItemQuantityRequest request) {
         return CartItemResponse.from(cartService.updateQuantity(currentUser.personId(), itemId, request));
     }
 
+    @Operation(summary = "Remover item")
     @DeleteMapping("/items/{itemId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void removeItem(@PathVariable Long itemId) {
@@ -73,6 +80,7 @@ public class CartController {
     }
 
     // Esvazia o carrinho
+    @Operation(summary = "Esvaziar o carrinho")
     @DeleteMapping
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void clear() {

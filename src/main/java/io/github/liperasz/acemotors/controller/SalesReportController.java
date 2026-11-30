@@ -4,6 +4,8 @@ import io.github.liperasz.acemotors.dto.report.SalesByCategory;
 import io.github.liperasz.acemotors.dto.report.SalesByDay;
 import io.github.liperasz.acemotors.dto.report.SalesByProduct;
 import io.github.liperasz.acemotors.service.SalesReportService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -15,6 +17,7 @@ import java.time.LocalDate;
 import java.util.List;
 
 // Relatórios de vendas (área administrativa). from/to opcionais, formato yyyy-MM-dd
+@Tag(name = "Admin - Relatórios", description = "Relatórios de vendas (RF07)")
 @PreAuthorize("hasAuthority('ROLE_VIEW_REPORTS')")
 @RestController
 @RequestMapping("/reports/sales")
@@ -26,6 +29,7 @@ public class SalesReportController {
         this.reportService = reportService;
     }
 
+    @Operation(summary = "Vendas por dia")
     @GetMapping("/by-day")
     public List<SalesByDay> byDay(
             @RequestParam(required = false) @DateTimeFormat(pattern = "yyyy-MM-dd") LocalDate from,
@@ -33,6 +37,7 @@ public class SalesReportController {
         return reportService.byDay(from, to);
     }
 
+    @Operation(summary = "Vendas por produto")
     @GetMapping("/by-product")
     public List<SalesByProduct> byProduct(
             @RequestParam(required = false) @DateTimeFormat(pattern = "yyyy-MM-dd") LocalDate from,
@@ -40,6 +45,7 @@ public class SalesReportController {
         return reportService.byProduct(from, to);
     }
 
+    @Operation(summary = "Vendas por categoria")
     @GetMapping("/by-category")
     public List<SalesByCategory> byCategory(
             @RequestParam(required = false) @DateTimeFormat(pattern = "yyyy-MM-dd") LocalDate from,

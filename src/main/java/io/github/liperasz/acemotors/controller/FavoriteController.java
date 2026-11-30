@@ -8,6 +8,8 @@ import io.github.liperasz.acemotors.event.ResourceCreatedEvent;
 import io.github.liperasz.acemotors.security.CurrentUser;
 import io.github.liperasz.acemotors.service.FavoriteService;
 import io.github.liperasz.acemotors.service.ReviewService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import org.springframework.context.ApplicationEventPublisher;
@@ -20,6 +22,7 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.Map;
 
+@Tag(name = "Cliente - Favoritos", description = "Lista de desejos do cliente logado")
 @PreAuthorize("hasAuthority('ROLE_MANAGE_FAVORITES')")
 @RestController
 @RequestMapping("/me/favorites")
@@ -41,6 +44,7 @@ public class FavoriteController {
         this.currentUser = currentUser;
     }
 
+    @Operation(summary = "Listar meus favoritos")
     @GetMapping
     public Page<FavoriteResponse> findAll(Pageable pageable) {
         Page<Favorite> favorites = favoriteService.findAll(currentUser.personId(), pageable);
@@ -52,11 +56,13 @@ public class FavoriteController {
         return favorites.map(favorite -> FavoriteResponse.from(favorite, ratings.get(favorite.getProduct().getId())));
     }
 
+    @Operation(summary = "Buscar um favorito")
     @GetMapping("/{id}")
     public FavoriteResponse findById(@PathVariable Long id) {
         return toResponse(favoriteService.findById(currentUser.personId(), id));
     }
 
+    @Operation(summary = "Favoritar produto")
     @PostMapping
     public ResponseEntity<FavoriteResponse> create(@Valid @RequestBody FavoriteRequest request,
                                                    HttpServletResponse response) {
@@ -65,6 +71,7 @@ public class FavoriteController {
         return ResponseEntity.status(HttpStatus.CREATED).body(toResponse(favorite));
     }
 
+    @Operation(summary = "Remover dos favoritos")
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void delete(@PathVariable Long id) {

@@ -6,6 +6,8 @@ import io.github.liperasz.acemotors.security.AppUser;
 import io.github.liperasz.acemotors.security.RefreshTokenCookie;
 import io.github.liperasz.acemotors.security.TokenService;
 import io.github.liperasz.acemotors.service.exception.BusinessException;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.context.annotation.Profile;
@@ -31,6 +33,7 @@ import java.util.Base64;
 // - login:      grant_type=password&username=<e-mail>&password=<senha>
 // - renovação:  grant_type=refresh_token (o refresh token vai sozinho, no cookie HttpOnly)
 // As duas respostas trazem o access token no corpo e um refresh token novo no cookie
+@Tag(name = "Autenticação", description = "Login, renovação e logout (OAuth 2 + JWT), cadastro e recuperação de senha")
 @Profile("oauth-security")
 @RestController
 @RequestMapping("/oauth")
@@ -61,6 +64,7 @@ public class TokenController {
             String scope) {
     }
 
+    @Operation(summary = "Login (grant_type=password) ou renovação (grant_type=refresh_token)")
     @PostMapping(path = "/token", consumes = MediaType.APPLICATION_FORM_URLENCODED_VALUE)
     public ResponseEntity<TokenResponse> token(
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
@@ -104,6 +108,7 @@ public class TokenController {
 
     // Logout (aula 14): revoga o refresh token no banco e apaga o cookie. Sempre 204, mesmo sem cookie.
     // O access token que o frontend tem em memória vale no máximo mais 15 minutos e deve ser descartado
+    @Operation(summary = "Logout: revoga o refresh token e apaga o cookie")
     @PostMapping("/revoke")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void revoke(@CookieValue(name = RefreshTokenCookie.NAME, required = false) String refreshToken,
