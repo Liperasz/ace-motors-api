@@ -37,6 +37,9 @@ public final class RouteRules {
         auth.requestMatchers(HttpMethod.GET, "/products/*/status-history").access(access(ADMINISTRATOR, checkScopes));
         auth.requestMatchers(HttpMethod.GET, "/products", "/products/**", "/categories", "/categories/**",
                 "/reviews/*", "/uploads/**").permitAll();
+        // Documentação da API (Swagger)
+        auth.requestMatchers(HttpMethod.GET, "/v3/api-docs", "/v3/api-docs/**", "/swagger-ui.html", "/swagger-ui/**")
+                .permitAll();
         // Página de erro interna do Spring: sem isto, um erro numa rota pública viraria 401
         auth.requestMatchers("/error").permitAll();
 

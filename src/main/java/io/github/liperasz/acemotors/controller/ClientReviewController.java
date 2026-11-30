@@ -5,6 +5,8 @@ import io.github.liperasz.acemotors.dto.review.ReviewResponse;
 import io.github.liperasz.acemotors.entity.Review;
 import io.github.liperasz.acemotors.security.CurrentUser;
 import io.github.liperasz.acemotors.service.ReviewService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -15,6 +17,7 @@ import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 import java.net.URI;
 
 // Avaliações feitas pelo cliente logado (RF09): só de itens que ele mesmo comprou
+@Tag(name = "Cliente - Avaliações", description = "Avaliações de itens comprados e entregues")
 @PreAuthorize("hasAuthority('ROLE_REVIEW_PRODUCT')")
 @RestController
 @RequestMapping("/me")
@@ -30,6 +33,7 @@ public class ClientReviewController {
     }
 
     // Avaliar um item de pedido entregue -> 201 + Location: /reviews/{id} (a avaliação é pública)
+    @Operation(summary = "Avaliar item de pedido entregue")
     @PostMapping("/order-items/{orderItemId}/review")
     public ResponseEntity<ReviewResponse> create(@PathVariable Long orderItemId,
                                                  @Valid @RequestBody ReviewRequest request) {
@@ -43,11 +47,13 @@ public class ClientReviewController {
         return ResponseEntity.created(location).body(ReviewResponse.from(review));
     }
 
+    @Operation(summary = "Editar a minha avaliação")
     @PutMapping("/reviews/{id}")
     public ReviewResponse update(@PathVariable Long id, @Valid @RequestBody ReviewRequest request) {
         return ReviewResponse.from(reviewService.update(currentUser.personId(), id, request));
     }
 
+    @Operation(summary = "Excluir a minha avaliação")
     @DeleteMapping("/reviews/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void delete(@PathVariable Long id) {

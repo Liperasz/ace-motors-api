@@ -7,6 +7,8 @@ import io.github.liperasz.acemotors.entity.Administrator;
 import io.github.liperasz.acemotors.event.ResourceCreatedEvent;
 import io.github.liperasz.acemotors.security.CurrentUser;
 import io.github.liperasz.acemotors.service.AdministratorService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import org.springframework.context.ApplicationEventPublisher;
@@ -17,6 +19,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
+@Tag(name = "Admin - Administradores", description = "Contas de administrador")
 @RestController
 @RequestMapping("/administrators")
 public class AdministratorController {
@@ -35,18 +38,21 @@ public class AdministratorController {
     }
 
     @PreAuthorize("hasAuthority('ROLE_SEARCH_ADMINISTRATOR')")
+    @Operation(summary = "Listar administradores")
     @GetMapping
     public Page<AdministratorResponse> findAll(Pageable pageable) {
         return administratorService.findAll(pageable).map(AdministratorResponse::from);
     }
 
     @PreAuthorize("hasAuthority('ROLE_SEARCH_ADMINISTRATOR')")
+    @Operation(summary = "Buscar administrador")
     @GetMapping("/{id}")
     public AdministratorResponse findById(@PathVariable Long id) {
         return AdministratorResponse.from(administratorService.findById(id));
     }
 
     @PreAuthorize("hasAuthority('ROLE_REGISTER_ADMINISTRATOR')")
+    @Operation(summary = "Cadastrar administrador")
     @PostMapping
     public ResponseEntity<AdministratorResponse> create(@Valid @RequestBody AdministratorCreateRequest request,
                                                         HttpServletResponse response) {
@@ -56,6 +62,7 @@ public class AdministratorController {
     }
 
     @PreAuthorize("hasAuthority('ROLE_REGISTER_ADMINISTRATOR')")
+    @Operation(summary = "Atualizar administrador")
     @PutMapping("/{id}")
     public AdministratorResponse update(@PathVariable Long id,
                                         @Valid @RequestBody AdministratorUpdateRequest request) {
@@ -63,6 +70,7 @@ public class AdministratorController {
     }
 
     @PreAuthorize("hasAuthority('ROLE_REMOVE_ADMINISTRATOR')")
+    @Operation(summary = "Excluir administrador")
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void delete(@PathVariable Long id) {

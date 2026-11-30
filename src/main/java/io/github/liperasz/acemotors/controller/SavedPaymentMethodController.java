@@ -7,6 +7,8 @@ import io.github.liperasz.acemotors.entity.SavedPaymentMethod;
 import io.github.liperasz.acemotors.event.ResourceCreatedEvent;
 import io.github.liperasz.acemotors.security.CurrentUser;
 import io.github.liperasz.acemotors.service.SavedPaymentMethodService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import org.springframework.context.ApplicationEventPublisher;
@@ -17,6 +19,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
+@Tag(name = "Cliente - Formas de pagamento", description = "Cartões e chaves PIX salvos (só a versão mascarada)")
 @PreAuthorize("hasAuthority('ROLE_MANAGE_ACCOUNT')")
 @RestController
 @RequestMapping("/me/payment-methods")
@@ -35,16 +38,19 @@ public class SavedPaymentMethodController {
         this.currentUser = currentUser;
     }
 
+    @Operation(summary = "Listar minhas formas de pagamento")
     @GetMapping
     public Page<SavedPaymentMethodResponse> findAll(Pageable pageable) {
         return service.findAll(currentUser.personId(), pageable).map(SavedPaymentMethodResponse::from);
     }
 
+    @Operation(summary = "Buscar uma forma de pagamento")
     @GetMapping("/{id}")
     public SavedPaymentMethodResponse findById(@PathVariable Long id) {
         return SavedPaymentMethodResponse.from(service.findById(currentUser.personId(), id));
     }
 
+    @Operation(summary = "Salvar cartão ou chave PIX")
     @PostMapping
     public ResponseEntity<SavedPaymentMethodResponse> create(@Valid @RequestBody SavedPaymentMethodRequest request,
                                                              HttpServletResponse response) {
@@ -53,12 +59,14 @@ public class SavedPaymentMethodController {
         return ResponseEntity.status(HttpStatus.CREATED).body(SavedPaymentMethodResponse.from(method));
     }
 
+    @Operation(summary = "Trocar o apelido")
     @PutMapping("/{id}")
     public SavedPaymentMethodResponse update(@PathVariable Long id,
                                              @Valid @RequestBody SavedPaymentMethodUpdateRequest request) {
         return SavedPaymentMethodResponse.from(service.update(currentUser.personId(), id, request));
     }
 
+    @Operation(summary = "Excluir forma de pagamento")
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void delete(@PathVariable Long id) {

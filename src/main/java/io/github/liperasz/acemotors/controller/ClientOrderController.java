@@ -7,6 +7,8 @@ import io.github.liperasz.acemotors.entity.Orders;
 import io.github.liperasz.acemotors.repository.filter.OrderFilter;
 import io.github.liperasz.acemotors.security.CurrentUser;
 import io.github.liperasz.acemotors.service.OrderService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -18,6 +20,7 @@ import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 import java.net.URI;
 
 // Pedidos vistos pelo cliente: checkout, histórico de compras, detalhe e cancelamento
+@Tag(name = "Cliente - Pedidos", description = "Checkout, pedidos e cupons do cliente logado")
 @PreAuthorize("hasAuthority('ROLE_PLACE_ORDER')")
 @RestController
 @RequestMapping("/me/orders")
@@ -33,18 +36,21 @@ public class ClientOrderController {
     }
 
     // Histórico de pedidos do cliente: GET /me/orders?status=&from=&to=
+    @Operation(summary = "Histórico dos meus pedidos")
     @GetMapping
     public Page<OrderSummary> findAll(OrderFilter filter, Pageable pageable) {
         return orderService.findByClient(currentUser.personId(), filter, pageable).map(OrderSummary::from);
     }
 
     // Detalhe de um pedido do cliente (404 se o pedido for de outro cliente)
+    @Operation(summary = "Detalhe de um pedido meu")
     @GetMapping("/{orderId}")
     public OrderResponse findById(@PathVariable Long orderId) {
         return OrderResponse.from(orderService.findByClient(currentUser.personId(), orderId));
     }
 
     // O cliente cancela o próprio pedido, só enquanto ele aguarda pagamento
+    @Operation(summary = "Cancelar pedido aguardando pagamento")
     @PostMapping("/{orderId}/cancel")
     public OrderResponse cancel(@PathVariable Long orderId) {
         return OrderResponse.from(orderService.cancelByClient(currentUser.personId(), orderId));
@@ -52,6 +58,7 @@ public class ClientOrderController {
 
     // Checkout. O Location aponta para /me/orders/{id} (onde o pedido é consultado),
     // por isso aqui não dá para usar o ResourceCreatedEvent, que monta a URL a partir da atual
+    @Operation(summary = "Finalizar a compra (carrinho inteiro ou itens escolhidos)")
     @PostMapping
     public ResponseEntity<OrderResponse> checkout(@Valid @RequestBody CheckoutRequest request) {
         Orders order = orderService.checkout(currentUser.personId(), request);

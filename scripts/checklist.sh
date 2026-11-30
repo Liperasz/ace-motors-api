@@ -293,6 +293,12 @@ cors=$(curl -s -o /dev/null -D - -X OPTIONS "$BASE/products" -H "Origin: $ORIGIN
     -H 'Access-Control-Request-Method: POST' | tr -d '\r' | grep -i '^access-control-allow-origin:' | sed 's/^[^:]*: //')
 record GER-13 "CORS: preflight vindo do frontend (F4)" "OPTIONS /products com Origin" "$ORIGIN" "${cors:-ausente}"
 
+# contrato da API (Swagger / OpenAPI), público para o time do frontend
+AUTH="" check GER-19 "Contrato OpenAPI sem login" 200 GET /v3/api-docs
+expect GER-20 "Contrato traz o login e a área do cliente" '.paths["/oauth/token"].post != null and .paths["/me/orders"].post != null and .components.securitySchemes.bearer != null'
+expect GER-21 "Rotas públicas sem cadeado, protegidas com" '.paths["/products"].get.security == [] and .paths["/me/cart"].get.security == null'
+AUTH="" check GER-22 "Tela do Swagger" 200 GET /swagger-ui/index.html
+
 # CORS na configuração do Spring Security (aula 10): cabeçalhos de uma resposta vinda do frontend
 cors_header() {
     local name="$1"

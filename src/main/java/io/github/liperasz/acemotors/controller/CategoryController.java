@@ -5,6 +5,8 @@ import io.github.liperasz.acemotors.dto.category.CategoryResponse;
 import io.github.liperasz.acemotors.entity.Category;
 import io.github.liperasz.acemotors.event.ResourceCreatedEvent;
 import io.github.liperasz.acemotors.service.CategoryService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import org.springframework.context.ApplicationEventPublisher;
@@ -15,6 +17,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
+@Tag(name = "Catálogo - Categorias", description = "Leitura pública; escrita do administrador")
 @RestController
 @RequestMapping("/categories")
 public class CategoryController {
@@ -29,11 +32,13 @@ public class CategoryController {
     }
 
     // GET /categories?name=&page=0&size=10&sort=name
+    @Operation(summary = "Listar categorias")
     @GetMapping
     public Page<CategoryResponse> findAll(@RequestParam(defaultValue = "") String name, Pageable pageable) {
         return categoryService.findAll(name, pageable).map(CategoryResponse::from);
     }
 
+    @Operation(summary = "Buscar categoria")
     @GetMapping("/{id}")
     public CategoryResponse findById(@PathVariable Long id) {
         return CategoryResponse.from(categoryService.findById(id));
@@ -41,6 +46,7 @@ public class CategoryController {
 
     // 201 Created + header Location (adicionado pelo ResourceCreatedListener)
     @PreAuthorize("hasAuthority('ROLE_REGISTER_CATEGORY')")
+    @Operation(summary = "Cadastrar categoria")
     @PostMapping
     public ResponseEntity<CategoryResponse> create(@Valid @RequestBody CategoryRequest request,
                                                    HttpServletResponse response) {
@@ -50,6 +56,7 @@ public class CategoryController {
     }
 
     @PreAuthorize("hasAuthority('ROLE_REGISTER_CATEGORY')")
+    @Operation(summary = "Atualizar categoria")
     @PutMapping("/{id}")
     public CategoryResponse update(@PathVariable Long id, @Valid @RequestBody CategoryRequest request) {
         return CategoryResponse.from(categoryService.update(id, request));
@@ -57,6 +64,7 @@ public class CategoryController {
 
     // 204 No Content: deu certo, mas não há nada para devolver
     @PreAuthorize("hasAuthority('ROLE_REMOVE_CATEGORY')")
+    @Operation(summary = "Excluir categoria")
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void delete(@PathVariable Long id) {
