@@ -19,6 +19,7 @@ public final class PublicRoutes {
                 .requestMatchers(HttpMethod.GET, "/products/*/status-history").authenticated()
                 .requestMatchers(HttpMethod.GET, "/products", "/products/**").permitAll()
                 .requestMatchers(HttpMethod.GET, "/categories", "/categories/**").permitAll()
+                .requestMatchers(HttpMethod.GET, "/reviews/*").permitAll()
                 .requestMatchers(HttpMethod.GET, "/uploads/**").permitAll()
                 .requestMatchers(HttpMethod.POST, "/clients").permitAll()
                 // Página de erro interna do Spring: sem isto, um erro numa rota pública viraria 401

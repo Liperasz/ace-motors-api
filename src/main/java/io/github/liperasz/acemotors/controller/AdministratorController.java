@@ -5,6 +5,7 @@ import io.github.liperasz.acemotors.dto.administrator.AdministratorResponse;
 import io.github.liperasz.acemotors.dto.administrator.AdministratorUpdateRequest;
 import io.github.liperasz.acemotors.entity.Administrator;
 import io.github.liperasz.acemotors.event.ResourceCreatedEvent;
+import io.github.liperasz.acemotors.security.CurrentUser;
 import io.github.liperasz.acemotors.service.AdministratorService;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
@@ -13,6 +14,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
@@ -23,21 +25,28 @@ public class AdministratorController {
 
     private final ApplicationEventPublisher publisher;
 
-    public AdministratorController (AdministratorService administratorService, ApplicationEventPublisher publisher) {
+    private final CurrentUser currentUser;
+
+    public AdministratorController (AdministratorService administratorService, ApplicationEventPublisher publisher,
+                                    CurrentUser currentUser) {
         this.administratorService = administratorService;
         this.publisher = publisher;
+        this.currentUser = currentUser;
     }
 
+    @PreAuthorize("hasAuthority('ROLE_SEARCH_ADMINISTRATOR')")
     @GetMapping
     public Page<AdministratorResponse> findAll(Pageable pageable) {
         return administratorService.findAll(pageable).map(AdministratorResponse::from);
     }
 
+    @PreAuthorize("hasAuthority('ROLE_SEARCH_ADMINISTRATOR')")
     @GetMapping("/{id}")
     public AdministratorResponse findById(@PathVariable Long id) {
         return AdministratorResponse.from(administratorService.findById(id));
     }
 
+    @PreAuthorize("hasAuthority('ROLE_REGISTER_ADMINISTRATOR')")
     @PostMapping
     public ResponseEntity<AdministratorResponse> create(@Valid @RequestBody AdministratorCreateRequest request,
                                                         HttpServletResponse response) {
@@ -46,15 +55,17 @@ public class AdministratorController {
         return ResponseEntity.status(HttpStatus.CREATED).body(AdministratorResponse.from(admin));
     }
 
+    @PreAuthorize("hasAuthority('ROLE_REGISTER_ADMINISTRATOR')")
     @PutMapping("/{id}")
     public AdministratorResponse update(@PathVariable Long id,
                                         @Valid @RequestBody AdministratorUpdateRequest request) {
         return AdministratorResponse.from(administratorService.update(id, request));
     }
 
+    @PreAuthorize("hasAuthority('ROLE_REMOVE_ADMINISTRATOR')")
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void delete(@PathVariable Long id) {
-        administratorService.delete(id);
+        administratorService.delete(id, currentUser.personId());
     }
 }

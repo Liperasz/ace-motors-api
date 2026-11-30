@@ -3,7 +3,9 @@ package io.github.liperasz.acemotors.service;
 import io.github.liperasz.acemotors.dto.administrator.AdministratorCreateRequest;
 import io.github.liperasz.acemotors.dto.administrator.AdministratorUpdateRequest;
 import io.github.liperasz.acemotors.entity.Administrator;
+import io.github.liperasz.acemotors.enums.PermissionProfile;
 import io.github.liperasz.acemotors.repository.AdministratorRepository;
+import io.github.liperasz.acemotors.repository.PermissionRepository;
 import io.github.liperasz.acemotors.service.exception.BusinessException;
 import io.github.liperasz.acemotors.service.exception.ResourceNotFoundException;
 import org.springframework.data.domain.Page;
@@ -11,6 +13,8 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
+import java.util.HashSet;
 
 @Service
 public class AdministratorService {
@@ -21,11 +25,14 @@ public class AdministratorService {
 
     private final PasswordEncoder passwordEncoder;
 
+    private final PermissionRepository permissionRepository;
+
     public AdministratorService (AdministratorRepository administratorRepository, PersonService personService,
-                                 PasswordEncoder passwordEncoder) {
+                                 PasswordEncoder passwordEncoder, PermissionRepository permissionRepository) {
         this.administratorRepository = administratorRepository;
         this.personService = personService;
         this.passwordEncoder = passwordEncoder;
+        this.permissionRepository = permissionRepository;
     }
 
     public Page<Administrator> findAll(Pageable pageable) {
@@ -55,6 +62,8 @@ public class AdministratorService {
         admin.setEmail(email);
         // Nunca em texto puro: só o hash BCrypt vai para o banco
         admin.setPasswordHash(passwordEncoder.encode(request.password()));
+        // Todo administrador novo recebe as permissões de administrador
+        admin.setPermissions(new HashSet<>(permissionRepository.findByProfile(PermissionProfile.ADMINISTRATOR)));
 
         return administratorRepository.save(admin);
     }
@@ -71,10 +80,16 @@ public class AdministratorService {
         return administratorRepository.save(admin);
     }
 
-    // Administrador que já alterou algum status não pode ser excluído (o banco barra -> 400)
+    // Administrador que já alterou algum status não pode ser excluído (o banco barra -> 400).
+    // Ninguém exclui a própria conta de administrador: evita o sistema ficar sem quem o administre
     @Transactional
-    public void delete(Long id) {
+    public void delete(Long id, Long currentAdminId) {
         Administrator admin = findById(id);
+
+        if (id.equals(currentAdminId)) {
+            throw new BusinessException("administrator.self-delete", "Administrador " + id + " tentou excluir a si mesmo");
+        }
+
         administratorRepository.delete(admin);
         administratorRepository.flush();
     }

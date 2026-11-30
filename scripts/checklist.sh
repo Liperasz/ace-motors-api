@@ -13,9 +13,13 @@ set -u
 cd "$(dirname "$0")/.."
 
 BASE=${BASE_URL:-http://localhost:8080}
-# usuário das requisições (Basic Auth). Por padrão o administrador; AUTH="" faz a requisição sem login
+# usuário das requisições (Basic Auth).
+# AUTH=auto (padrão): ação de cliente vai com o login do cliente dono do recurso, o resto com o administrador.
+# AUTH="" faz a requisição sem login; AUTH="email:senha" usa esse login
 ADMIN_AUTH="admin@acemotors.com:senha12345"
-AUTH=$ADMIN_AUTH
+ANA_AUTH="ana@email.com:senha12345"
+BRUNO_AUTH="bruno@email.com:senha12345"
+AUTH=auto
 ORIGIN=${CORS_ORIGIN:-http://localhost:4200}
 REPORT=""
 if [ "${1-}" = "--report" ]; then
@@ -51,18 +55,77 @@ reset_db() {
         echo "SET FOREIGN_KEY_CHECKS=1;"
     } | sql
 
-    for seed in src/main/resources/db/migration/V*seed_data.sql; do
+    # na ordem das versões (V4, V6, V7, V9...); "sort -V" evita que V10 venha antes de V4
+    for seed in $(ls src/main/resources/db/migration/V*seed_data.sql | sort -V); do
         sql < "$seed"
     done
 
     rm -rf uploads
 }
 
+# login de um cliente pelo id: os dos dados de exemplo usam senha12345 e os criados aqui, segredo123
+client_auth() {
+    local email
+    email=$(echo "select p.email from person p join client c on c.id = p.id where p.id = $1;" | sql)
+
+    if [ -z "$email" ]; then
+        echo "$ANA_AUTH"
+    elif [ "$1" -le 3 ]; then
+        echo "$email:senha12345"
+    else
+        echo "$email:segredo123"
+    fi
+}
+
+# escolhe o login de uma requisição com AUTH=auto (ver o começo do arquivo)
+auto_auth() {
+    local method="$1" path="${2%%\?*}" owner=""
+
+    if [[ $path =~ ^/clients/([0-9]+)/(addresses|phones|payment-methods|favorites|cart|orders) ]]; then
+        client_auth "${BASH_REMATCH[1]}"
+        return
+    fi
+
+    if [[ $method =~ ^(PUT|DELETE)$ && $path =~ ^/clients/([0-9]+)$ ]]; then
+        client_auth "${BASH_REMATCH[1]}"
+        return
+    fi
+
+    if [[ $method == POST && $path =~ ^/orders/([0-9]+)/payments$ ]]; then
+        owner=$(echo "select client_id from orders where id = ${BASH_REMATCH[1]};" | sql)
+    elif [[ $method == POST && $path =~ ^/payments/([0-9]+)/(confirm|cancel)$ ]]; then
+        owner=$(echo "select o.client_id from payment p join orders o on o.id = p.order_id
+                      where p.id = ${BASH_REMATCH[1]};" | sql)
+    elif [[ $method == POST && $path =~ ^/order-items/([0-9]+)/review$ ]]; then
+        owner=$(echo "select o.client_id from order_item i join orders o on o.id = i.order_id
+                      where i.id = ${BASH_REMATCH[1]};" | sql)
+    elif [[ $method == PUT && $path =~ ^/reviews/([0-9]+)$ ]]; then
+        owner=$(echo "select o.client_id from review r join order_item i on i.id = r.order_item_id
+                      join orders o on o.id = i.order_id where r.id = ${BASH_REMATCH[1]};" | sql)
+    elif [[ $path == /coupons/validate ]]; then
+        echo "$ANA_AUTH"
+        return
+    else
+        echo "$ADMIN_AUTH"
+        return
+    fi
+
+    # recurso inexistente (teste de 404): qualquer cliente serve
+    if [ -n "$owner" ]; then client_auth "$owner"; else echo "$ANA_AUTH"; fi
+}
+
+# opções de login do curl para a requisição atual
+auth_args() {
+    local login="$AUTH"
+    [ "$login" = auto ] && login=$(auto_auth "$1" "$2")
+    [ -n "$login" ] && printf '%s\n' -u "$login"
+}
+
 # faz a requisição e guarda status, corpo e cabeçalhos (CT troca o Content-Type)
 req() {
     local method="$1" path="$2" body="${3-}"
     local auth=()
-    [ -n "$AUTH" ] && auth=(-u "$AUTH")
+    mapfile -t auth < <(auth_args "$method" "$path")
 
     if [ -n "$body" ]; then
         CODE=$(curl -s -o "$TMP/body" -D "$TMP/head" -w '%{http_code}' -X "$method" "$BASE$path" "${auth[@]}" \
@@ -126,7 +189,7 @@ expect_location() {
 # upload <id> <descrição> <status esperado> <caminho> <arquivo> [nome do campo]
 upload() {
     local auth=()
-    [ -n "$AUTH" ] && auth=(-u "$AUTH")
+    mapfile -t auth < <(auth_args POST "$4")
     CODE=$(curl -s -o "$TMP/body" -w '%{http_code}' -X POST "$BASE$4" "${auth[@]}" -F "${6:-file}=@$5")
     record "$1" "$2" "POST $4 (multipart)" "$3" "$CODE"
 }
@@ -289,8 +352,9 @@ check ADM-02 "Criar" 201 POST /administrators '{"name":"Admin Dois","email":"adm
 ADMIN=$(val .id)
 check ADM-03 "E-mail de cliente" 409 POST /administrators '{"name":"Admin Três","email":"ana@email.com","password":"segredo123"}'
 check ADM-04 "Atualizar" 200 PUT "/administrators/$ADMIN" '{"name":"Admin Dois B","email":"admin2@acemotors.com"}'
+# o administrador novo (com as permissões padrão) tenta excluir o 1, que tem histórico
+AUTH="admin2@acemotors.com:segredo123" check ADM-06 "Excluir administrador que já alterou status" 400 DELETE /administrators/1
 check ADM-05 "Excluir administrador sem histórico" 204 DELETE "/administrators/$ADMIN"
-check ADM-06 "Excluir administrador que já alterou status" 400 DELETE /administrators/1
 check ADM-07 "Id de cliente não é administrador" 404 GET /administrators/2
 
 # endereços e telefones
@@ -643,9 +707,29 @@ AUTH="" check SEG-12 "Escrita no catálogo exige login" 401 POST /categories '{"
 AUTH="" check SEG-13 "Cadastro de cliente sem login" 201 POST /clients '{"name":"Elisa Prado","email":"elisa@email.com","password":"segredo123"}'
 hash=$(echo "select password_hash from person where email = 'elisa@email.com';" | sql)
 record SEG-14 "Senha nova gravada com hash BCrypt" "SELECT password_hash" "true" "$([[ $hash == \$2a\$10\$* ]] && echo true || echo false)"
-AUTH="elisa@email.com:segredo123" check SEG-15 "Cliente novo faz login com a senha cadastrada" 200 GET /clients
+ELISA=$(val .id)
+AUTH="elisa@email.com:segredo123" check SEG-15 "Cliente novo faz login com a senha cadastrada" 200 GET "/clients/$ELISA"
 hash=$(echo "select count(*) from person where password_hash = 'senha12345';" | sql)
 record SEG-16 "Nenhuma senha em texto puro nos dados de exemplo" "SELECT count(*)" "0" "$hash"
+
+# permissões (aulas 11 a 13)
+AUTH="elisa@email.com:segredo123" check SEG-17 "Cliente novo já tem as permissões de cliente" 200 GET "/clients/$ELISA/cart"
+count=$(echo "select count(*) from person_permission pp join permission p on p.id = pp.permission_id
+              where pp.person_id = $ELISA and p.profile = 'CLIENT';" | sql)
+record SEG-18 "Cliente novo recebe as 6 permissões de cliente" "SELECT count(*)" "6" "$count"
+AUTH=$ANA_AUTH check SEG-19 "Cliente em rota de administrador" 403 GET /clients
+expect SEG-20 "Erro 403 no formato padrão" '.[0].userMessage == "Você não tem permissão para acessar este recurso"'
+AUTH=$ANA_AUTH check SEG-21 "Cliente não vê relatórios" 403 GET /reports/sales/by-day
+AUTH=$ANA_AUTH check SEG-22 "Cliente não cadastra produto" 403 POST /products '{"name":"Hack","price":1,"categoryIds":[1]}'
+AUTH=$ANA_AUTH check SEG-23 "Cliente não muda status de pedido" 403 PUT /orders/1/status '{"status":"SHIPPED","adminId":1,"notes":"Hack"}'
+AUTH=$ANA_AUTH check SEG-24 "Cliente não lista cupons" 403 GET /coupons
+AUTH=$ANA_AUTH check SEG-25 "Cliente não cria administrador" 403 POST /administrators '{"name":"Hack","email":"hack@email.com","password":"segredo123"}'
+AUTH=$ADMIN_AUTH check SEG-26 "Administrador não usa carrinho" 403 GET /clients/2/cart
+AUTH=$ADMIN_AUTH check SEG-27 "Administrador não faz pedido" 403 POST /clients/2/orders '{"addressId":1}'
+AUTH=$ADMIN_AUTH check SEG-28 "Administrador não exclui a própria conta" 400 DELETE /administrators/1
+expect SEG-29 "Motivo: a própria conta" '.[0].userMessage == "Você não pode excluir a sua própria conta de administrador"'
+count=$(echo "select count(*) from person_permission where person_id = 1;" | sql)
+record SEG-30 "Administrador dos dados de exemplo tem as 17 permissões de administrador" "SELECT count(*)" "17" "$count"
 
 # resultado
 

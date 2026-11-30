@@ -12,6 +12,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
@@ -39,6 +40,7 @@ public class CategoryController {
     }
 
     // 201 Created + header Location (adicionado pelo ResourceCreatedListener)
+    @PreAuthorize("hasAuthority('ROLE_REGISTER_CATEGORY')")
     @PostMapping
     public ResponseEntity<CategoryResponse> create(@Valid @RequestBody CategoryRequest request,
                                                    HttpServletResponse response) {
@@ -47,12 +49,14 @@ public class CategoryController {
         return ResponseEntity.status(HttpStatus.CREATED).body(CategoryResponse.from(category));
     }
 
+    @PreAuthorize("hasAuthority('ROLE_REGISTER_CATEGORY')")
     @PutMapping("/{id}")
     public CategoryResponse update(@PathVariable Long id, @Valid @RequestBody CategoryRequest request) {
         return CategoryResponse.from(categoryService.update(id, request));
     }
 
     // 204 No Content: deu certo, mas não há nada para devolver
+    @PreAuthorize("hasAuthority('ROLE_REMOVE_CATEGORY')")
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void delete(@PathVariable Long id) {

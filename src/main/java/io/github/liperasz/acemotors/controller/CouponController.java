@@ -16,6 +16,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.math.BigDecimal;
@@ -34,23 +35,27 @@ public class CouponController {
     }
 
     // GET /coupons?code=&active=&validOn=2026-12-25&page=&size=&sort=
+    @PreAuthorize("hasAuthority('ROLE_SEARCH_COUPON')")
     @GetMapping
     public Page<CouponResponse> filter(CouponFilter filter, Pageable pageable) {
         return couponService.filter(filter, pageable).map(CouponResponse::from);
     }
 
+    @PreAuthorize("hasAuthority('ROLE_SEARCH_COUPON')")
     @GetMapping("/{id}")
     public CouponResponse findById(@PathVariable Long id) {
         return CouponResponse.from(couponService.findById(id));
     }
 
     // GET /coupons/validate?code=ACE10&subtotal=1000 -> desconto calculado ou 400 com o motivo
+    @PreAuthorize("hasAuthority('ROLE_PLACE_ORDER')")
     @GetMapping("/validate")
     public CouponValidationResponse validate(@RequestParam String code,
                                              @RequestParam @NotNull @Positive BigDecimal subtotal) {
         return couponService.simulate(code, subtotal);
     }
 
+    @PreAuthorize("hasAuthority('ROLE_REGISTER_COUPON')")
     @PostMapping
     public ResponseEntity<CouponResponse> create(@Valid @RequestBody CouponRequest request,
                                                  HttpServletResponse response) {
@@ -59,11 +64,13 @@ public class CouponController {
         return ResponseEntity.status(HttpStatus.CREATED).body(CouponResponse.from(coupon));
     }
 
+    @PreAuthorize("hasAuthority('ROLE_REGISTER_COUPON')")
     @PutMapping("/{id}")
     public CouponResponse update(@PathVariable Long id, @Valid @RequestBody CouponRequest request) {
         return CouponResponse.from(couponService.update(id, request));
     }
 
+    @PreAuthorize("hasAuthority('ROLE_REMOVE_COUPON')")
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void delete(@PathVariable Long id) {
@@ -71,6 +78,7 @@ public class CouponController {
     }
 
     // Atualização parcial: corpo é só true ou false
+    @PreAuthorize("hasAuthority('ROLE_REGISTER_COUPON')")
     @PutMapping("/{id}/active")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void changeActive(@PathVariable Long id, @RequestBody @NotNull Boolean active) {
