@@ -27,6 +27,8 @@ services:
       DB_HOST: mysql
       DB_PORT: 3306
       UPLOAD_DIR: /app/uploads
+      # fuso usado para "hoje" e para o dia de cada pedido (cupons, filtros e relatórios)
+      TZ: ${TZ:-America/Sao_Paulo}
     ports:
       - "8080:8080"
     volumes:
