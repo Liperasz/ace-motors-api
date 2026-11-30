@@ -5,6 +5,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 
+import java.util.List;
 import java.util.Optional;
 
 public interface SavedPaymentMethodRepository extends JpaRepository<SavedPaymentMethod, Long> {
@@ -14,4 +15,6 @@ public interface SavedPaymentMethodRepository extends JpaRepository<SavedPayment
     Optional<SavedPaymentMethod> findByIdAndClientId(Long id, Long clientId);
 
     void deleteByClientId(Long clientId);
+
+    List<SavedPaymentMethod> findByClientId(Long clientId);
 }

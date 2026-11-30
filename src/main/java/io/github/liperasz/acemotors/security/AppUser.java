@@ -16,8 +16,10 @@ public class AppUser extends User {
 
     private final boolean administrator;
 
-    public AppUser (Person person, Collection<? extends GrantedAuthority> authorities) {
-        super(person.getEmail(), person.getPasswordHash(), authorities);
+    // enabled = false: conta encerrada (desativada há mais do que o prazo, ou anonimizada).
+    // locked = true: conta bloqueada pela administração
+    public AppUser (Person person, boolean enabled, boolean locked, Collection<? extends GrantedAuthority> authorities) {
+        super(person.getEmail(), person.getPasswordHash(), enabled, true, true, !locked, authorities);
         this.personId = person.getId();
         this.name = person.getName();
         this.administrator = person instanceof Administrator;

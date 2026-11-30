@@ -3,12 +3,14 @@ package io.github.liperasz.acemotors.service;
 import io.github.liperasz.acemotors.dto.client.ClientCreateRequest;
 import io.github.liperasz.acemotors.dto.client.ClientStatusRequest;
 import io.github.liperasz.acemotors.dto.me.ProfileUpdateRequest;
+import io.github.liperasz.acemotors.entity.Administrator;
 import io.github.liperasz.acemotors.entity.Client;
 import io.github.liperasz.acemotors.entity.ClientStatusHistory;
 import io.github.liperasz.acemotors.enums.ClientStatus;
 import io.github.liperasz.acemotors.enums.PermissionProfile;
 import io.github.liperasz.acemotors.repository.*;
 import io.github.liperasz.acemotors.repository.filter.ClientFilter;
+import io.github.liperasz.acemotors.security.SessionService;
 import io.github.liperasz.acemotors.service.exception.BusinessException;
 import io.github.liperasz.acemotors.service.exception.ResourceNotFoundException;
 import org.springframework.data.domain.Page;
@@ -26,18 +28,6 @@ public class ClientService {
 
     private final ClientStatusHistoryRepository historyRepository;
 
-    private final AddressRepository addressRepository;
-
-    private final PhoneRepository phoneRepository;
-
-    private final FavoriteRepository favoriteRepository;
-
-    private final CartRepository cartRepository;
-
-    private final CartItemRepository cartItemRepository;
-
-    private final SavedPaymentMethodRepository savedPaymentMethodRepository;
-
     private final PersonService personService;
 
     private final AdministratorService administratorService;
@@ -46,25 +36,19 @@ public class ClientService {
 
     private final PermissionRepository permissionRepository;
 
+    private final SessionService sessionService;
+
     public ClientService (ClientRepository clientRepository, ClientStatusHistoryRepository historyRepository,
-                          AddressRepository addressRepository, PhoneRepository phoneRepository,
-                          FavoriteRepository favoriteRepository, CartRepository cartRepository,
-                          CartItemRepository cartItemRepository,
-                          SavedPaymentMethodRepository savedPaymentMethodRepository,
                           PersonService personService, AdministratorService administratorService,
-                          PasswordEncoder passwordEncoder, PermissionRepository permissionRepository) {
+                          PasswordEncoder passwordEncoder, PermissionRepository permissionRepository,
+                          SessionService sessionService) {
         this.clientRepository = clientRepository;
         this.historyRepository = historyRepository;
-        this.addressRepository = addressRepository;
-        this.phoneRepository = phoneRepository;
-        this.favoriteRepository = favoriteRepository;
-        this.cartRepository = cartRepository;
-        this.cartItemRepository = cartItemRepository;
-        this.savedPaymentMethodRepository = savedPaymentMethodRepository;
         this.personService = personService;
         this.administratorService = administratorService;
         this.passwordEncoder = passwordEncoder;
         this.permissionRepository = permissionRepository;
+        this.sessionService = sessionService;
     }
 
     public Page<Client> filter(ClientFilter filter, Pageable pageable) {
@@ -77,9 +61,13 @@ public class ClientService {
     }
 
     // Regra de negócio: só cliente ativo pode comprar, favoritar, avaliar etc.
+    // (a conta desativada ainda faz login, para poder reativar, mas não compra)
     public Client findActive(Long id) {
         Client client = findById(id);
 
+        if (client.getStatus() == ClientStatus.BLOCKED) {
+            throw new BusinessException("client.blocked", "Cliente " + id + " está bloqueado");
+        }
         if (client.getStatus() != ClientStatus.ACTIVE) {
             throw new BusinessException("client.inactive", "Cliente " + id + " está inativo");
         }
@@ -115,25 +103,48 @@ public class ClientService {
         return clientRepository.save(client);
     }
 
-    // Atualização parcial: ativa/inativa o cliente e registra no histórico
+    // Atualização parcial feita pelo administrador: bloqueia (BLOCKED) ou ativa (ACTIVE) o cliente.
+    // INACTIVE é só do próprio cliente (DELETE /me), que tem o prazo para voltar atrás
     @Transactional
     public Client changeStatus(Long id, ClientStatusRequest request, Long adminId) {
         Client client = findById(id);
 
+        if (client.getAnonymizedAt() != null) {
+            throw new BusinessException("client.anonymized", "Cliente " + id + " teve os dados anonimizados");
+        }
+        if (request.status() == ClientStatus.INACTIVE) {
+            throw new BusinessException("client.status-not-allowed", "Só o próprio cliente desativa a conta");
+        }
         if (client.getStatus() == request.status()) {
             throw new BusinessException("status.unchanged", "O cliente já está com status " + request.status());
         }
 
+        recordStatus(client, request.status(), administratorService.findForAction(adminId), request.notes());
+
+        // Ativado pelo administrador: a desativação feita antes pelo cliente deixa de contar
+        if (request.status() == ClientStatus.ACTIVE) {
+            client.setDeactivatedAt(null);
+        }
+
+        // Bloqueado: as sessões abertas terminam (o access token que sobrar vale no máximo 15 minutos)
+        if (request.status() == ClientStatus.BLOCKED) {
+            sessionService.revokeAll(id);
+        }
+
+        return clientRepository.save(client);
+    }
+
+    // Muda o status e grava no histórico (admin = null quando foi o próprio cliente ou o sistema)
+    public void recordStatus(Client client, ClientStatus newStatus, Administrator admin, String notes) {
         ClientStatusHistory history = new ClientStatusHistory();
         history.setClient(client);
-        history.setChangedBy(administratorService.findForAction(adminId));
+        history.setChangedBy(admin);
         history.setPreviousStatus(client.getStatus());
-        history.setNewStatus(request.status());
-        history.setUpdateNotes(request.notes());
+        history.setNewStatus(newStatus);
+        history.setUpdateNotes(notes);
         historyRepository.save(history);
 
-        client.setStatus(request.status());
-        return clientRepository.save(client);
+        client.setStatus(newStatus);
     }
 
     public Page<ClientStatusHistory> findStatusHistory(Long id, Pageable pageable) {

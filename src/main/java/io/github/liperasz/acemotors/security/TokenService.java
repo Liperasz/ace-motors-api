@@ -155,6 +155,12 @@ public class TokenService {
             throw invalidRefresh(ex.getMessage());
         }
 
+        // Conta bloqueada ou encerrada depois do login: a sessão termina aqui
+        if (!user.isAccountNonLocked() || !user.isEnabled()) {
+            refreshTokenRepository.revokeAllActive(personId, Instant.now());
+            throw invalidRefresh("Conta bloqueada ou encerrada");
+        }
+
         return issue(client, user);
     }
 
@@ -169,12 +175,6 @@ public class TokenService {
         } catch (JwtException ex) {
             // nada a revogar
         }
-    }
-
-    // Encerra todas as sessões de uma pessoa (troca de senha, bloqueio, desativação da conta)
-    @Transactional
-    public void revokeAll(Long personId) {
-        refreshTokenRepository.revokeAllActive(personId, Instant.now());
     }
 
     private Jwt decodeRefresh(String refreshToken) {
