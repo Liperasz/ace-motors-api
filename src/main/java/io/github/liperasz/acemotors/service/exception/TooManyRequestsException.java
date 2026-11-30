@@ -2,7 +2,7 @@ package io.github.liperasz.acemotors.service.exception;
 
 import org.springframework.http.HttpStatus;
 
-// Limite de tentativas atingido (RNF-A08): vira 429 com o cabeçalho Retry-After (segundos até liberar)
+// Limite de tentativas atingido: vira 429 com o cabeçalho Retry-After (segundos até liberar)
 public class TooManyRequestsException extends BusinessException {
 
     private final long retryAfterSeconds;

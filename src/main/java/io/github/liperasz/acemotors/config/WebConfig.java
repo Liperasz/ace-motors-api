@@ -28,7 +28,7 @@ public class WebConfig implements WebMvcConfigurer {
             location += "/";
         }
 
-        // Cache HTTP (RNF-A07): o navegador guarda a imagem por 30 dias e não baixa de novo a cada página.
+        // Cache HTTP: o navegador guarda a imagem por 30 dias e não baixa de novo a cada página.
         // É seguro porque cada imagem nova ganha um nome novo (UUID): trocar a foto muda a URL no produto
         registry.addResourceHandler("/uploads/**")
                 .addResourceLocations(location)

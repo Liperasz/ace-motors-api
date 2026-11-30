@@ -17,8 +17,8 @@ import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
 import java.net.URI;
 
-// Pagamentos do cliente logado (RF12, simulado). Pedido ou pagamento de outro cliente -> 404
-@Tag(name = "Cliente - Pagamentos", description = "Pagamento simulado dos pedidos do cliente logado (RF12)")
+// Pagamentos do cliente logado (simulados). Pedido ou pagamento de outro cliente -> 404
+@Tag(name = "Cliente - Pagamentos", description = "Pagamento simulado dos pedidos do cliente logado")
 @PreAuthorize("hasAuthority('ROLE_PAY_ORDER')")
 @RestController
 @RequestMapping("/me")

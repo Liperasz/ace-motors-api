@@ -11,7 +11,7 @@ import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.SecurityFilterChain;
 
-// Segurança "Basic Auth" (aulas 01 e 02): e-mail e senha vão em toda requisição, no cabeçalho Authorization.
+// Segurança "Basic Auth": e-mail e senha vão em toda requisição, no cabeçalho Authorization.
 // Ativada com SECURITY_PROFILE=basic-security
 @Profile("basic-security")
 @Configuration

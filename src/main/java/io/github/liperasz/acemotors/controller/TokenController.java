@@ -30,7 +30,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.Base64;
 
-// Login (RF02) no formato OAuth 2 (aulas 03 a 09 e 14). A aplicação sempre se identifica no cabeçalho
+// Login no formato OAuth 2. A aplicação sempre se identifica no cabeçalho
 // "Authorization: Basic base64(id:segredo)". Formulário (application/x-www-form-urlencoded):
 // - login:      grant_type=password&username=<e-mail>&password=<senha>
 // - renovação:  grant_type=refresh_token (o refresh token vai sozinho, no cookie HttpOnly)
@@ -112,7 +112,7 @@ public class TokenController {
                         tokens.scope()));
     }
 
-    // Logout (aula 14): revoga o refresh token no banco e apaga o cookie. Sempre 204, mesmo sem cookie.
+    // Logout: revoga o refresh token no banco e apaga o cookie. Sempre 204, mesmo sem cookie.
     // O access token que o frontend tem em memória vale no máximo mais 15 minutos e deve ser descartado
     @Operation(summary = "Logout: revoga o refresh token e apaga o cookie")
     @PostMapping("/revoke")

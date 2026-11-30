@@ -10,7 +10,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
-// Dados de demonstração (clientes, pedidos, avaliações...) para apresentar a API com as telas já preenchidas.
+// Dados de demonstração (clientes, pedidos, avaliações...) para usar a API com as telas já preenchidas.
 // Ficam fora das migrations normais, em db/demo, e só entram no banco com DEMO_DATA=true: assim um banco de
 // produção nunca recebe dados fictícios sem querer
 @Configuration

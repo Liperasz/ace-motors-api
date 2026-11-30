@@ -20,7 +20,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-// Avaliação (RF09): feita sobre um item de pedido, garantindo que o cliente realmente comprou o produto
+// Avaliação: feita sobre um item de pedido, garantindo que o cliente realmente comprou o produto
 @Service
 public class ReviewService {
 

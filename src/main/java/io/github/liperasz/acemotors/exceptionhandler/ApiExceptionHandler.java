@@ -105,7 +105,7 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
         return handleExceptionInternal(ex, errors, new HttpHeaders(), HttpStatus.BAD_REQUEST, request);
     }
 
-    // Limite de tentativas (RNF-A08): 429 + Retry-After, para o frontend saber quanto esperar
+    // Limite de tentativas: 429 + Retry-After, para o frontend saber quanto esperar
     @ExceptionHandler(TooManyRequestsException.class)
     public ResponseEntity<Object> handleTooManyRequests(TooManyRequestsException ex, WebRequest request) {
         HttpHeaders headers = new HttpHeaders();

@@ -17,7 +17,7 @@ import java.time.LocalDate;
 import java.util.List;
 
 // Relatórios de vendas (área administrativa). from/to opcionais, formato yyyy-MM-dd
-@Tag(name = "Admin - Relatórios", description = "Relatórios de vendas (RF07)")
+@Tag(name = "Admin - Relatórios", description = "Relatórios de vendas")
 @PreAuthorize("hasAuthority('ROLE_VIEW_REPORTS')")
 @RestController
 @RequestMapping("/reports/sales")

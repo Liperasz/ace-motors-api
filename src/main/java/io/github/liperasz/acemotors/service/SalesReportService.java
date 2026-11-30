@@ -17,7 +17,7 @@ import java.util.Map;
 import java.util.TreeMap;
 import java.util.stream.Collectors;
 
-// Relatórios de vendas (RF07). Período padrão: do dia 1 do mês atual até hoje
+// Relatórios de vendas. Período padrão: do dia 1 do mês atual até hoje
 @Service
 public class SalesReportService {
 

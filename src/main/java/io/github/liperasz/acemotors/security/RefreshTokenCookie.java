@@ -8,7 +8,7 @@ import org.springframework.stereotype.Component;
 
 import java.time.Duration;
 
-// Cookie do refresh token (aula 08):
+// Cookie do refresh token:
 // - HttpOnly: o JavaScript da página não consegue ler (um script malicioso não rouba o token);
 // - Path=/oauth: o navegador só manda o cookie para a renovação e o logout, não para o resto da API;
 // - SameSite: não é enviado por páginas de outros sites; Secure: só por HTTPS (ligar em produção)
