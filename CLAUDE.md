@@ -9,7 +9,6 @@ Backend Spring Boot do **Ace Motors**, e-commerce fictício de carros de luxo e 
 - Os três checkpoints da disciplina estão entregues: 1 (modelagem, Flyway), 2 (funcionalidades) e 3 (segurança). Hoje o trabalho é manutenção, ajustes pedidos pelo usuário e a integração com o frontend.
 - **Fora do repositório**, na pasta de cima (`projeto-final/`, sem git):
   - `../docs/`: documentos de domínio em português, a fonte da verdade dos requisitos. `00` conceito, `01`–`03` requisitos (RF/RNF), `04` modelagem, `05` inventário das funcionalidades, `06` problemas e decisões, `07` registro da última execução da antiga checklist (478 verificações, todas passando), `08` guia de integração do frontend;
-  - `../http/`: coleção antiga do HTTP Client do IntelliJ, substituída pelo Swagger. Não precisa ser mantida.
 - Projeto de referência do professor (Algamoney, Java 8 / Spring Boot 2): https://github.com/giuvane/tds-api. Serve para entender o **conceito** de cada aula, nunca para copiar: as versões são muito antigas.
 
 ## 2. Como trabalhar com o usuário
