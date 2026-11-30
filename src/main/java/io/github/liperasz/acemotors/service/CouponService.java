@@ -57,6 +57,12 @@ public class CouponService {
             throw new BusinessException("coupon.code-in-use", "Cupom " + code + " já existe", HttpStatus.CONFLICT);
         }
 
+        // Cupom já usado mantém o código: os pedidos antigos mostram o código que o cliente digitou
+        if (coupon.getCurrentUsage() > 0 && !coupon.getCode().equals(code)) {
+            throw new BusinessException("coupon.code-locked",
+                    "Cupom " + coupon.getCode() + " já foi usado e não pode mudar de código");
+        }
+
         if (request.maxUsage() < coupon.getCurrentUsage()) {
             throw new BusinessException("coupon.max-usage-below-current",
                     "Cupom já foi usado " + coupon.getCurrentUsage() + " vezes");

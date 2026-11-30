@@ -418,6 +418,8 @@ check PED-12 "Carrinho depois da compra parcial" 200 GET /clients/2/cart
 expect PED-13 "Só o item não comprado continua no carrinho" '[.items[].productId] == [2]'
 check PED-14 "Uso do cupom contado" 200 GET /coupons/1
 expect PED-15 "Um uso" '.currentUsage == 1'
+check CUP-20 "Cupom usado não muda de código" 400 PUT /coupons/1 '{"code":"ACE15","type":"PERCENTAGE","value":10,"startDate":"2026-01-01","expirationDate":"2027-12-31","maxUsage":100}'
+check CUP-21 "Cupom usado ainda edita os outros campos" 200 PUT /coupons/1 '{"code":"ace10","type":"PERCENTAGE","value":10,"startDate":"2026-01-01","expirationDate":"2027-12-31","maxUsage":150}'
 check PED-16 "Histórico do pedido" 200 GET "/orders/$ORDER1/status-history"
 expect PED-17 "Registro de criação sem administrador" '.content[0].notes == "Pedido criado" and .content[0].changedById == null'
 
