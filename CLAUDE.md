@@ -1,0 +1,176 @@
+# CLAUDE.md
+
+Guia do projeto para o agente. Leia inteiro antes de mexer no código. Última revisão: 2026-11-30, fim do checkpoint 3.
+
+## 1. Projeto
+
+Backend Spring Boot do **Ace Motors**, e-commerce fictício de carros de luxo e de tecnologia futurista. Trabalho final da disciplina de Desenvolvimento de Sistemas (UTFPR). Este repositório é **só a API REST**; o frontend Angular (`ace-motors-web`) fica em outro repositório.
+
+- Os três checkpoints da disciplina estão entregues: 1 (modelagem, Flyway), 2 (funcionalidades) e 3 (segurança). Hoje o trabalho é manutenção, ajustes pedidos pelo usuário e a integração com o frontend.
+- **Fora do repositório**, na pasta de cima (`projeto-final/`, sem git):
+  - `../docs/`: documentos de domínio em português, a fonte da verdade dos requisitos. `00` conceito, `01`–`03` requisitos (RF/RNF), `04` modelagem, `05` inventário das funcionalidades, `06` problemas e decisões, `07` relatório da checklist, `08` guia de integração do frontend;
+  - `../scripts/checklist.sh`: bateria de verificações (seção 4);
+  - `../http/`: coleção antiga do HTTP Client do IntelliJ, substituída pelo Swagger. Não precisa ser mantida.
+- Projeto de referência do professor (Algamoney, Java 8 / Spring Boot 2): https://github.com/giuvane/tds-api. Serve para entender o **conceito** de cada aula, nunca para copiar: as versões são muito antigas.
+
+## 2. Como trabalhar com o usuário
+
+- **Converse em português.** Código e identificadores em inglês; comentários, mensagens da API e documentos em português.
+- **Planeje antes e execute em passos pequenos**, parando no fim de cada passo para o usuário revisar. Só avance depois do OK dele.
+- **Quem testa é o agente.** O usuário não quer instalar nada nem mexer no Docker: o agente sobe o banco, roda a API, testa e mostra o resultado.
+- No fim de cada passo, entregue: arquivos criados ou alterados; tabela de testes (verificação → esperado × obtido); decisões tomadas e o que o usuário deve revisar.
+- **Nível:** o mais profissional possível, como um produto entregue a um cliente real (segurança de verdade, documentação, configuração por ambiente), mas com código que o usuário consiga entender e explicar ao professor. Sem camadas ou bibliotecas desnecessárias.
+- **Git:**
+  - uma branch por passo (`feat/...`, `fix/...`, `refactor/...`, `docs/...`, `chore/...`), a partir da `main`;
+  - commits no padrão **Conventional Commits**, em inglês;
+  - com a checklist passando: `git merge --no-ff -m "merge: <branch>"`, apagar a branch e fazer `git push origin main`;
+  - **nunca** adicionar `Co-Authored-By` nos commits.
+- O código não precisa ser igual ao do professor: use os recursos atuais do Java 17 e do Spring Boot 4, mantendo os conceitos das aulas.
+
+## 3. Stack e ambiente
+
+- **Java 17**, **Spring Boot 4.1.1** (Spring Framework 7, Spring Security 7.1, Hibernate 7, **Jackson 3**), Maven pelo wrapper `./mvnw`.
+- Starters **modulares**: `spring-boot-starter-webmvc` (não o `-web`), `-data-jpa`, `-validation`, `-flyway` + `flyway-mysql`, `-security`, `-mail`; `spring-security-oauth2-resource-server` + `-jose` (JWT com Nimbus); `springdoc-openapi-starter-webmvc-ui` **3.1.x** (a linha do Boot 4.1; a 3.2.x é do Boot 4.2); `mysql-connector-j`; `devtools`. Testes: `spring-boot-starter-{data-jpa,validation,webmvc}-test`.
+- **Sem Lombok**: getters e setters explícitos.
+- **MySQL 8.4 via Docker** (`docker-compose.yml`, serviço `mysql`, porta 3306).
+- **Configuração:** o `application.properties` lê o `.env` da raiz (`spring.config.import=optional:file:.env[.properties]`); o compose usa o mesmo arquivo. O `.env` é gitignored; o modelo comentado é o `.env.example`, e o `README.md` tem a tabela de todas as variáveis. **Variável nova:** documente nos dois.
+- Propriedades importantes:
+  - `spring.jpa.hibernate.ddl-auto=validate`: o Flyway cria o schema, o Hibernate só confere;
+  - `spring.jpa.open-in-view=true`: os DTOs leem relacionamentos LAZY no controller (decisão consciente);
+  - `spring.jackson.deserialization.fail-on-unknown-properties=true`: campo desconhecido no JSON → 400;
+  - `spring.profiles.active=${SECURITY_PROFILE:oauth-security}`.
+
+### Comandos
+- `docker compose up -d`: sobe só o MySQL.
+- `./mvnw spring-boot:run`: API em `http://localhost:8080`; Swagger em `/swagger-ui.html`.
+- `docker compose --profile full up -d --build`: MySQL + API em container (entrega, RNF06).
+- `./mvnw package`: gera o jar. O teste `contextLoads` precisa do MySQL no ar.
+
+## 4. Como testar (o agente faz isso)
+
+1. `docker compose up -d` e esperar o `mysqladmin ping`. SQL direto: `docker compose exec -T mysql sh -c 'mysql --default-character-set=utf8mb4 -u"$MYSQL_USER" -p"$MYSQL_PASSWORD" "$MYSQL_DATABASE" -e "..."'`. **Nunca leia nem imprima os valores do `.env`** (para usá-los em comando, leia sem exibir).
+2. Subir a API em background com `nohup ./mvnw -q spring-boot:run > <log no scratchpad> 2>&1 &` e esperar `Started AceMotorsApplication`.
+3. Rodar a bateria: `../scripts/checklist.sh` (cerca de 480 verificações com `curl` + `jq`; limpa o banco no início e no fim). Opções:
+   - `--report ../docs/07-checklist-de-validacao.md`: regrava o relatório;
+   - `APP_LOG=<log da API>`: testa a redefinição de senha pelo link do e-mail simulado (senão pula SEN-18 a SEN-26);
+   - API com `ACCOUNT_ANONYMIZATION_CRON="*/5 * * * * *"`: testa a anonimização (senão pula CON-30 a CON-36);
+   - `SECURITY_MODE=basic` com a API em `SECURITY_PROFILE=basic-security`: testa o profile Basic Auth.
+
+   Ao criar ou alterar um endpoint ou regra, **acrescente verificações na checklist** e rode de novo. Só faça merge com tudo passando, de preferência nos dois profiles.
+4. Parar a API **num comando separado**: `pkill -f 'acemotors.AceMotorsApplicatio[n]'; pkill -f 'spring-boot:ru[n]'`. O colchete evita que o `pkill` mate o próprio shell, e um comando que também contenha `spring-boot:run` seria morto junto.
+5. No fim, o banco fica só com os dados de exemplo (a checklist já faz) e a pasta `uploads/` é apagada. Limpeza manual: `TRUNCATE` de todas as tabelas menos `flyway_schema_history` (com `SET FOREIGN_KEY_CHECKS=0`) e reaplicar, em ordem de versão (`sort -V`), todos os `V*seed_data.sql` com `--default-character-set=utf8mb4`. Sem esse parâmetro os acentos são corrompidos.
+
+**Dados de exemplo:** admin id 1 (`admin@acemotors.com`), clientes 2 (Ana, `ana@email.com`) e 3 (Bruno, `bruno@email.com`), todos com a senha `senha12345`. Endereços 1 (Ana) e 2 (Bruno). Categorias 1–7, produtos 1–8 (o 4 está OUT_OF_STOCK e o 6 INACTIVE). Cupons `ACE10`, `MENOS5000` e `BLACK2025` (expirado).
+
+## 5. Arquitetura
+
+Raiz: `io.github.liperasz.acemotors`
+
+```
+config/            WebConfig (/uploads com cache), OpenApiConfig (Swagger), SchedulingConfig, AsyncConfig
+config/security/   BasicSecurityConfig e OAuthSecurityConfig (um por profile), RouteRules, CorsConfig,
+                   AuthenticationConfig, PasswordConfig, MethodSecurityConfig, OAuthClientProperties
+controller/        XxxController: só recebe, chama o service e converte para DTO.
+                   Área do cliente: Client*Controller e controllers em /me/...; administração: rotas sem /me
+dto/<recurso>/     records XxxRequest / XxxResponse (static from(entity)) / XxxSummary
+entity/            entidades JPA
+enums/             status e tipos
+event/             ResourceCreatedEvent + listener (cabeçalho Location)
+exceptionhandler/  ApiExceptionHandler (@ControllerAdvice) + record ApiError(userMessage, developerMessage)
+job/               tarefas agendadas (AccountAnonymizationJob)
+repository/        Spring Data; filter/ (XxxFilter), <x>/ (Criteria API + paginação), report/
+security/          AppUser, AppUserDetailsService, CurrentUser, TokenService, RefreshTokenCookie,
+                   SessionService, LoginAttemptService, ApiAuthErrorHandler
+service/           regras de negócio (@Transactional); exception/ (ResourceNotFound 404, Business 400/409, TooManyRequests 429)
+util/              CardUtils (Luhn e máscaras)
+```
+
+**Fluxo padrão de um recurso** (copie o modelo de Category/Product):
+- **Controller:** injeção pelo construtor; `@Valid @RequestBody`; devolve `XxxResponse.from(entity)`; coleções devolvem `Page<...>` recebendo `Pageable`.
+- **POST:** `publisher.publishEvent(new ResourceCreatedEvent(this, response, id))` + `ResponseEntity.status(CREATED)`. Quando o recurso é lido em outra URL (checkout → `/me/orders/{id}`), monte o `Location` com `ServletUriComponentsBuilder.fromCurrentContextPath()`.
+- **DELETE:** `@ResponseStatus(NO_CONTENT)`. No service, busque antes de excluir (o `deleteById` não avisa id inexistente) e chame `flush()` para o erro de FK virar 400 dentro do método.
+- **Atualização parcial de status:** `PUT /{id}/status` grava um `XxxStatusHistory`; o administrador vem do token (`CurrentUser`), nunca do corpo; o mesmo status atual → 400 `status.unchanged`.
+- **Filtro + paginação:** `XxxFilter` com getters/setters (datas com `@DateTimeFormat(pattern = "yyyy-MM-dd")`); `XxxRepositoryImpl` monta os `Predicate`s, aplica `QueryUtils.toOrders(...)`, `setFirstResult/setMaxResults` e um `count` com os mesmos filtros. JSON paginado: `{ "content": [...], "page": {...} }` (`@EnableSpringDataWebSupport(pageSerializationMode = VIA_DTO)`).
+
+## 6. Estilo de código
+
+- Comentários curtos, em português, só onde explicam o "porquê" ou a regra de negócio.
+- Imports: `jakarta.persistence.*` nas entidades e `org.springframework.web.bind.annotation.*` nos controllers.
+- **Entidades:** campos `private` com uma linha em branco entre eles; construtor vazio `public Xxx () {\n\n    }`; getters/setters explícitos (`boolean` usa `isX()`); auditoria com `Instant` + `@CreationTimestamp`/`@UpdateTimestamp`, datas de calendário com `LocalDate`; `@Enumerated(EnumType.STRING)`; relacionamentos `LAZY`.
+- **Demais classes:** injeção por construtor com campos `private final`; construtor escrito `public XxxService (Deps...) {` (com espaço antes do parêntese); atribuições na ordem dos campos.
+- **DTOs:** `record`; anotações de Bean Validation em linhas separadas, acima de cada componente.
+- Nomes: `XxxController`, `XxxService`, `XxxRepository`, `XxxRequest`/`XxxResponse`. URLs em inglês, no plural, kebab-case.
+- **Nunca devolva entidade JPA no JSON, nem senha, `passwordHash` ou token de recuperação.**
+- Nada de Lombok, MapStruct ou biblioteca nova sem necessidade; prefira o que o Spring já oferece.
+
+## 7. Segurança (como está montada)
+
+- **Profiles:** `oauth-security` (padrão: login em `POST /oauth/token`, JWT nas demais requisições) e `basic-security` (Basic Auth em toda requisição, só para demonstrar as aulas 01–02). Os dois usam as mesmas regras.
+- **Duas camadas de autorização:**
+  1. `RouteRules`, por URL e antes do controller: rotas públicas; `/me` e `/me/password` para qualquer usuário logado; `/me/**` só `ROLE_CLIENT`; áreas de admin (`/clients`, `/orders`, `/payments`, `/administrators`, `/reports`, `/coupons`, escrita no catálogo, `DELETE /reviews`) só `ROLE_ADMINISTRATOR`. No profile de token também confere o escopo (GET → `SCOPE_read`, demais → `SCOPE_write`).
+  2. `@PreAuthorize("hasAuthority('ROLE_...')")` em cada método, com as permissões do banco (tabelas `permission` e `person_permission`; 17 de administrador e 6 de cliente, dadas no cadastro conforme o `profile`).
+- **Quem age vem do token:** `CurrentUser.personId()` e `isAdministrator()`. O cliente nunca manda o próprio id; recurso de outro cliente → 404 (use `findByIdAndClientId`/`...OrderClientId`).
+- **Tokens:** access token JWT HS256 de 15 min (`TokenService`; claims `person_id`, `authorities`, `scope`, `token_use=access`, `iss=ace-motors-api`). Refresh token de 24 h só no cookie HttpOnly `refreshToken` (`Path=/oauth`), registrado na tabela `refresh_token`, com rotação a cada uso; reaproveitar um já usado revoga todas as sessões. Logout em `POST /oauth/revoke`.
+- **Sessões:** `SessionService.revokeAll(personId)` em troca ou redefinição de senha, bloqueio, desativação e anonimização.
+- **Login:** `AuthenticationConfig` confere bloqueio e encerramento da conta só **depois** da senha. `LoginAttemptService` trava IP + e-mail depois de 5 senhas erradas (429 + `Retry-After`).
+- **Recuperação de senha:** token aleatório de uso único (30 min); o banco guarda só o SHA-256; sempre 204; no máximo 5 links por conta por hora. `MailService` (`@Async`) escreve o link no log com `MAIL_ENABLED=false` ou envia por SMTP (Gmail com senha de app).
+- **Endpoint novo, conferir:** regra no `RouteRules` (se for público ou fugir do padrão de área), `@PreAuthorize`, `@Operation(summary)` (e `@Tag` se for controller novo), `OpenApiConfig.isPublic` se for público, chaves no `messages.properties` e verificações na checklist.
+
+## 8. Erros e mensagens
+
+- Todo erro sai como lista `[{"userMessage", "developerMessage"}]`, inclusive 401/403 do Spring Security (`ApiAuthErrorHandler`), erros padrão do Spring (convertidos no `ApiExceptionHandler`) e 500 (mensagem genérica; pilha só no log).
+
+| Exceção | Status |
+|---|---|
+| JSON inválido ou campo desconhecido | 400 `message.invalid` |
+| `@Valid` no corpo / validação de parâmetro | 400, uma mensagem por campo |
+| `ResourceNotFoundException` | 404 `resource.not-found` |
+| `DataIntegrityViolationException` | 400 `resource.operation-not-allowed` |
+| Tipo errado na URL, `?sort=` inexistente | 400 `parameter.invalid` |
+| `BusinessException(key, devMsg[, status])` | 400 (padrão) ou o status informado (409 etc.) |
+| `TooManyRequestsException` | 429 + `Retry-After` |
+| `AccessDeniedException` (`@PreAuthorize`) | 401 sem login, 403 logado |
+| Disputa pelo mesmo registro | 409 `resource.conflict` |
+
+- `src/main/resources/messages.properties` (UTF-8) tem as mensagens de negócio, as de Bean Validation por anotação e os **nomes dos campos** em português. Campo ou regra nova: acrescente o nome do campo e a chave.
+- Id que vem no **corpo** e não existe ou é de outro dono (`addressId`, `savedPaymentMethodId`) → **400** com `BusinessException`. O 404 é para o recurso da URL.
+
+## 9. Regras de negócio
+
+- **E-mail** único entre todas as pessoas (409), salvo sem espaços e em minúsculas (`PersonService.normalizeEmail`).
+- **Status do cliente:** `ACTIVE`; `INACTIVE` (o próprio cliente desativou com `DELETE /me`: por `ACCOUNT_DELETION_GRACE_DAYS`=30 ainda faz login e pode `POST /me/reactivate`, depois o login é recusado e o `AccountAnonymizationJob` anonimiza); `BLOCKED` (o admin bloqueia, e o cliente não loga). O admin só aplica `ACTIVE`/`BLOCKED`. Desativar é recusado com pedido `PAID`/`SHIPPED`; pedidos `AWAITING_PAYMENT` são cancelados.
+- **Cliente não ativo** (`ClientService.findActive`) não favorita, não mexe no carrinho, não salva forma de pagamento, não compra, não paga e não avalia → 400 `client.inactive` / `client.blocked`.
+- **Produto não ACTIVE** (`ProductService.findAvailable`) não entra no carrinho nem no pedido, mas pode ser favoritado. Preço com no máximo 8 dígitos inteiros. Ordenar produtos por `categories` → 400.
+- **Exclusões:** produto, categoria, admin ou cupom referenciados não são excluídos (400): o certo é mudar o status ou desativar. Admin não exclui a si mesmo. Endereço usado em pedido só fica `active=false`. Não existe exclusão definitiva de cliente: só a desativação e a anonimização.
+- **Categoria:** nome único, sem diferenciar maiúsculas (409). Tipo de tecnologia (RF01) é categoria. O estoque é manual (status `OUT_OF_STOCK`).
+- **Carrinho:** criado no primeiro acesso; o mesmo produto soma a quantidade (máximo 99; 201 quando cria o item, 200 quando soma); mostra o preço **atual**.
+- **Cupom:** código em maiúsculas e imutável depois de usado; percentual ≤ 100; expiração ≥ início; para valer precisa estar ativo, dentro da validade e com usos sobrando; desconto fixo nunca passa do subtotal; `GET /me/coupons/validate` só simula.
+- **Checkout** (`OrderService.checkout`, transacional): cliente ativo + endereço dele; itens do carrinho (todos ou `cartItemIds`, um `Set`) com produtos ACTIVE; `OrderItem` com preço congelado; cupom (+1 uso); `OrderSnapshot` (endereço em texto + total); histórico "Pedido criado"; os itens saem do carrinho. Total zero → já nasce `PAID`.
+- **Status do pedido:** AWAITING_PAYMENT→PAID|CANCELLED, PAID→SHIPPED|CANCELLED, SHIPPED→DELIVERED. `PAID` só por pagamento aprovado (o admin recebe 400). O cancelamento devolve o cupom, estorna o pagamento aprovado e recusa o PIX pendente. O cliente só cancela em `AWAITING_PAYMENT`.
+- **Pagamento simulado:** cartão digitado válido pelo algoritmo de Luhn → APPROVED, inválido → DECLINED (201, a tentativa fica registrada); cartão salvo do dono e do mesmo tipo → APPROVED; PIX → PENDING (só um por pedido), confirmado ou cancelado em `/me/payments/{id}/confirm|cancel`. Aprovado leva o pedido a `PAID`.
+- **Avaliação:** só de item de pedido DELIVERED do próprio cliente, uma por item (409), nota de 1 a 5. Produto e favoritos trazem `averageRating` e `reviewCount` (`ReviewService.ratingsOf`); item do pedido traz `reviewId`.
+- **Relatórios:** contam só pedidos PAID/SHIPPED/DELIVERED; período padrão do dia 1 do mês até hoje; por dia (total com desconto), por produto e por categoria (itens sem desconto; um produto com várias categorias conta em cada uma).
+- **Imagem de produto:** só WebP (validado pelos bytes `RIFF....WEBP`), até 5 MB, salva em `uploads/products/<uuid>.webp`. O banco guarda só a URL, a imagem antiga é apagada ao trocar e a resposta sai com cache de 30 dias.
+- **Formas de pagamento salvas:** só os dados mascarados (`**** 1234`, `ana***com`); só o apelido é editável.
+
+## 10. Banco e migrations (Flyway)
+
+- V1 schema · V2/V3 ajustes de histórico e cupom · V4 seed · V5 nome único de categoria · V6 seed de tecnologia · V7 seed (hash das senhas) · V8 tabelas de permissão · V9 seed de permissões · V10 `refresh_token` · V11 ciclo de vida do cliente.
+- **Nunca edite uma migration aplicada.** A próxima é a **V12**. Altere a entidade e a migration juntas (`ddl-auto=validate` derruba a API se não baterem).
+- **Dados de exemplo ficam em arquivos `V*__*seed_data.sql`, separados da criação de tabelas**: a limpeza da checklist reaplica só esses arquivos, em ordem de versão.
+- Tabelas e colunas em inglês snake_case. A tabela de pedido é `orders` (entidade `Orders`); as demais ficam no singular. `Person` usa herança `JOINED`: `Client` e `Administrator` compartilham o id, por isso o primeiro cliente tem id 2. Os históricos têm `changedBy` opcional (vazio em mudança automática ou feita pelo próprio cliente).
+
+## 11. Particularidades do Spring Boot 4 / Spring Security 7 (já resolvidas, não "conserte")
+
+- Jackson 3: pacote `tools.jackson.*`, mas as anotações continuam em `com.fasterxml.jackson.annotation`. `LocalDate` e `Instant` saem em ISO sem dependência extra.
+- `ResponseEntityExceptionHandler` recebe `HttpStatusCode`; `PropertyReferenceException` está em `org.springframework.data.core`; `QueryUtils` em `org.springframework.data.jpa.repository.query`; `@RequestParam` com `@Positive` gera `HandlerMethodValidationException` (já tratada).
+- O `@Valid` do corpo roda **antes** do `@PreAuthorize`: por isso a checagem de perfil também fica no `RouteRules`.
+- `AuthorizationManager` (Security 7) tem `authorize(...)` como método abstrato; `AuthorizationManagers.allOf/anyOf` combinam regras.
+- `DaoAuthenticationProvider` recebe o `UserDetailsService` no construtor. Como existe um bean desse provider, o aviso "UserDetailsService beans will not be used..." no log é esperado.
+- O servidor de autorização OAuth antigo do professor não existe mais: o `POST /oauth/token` é escrito à mão (`AuthenticationManager` + `NimbusJwtEncoder`), com dois `JwtDecoder` (o de access é `@Primary`; o `refreshTokenDecoder` é para o cookie).
+
+## 12. Pendências
+
+- Testes automatizados em `src/test/` (hoje só o `contextLoads`): só se o usuário pedir. A validação é a checklist.
+- Expiração automática de PIX e de pedidos parados (opcional).
+- Integração com o frontend: o guia está em `../docs/08-guia-de-integracao-frontend.md`.
