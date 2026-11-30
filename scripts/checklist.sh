@@ -253,7 +253,8 @@ check CLI-08 "Filtrar por nome e status" 200 GET "/clients?name=ana&status=ACTIV
 expect CLI-09 "Filtro devolve só a Ana" '.page.totalElements == 1 and .content[0].id == 2'
 check CLI-10 "Buscar por id" 200 GET "/clients/$CARLA"
 check CLI-11 "Id de administrador não é cliente" 404 GET /clients/1
-check CLI-12 "Atualizar nome e e-mail" 200 PUT "/clients/$CARLA" '{"name":"Carla Dias Silva","email":"carla.dias@email.com"}'
+check CLI-12 "Atualizar nome e e-mail" 200 PUT "/clients/$CARLA" '{"name":"Carla Dias Silva","email":"Carla.Dias@Email.com"}'
+expect CLI-21 "E-mail salvo em minúsculas" '.email == "carla.dias@email.com"'
 check CLI-13 "Atualizar para e-mail de outra pessoa" 409 PUT "/clients/$CARLA" '{"name":"Carla","email":"ana@email.com"}'
 check CLI-14 "Inativar" 200 PUT "/clients/$CARLA/status" '{"status":"INACTIVE","adminId":1,"notes":"Teste da checklist"}'
 check CLI-15 "Mesmo status" 400 PUT "/clients/$CARLA/status" '{"status":"INACTIVE","adminId":1,"notes":"Teste"}'

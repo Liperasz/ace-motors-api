@@ -42,11 +42,12 @@ public class AdministratorService {
 
     @Transactional
     public Administrator create(AdministratorCreateRequest request) {
-        personService.validateUniqueEmail(request.email(), null);
+        String email = PersonService.normalizeEmail(request.email());
+        personService.validateUniqueEmail(email, null);
 
         Administrator admin = new Administrator();
         admin.setName(request.name());
-        admin.setEmail(request.email());
+        admin.setEmail(email);
         // TODO checkpoint 3: salvar a senha com hash (BCrypt)
         admin.setPasswordHash(request.password());
 
@@ -56,10 +57,11 @@ public class AdministratorService {
     @Transactional
     public Administrator update(Long id, AdministratorUpdateRequest request) {
         Administrator admin = findById(id);
-        personService.validateUniqueEmail(request.email(), id);
+        String email = PersonService.normalizeEmail(request.email());
+        personService.validateUniqueEmail(email, id);
 
         admin.setName(request.name());
-        admin.setEmail(request.email());
+        admin.setEmail(email);
 
         return administratorRepository.save(admin);
     }
