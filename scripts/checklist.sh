@@ -349,7 +349,7 @@ check CAR-01 "Primeiro acesso cria o carrinho" 200 GET /clients/2/cart
 expect CAR-02 "Carrinho novo vazio" '(.items | length) == 0 and .total == 0'
 check CAR-03 "Adicionar item" 201 POST /clients/2/cart/items '{"productId":5,"quantity":1}'
 ITEM=$(val .id)
-check CAR-04 "Adicionar o mesmo produto" 201 POST /clients/2/cart/items '{"productId":5,"quantity":2}'
+check CAR-04 "Adicionar o mesmo produto (só soma: 200)" 200 POST /clients/2/cart/items '{"productId":5,"quantity":2}'
 expect CAR-05 "Quantidade somada na mesma linha" ".id == $ITEM and .quantity == 3"
 check CAR-06 "Produto esgotado" 400 POST /clients/2/cart/items '{"productId":4,"quantity":1}'
 check CAR-07 "Produto inativo" 400 POST /clients/2/cart/items '{"productId":6,"quantity":1}'

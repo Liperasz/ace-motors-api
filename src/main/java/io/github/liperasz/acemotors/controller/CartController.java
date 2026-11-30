@@ -5,7 +5,6 @@ import io.github.liperasz.acemotors.dto.cart.CartItemRequest;
 import io.github.liperasz.acemotors.dto.cart.CartItemResponse;
 import io.github.liperasz.acemotors.dto.cart.CartResponse;
 import io.github.liperasz.acemotors.entity.Cart;
-import io.github.liperasz.acemotors.entity.CartItem;
 import io.github.liperasz.acemotors.event.ResourceCreatedEvent;
 import io.github.liperasz.acemotors.service.CartService;
 import jakarta.servlet.http.HttpServletResponse;
@@ -44,9 +43,16 @@ public class CartController {
     public ResponseEntity<CartItemResponse> addItem(@PathVariable Long clientId,
                                                     @Valid @RequestBody CartItemRequest request,
                                                     HttpServletResponse response) {
-        CartItem item = cartService.addItem(clientId, request);
-        publisher.publishEvent(new ResourceCreatedEvent(this, response, item.getId()));
-        return ResponseEntity.status(HttpStatus.CREATED).body(CartItemResponse.from(item));
+        CartService.AddItemResult result = cartService.addItem(clientId, request);
+        CartItemResponse body = CartItemResponse.from(result.item());
+
+        // Produto que já estava no carrinho: nada foi criado, só a quantidade mudou
+        if (!result.created()) {
+            return ResponseEntity.ok(body);
+        }
+
+        publisher.publishEvent(new ResourceCreatedEvent(this, response, result.item().getId()));
+        return ResponseEntity.status(HttpStatus.CREATED).body(body);
     }
 
     @PutMapping("/items/{itemId}")
