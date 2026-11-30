@@ -12,6 +12,7 @@ import io.github.liperasz.acemotors.service.exception.BusinessException;
 import io.github.liperasz.acemotors.service.exception.ResourceNotFoundException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -38,12 +39,15 @@ public class ClientService {
 
     private final AdministratorService administratorService;
 
+    private final PasswordEncoder passwordEncoder;
+
     public ClientService (ClientRepository clientRepository, ClientStatusHistoryRepository historyRepository,
                           AddressRepository addressRepository, PhoneRepository phoneRepository,
                           FavoriteRepository favoriteRepository, CartRepository cartRepository,
                           CartItemRepository cartItemRepository,
                           SavedPaymentMethodRepository savedPaymentMethodRepository,
-                          PersonService personService, AdministratorService administratorService) {
+                          PersonService personService, AdministratorService administratorService,
+                          PasswordEncoder passwordEncoder) {
         this.clientRepository = clientRepository;
         this.historyRepository = historyRepository;
         this.addressRepository = addressRepository;
@@ -54,6 +58,7 @@ public class ClientService {
         this.savedPaymentMethodRepository = savedPaymentMethodRepository;
         this.personService = personService;
         this.administratorService = administratorService;
+        this.passwordEncoder = passwordEncoder;
     }
 
     public Page<Client> filter(ClientFilter filter, Pageable pageable) {
@@ -84,8 +89,8 @@ public class ClientService {
         Client client = new Client();
         client.setName(request.name());
         client.setEmail(email);
-        // TODO checkpoint 3: salvar a senha com hash (BCrypt)
-        client.setPasswordHash(request.password());
+        // Nunca em texto puro: só o hash BCrypt vai para o banco
+        client.setPasswordHash(passwordEncoder.encode(request.password()));
 
         return clientRepository.save(client);
     }

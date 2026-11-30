@@ -13,6 +13,9 @@ set -u
 cd "$(dirname "$0")/.."
 
 BASE=${BASE_URL:-http://localhost:8080}
+# usuário das requisições (Basic Auth). Por padrão o administrador; AUTH="" faz a requisição sem login
+ADMIN_AUTH="admin@acemotors.com:senha12345"
+AUTH=$ADMIN_AUTH
 ORIGIN=${CORS_ORIGIN:-http://localhost:4200}
 REPORT=""
 if [ "${1-}" = "--report" ]; then
@@ -58,12 +61,14 @@ reset_db() {
 # faz a requisição e guarda status, corpo e cabeçalhos (CT troca o Content-Type)
 req() {
     local method="$1" path="$2" body="${3-}"
+    local auth=()
+    [ -n "$AUTH" ] && auth=(-u "$AUTH")
 
     if [ -n "$body" ]; then
-        CODE=$(curl -s -o "$TMP/body" -D "$TMP/head" -w '%{http_code}' -X "$method" "$BASE$path" \
+        CODE=$(curl -s -o "$TMP/body" -D "$TMP/head" -w '%{http_code}' -X "$method" "$BASE$path" "${auth[@]}" \
             -H "Content-Type: ${CT:-application/json}" -d "$body")
     else
-        CODE=$(curl -s -o "$TMP/body" -D "$TMP/head" -w '%{http_code}' -X "$method" "$BASE$path")
+        CODE=$(curl -s -o "$TMP/body" -D "$TMP/head" -w '%{http_code}' -X "$method" "$BASE$path" "${auth[@]}")
     fi
 }
 
@@ -120,7 +125,9 @@ expect_location() {
 
 # upload <id> <descrição> <status esperado> <caminho> <arquivo> [nome do campo]
 upload() {
-    CODE=$(curl -s -o "$TMP/body" -w '%{http_code}' -X POST "$BASE$4" -F "${6:-file}=@$5")
+    local auth=()
+    [ -n "$AUTH" ] && auth=(-u "$AUTH")
+    CODE=$(curl -s -o "$TMP/body" -w '%{http_code}' -X POST "$BASE$4" "${auth[@]}" -F "${6:-file}=@$5")
     record "$1" "$2" "POST $4 (multipart)" "$3" "$CODE"
 }
 
@@ -617,6 +624,29 @@ expect EXC-05 "Nada foi apagado pela metade" '.page.totalElements == 2'
 check EXC-06 "Excluir avaliação" 204 DELETE "/reviews/$REVIEW"
 check EXC-07 "Avaliação excluída" 404 GET "/reviews/$REVIEW"
 
+# segurança
+
+section "Segurança"
+
+AUTH="" check SEG-01 "Rota protegida sem login" 401 GET /clients
+expect SEG-02 "Erro 401 no formato padrão" '.[0].userMessage == "É preciso fazer login para acessar este recurso"'
+AUTH="admin@acemotors.com:errada" check SEG-03 "Senha errada" 401 GET /clients
+AUTH="ninguem@email.com:senha12345" check SEG-04 "E-mail sem conta" 401 GET /clients
+AUTH="ADMIN@AceMotors.com:senha12345" check SEG-05 "Login com o e-mail em outra caixa" 200 GET /clients
+AUTH="ana@email.com:senha12345" check SEG-06 "Cliente dos dados de exemplo faz login" 200 GET /clients/2
+AUTH="" check SEG-07 "Catálogo de produtos sem login" 200 GET /products
+AUTH="" check SEG-08 "Produto sem login" 200 GET /products/1
+AUTH="" check SEG-09 "Avaliações do produto sem login" 200 GET /products/1/reviews
+AUTH="" check SEG-10 "Categorias sem login" 200 GET /categories
+AUTH="" check SEG-11 "Histórico de status do produto exige login" 401 GET /products/1/status-history
+AUTH="" check SEG-12 "Escrita no catálogo exige login" 401 POST /categories '{"name":"Sem Login"}'
+AUTH="" check SEG-13 "Cadastro de cliente sem login" 201 POST /clients '{"name":"Elisa Prado","email":"elisa@email.com","password":"segredo123"}'
+hash=$(echo "select password_hash from person where email = 'elisa@email.com';" | sql)
+record SEG-14 "Senha nova gravada com hash BCrypt" "SELECT password_hash" "true" "$([[ $hash == \$2a\$10\$* ]] && echo true || echo false)"
+AUTH="elisa@email.com:segredo123" check SEG-15 "Cliente novo faz login com a senha cadastrada" 200 GET /clients
+hash=$(echo "select count(*) from person where password_hash = 'senha12345';" | sql)
+record SEG-16 "Nenhuma senha em texto puro nos dados de exemplo" "SELECT count(*)" "0" "$hash"
+
 # resultado
 
 reset_db
@@ -641,7 +671,7 @@ if [ -n "$REPORT" ]; then
         echo "1. \`docker compose up -d\` (MySQL) e \`./mvnw spring-boot:run\` (API em \`localhost:8080\`)."
         echo "2. \`scripts/checklist.sh\` mostra o resultado no terminal; com \`--report <arquivo>\` também grava este documento."
         echo
-        echo "O script limpa o banco no início e no fim, deixando só os dados de exemplo. Os códigos entre parênteses (ex: B2, F9) apontam para os itens de \`06-problemas-e-pendencias.md\`. Login, recuperação e troca de senha (F1 a F3) não entram aqui: ficam para o checkpoint 3."
+        echo "O script limpa o banco no início e no fim, deixando só os dados de exemplo. Os códigos entre parênteses (ex: B2, F9) apontam para os itens de \`06-problemas-e-pendencias.md\`. A seção \"Segurança\" cobre o checkpoint 3 (login, permissões e tokens)."
         echo
         echo "## Última execução"
         echo

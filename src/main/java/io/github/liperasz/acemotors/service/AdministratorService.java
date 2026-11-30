@@ -8,6 +8,7 @@ import io.github.liperasz.acemotors.service.exception.BusinessException;
 import io.github.liperasz.acemotors.service.exception.ResourceNotFoundException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -18,9 +19,13 @@ public class AdministratorService {
 
     private final PersonService personService;
 
-    public AdministratorService (AdministratorRepository administratorRepository, PersonService personService) {
+    private final PasswordEncoder passwordEncoder;
+
+    public AdministratorService (AdministratorRepository administratorRepository, PersonService personService,
+                                 PasswordEncoder passwordEncoder) {
         this.administratorRepository = administratorRepository;
         this.personService = personService;
+        this.passwordEncoder = passwordEncoder;
     }
 
     public Page<Administrator> findAll(Pageable pageable) {
@@ -48,8 +53,8 @@ public class AdministratorService {
         Administrator admin = new Administrator();
         admin.setName(request.name());
         admin.setEmail(email);
-        // TODO checkpoint 3: salvar a senha com hash (BCrypt)
-        admin.setPasswordHash(request.password());
+        // Nunca em texto puro: só o hash BCrypt vai para o banco
+        admin.setPasswordHash(passwordEncoder.encode(request.password()));
 
         return administratorRepository.save(admin);
     }
