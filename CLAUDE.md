@@ -9,7 +9,6 @@ Backend Spring Boot do **Ace Motors**, e-commerce fictício de carros de luxo e 
 - Os três checkpoints da disciplina estão entregues: 1 (modelagem, Flyway), 2 (funcionalidades) e 3 (segurança). Hoje o trabalho é manutenção, ajustes pedidos pelo usuário e a integração com o frontend.
 - **Fora do repositório**, na pasta de cima (`projeto-final/`, sem git):
   - `../docs/`: documentos de domínio em português, a fonte da verdade dos requisitos. `00` conceito, `01`–`03` requisitos (RF/RNF), `04` modelagem, `05` inventário das funcionalidades, `06` problemas e decisões, `07` relatório da checklist, `08` guia de integração do frontend;
-  - `../scripts/checklist.sh`: bateria de verificações (seção 4);
   - `../http/`: coleção antiga do HTTP Client do IntelliJ, substituída pelo Swagger. Não precisa ser mantida.
 - Projeto de referência do professor (Algamoney, Java 8 / Spring Boot 2): https://github.com/giuvane/tds-api. Serve para entender o **conceito** de cada aula, nunca para copiar: as versões são muito antigas.
 
@@ -23,7 +22,7 @@ Backend Spring Boot do **Ace Motors**, e-commerce fictício de carros de luxo e 
 - **Git:**
   - uma branch por passo (`feat/...`, `fix/...`, `refactor/...`, `docs/...`, `chore/...`), a partir da `main`;
   - commits no padrão **Conventional Commits**, em inglês;
-  - com a checklist passando: `git merge --no-ff -m "merge: <branch>"`, apagar a branch e fazer `git push origin main`;
+  - com os testes passando: `git merge --no-ff -m "merge: <branch>"`, apagar a branch e fazer `git push origin main`;
   - **nunca** adicionar `Co-Authored-By` nos commits.
 - O código não precisa ser igual ao do professor: use os recursos atuais do Java 17 e do Spring Boot 4, mantendo os conceitos das aulas.
 
@@ -50,17 +49,17 @@ Backend Spring Boot do **Ace Motors**, e-commerce fictício de carros de luxo e 
 
 1. `docker compose up -d` e esperar o `mysqladmin ping`. SQL direto: `docker compose exec -T mysql sh -c 'mysql --default-character-set=utf8mb4 -u"$MYSQL_USER" -p"$MYSQL_PASSWORD" "$MYSQL_DATABASE" -e "..."'`. **Nunca leia nem imprima os valores do `.env`** (para usá-los em comando, leia sem exibir).
 2. Subir a API em background com `nohup ./mvnw -q spring-boot:run > <log no scratchpad> 2>&1 &` e esperar `Started AceMotorsApplication`.
-3. Rodar a bateria: `../scripts/checklist.sh` (cerca de 480 verificações com `curl` + `jq`; limpa o banco no início e no fim). Opções:
-   - `--report ../docs/07-checklist-de-validacao.md`: regrava o relatório;
-   - `APP_LOG=<log da API>`: testa a redefinição de senha pelo link do e-mail simulado (senão pula SEN-18 a SEN-26);
-   - API com `ACCOUNT_ANONYMIZATION_CRON="*/5 * * * * *"`: testa a anonimização (senão pula CON-30 a CON-36);
-   - `SECURITY_MODE=basic` com a API em `SECURITY_PROFILE=basic-security`: testa o profile Basic Auth.
+3. Testar com `curl` (`-w '%{http_code}'`, `-D -` para ver cabeçalhos como `Location`, `Set-Cookie` e `Retry-After`) e `jq`. Login: `POST /oauth/token` com `-u "angular:<OAUTH_ANGULAR_SECRET lido do .env sem exibir>"` e `-d grant_type=password -d username=... -d password=...`; depois `-H "Authorization: Bearer <access_token>"`. Cubra o que mudou e o entorno:
+   - caminho normal: 200/201 (com `Location`) e 204;
+   - validação (400, um erro por campo), regras de negócio (400/409), id inexistente ou de outro cliente (404);
+   - segurança: sem token (401), perfil errado (403), aplicação `mobile` em escrita (403);
+   - paginação e filtros, quando houver.
 
-   Ao criar ou alterar um endpoint ou regra, **acrescente verificações na checklist** e rode de novo. Só faça merge com tudo passando, de preferência nos dois profiles.
+   Mudança em segurança: teste também com a API em `SECURITY_PROFILE=basic-security` (`curl -u email:senha`). Recuperação de senha: o link aparece no log da API (`[E-mail simulado]`). Anonimização: suba a API com `ACCOUNT_ANONYMIZATION_CRON="*/5 * * * * *"`. Só faça merge com tudo passando.
 4. Parar a API **num comando separado**: `pkill -f 'acemotors.AceMotorsApplicatio[n]'; pkill -f 'spring-boot:ru[n]'`. O colchete evita que o `pkill` mate o próprio shell, e um comando que também contenha `spring-boot:run` seria morto junto.
-5. No fim, o banco fica só com os dados de exemplo (a checklist já faz) e a pasta `uploads/` é apagada. Limpeza manual: `TRUNCATE` de todas as tabelas menos `flyway_schema_history` (com `SET FOREIGN_KEY_CHECKS=0`) e reaplicar, em ordem de versão (`sort -V`), todos os `V*seed_data.sql` com `--default-character-set=utf8mb4`. Sem esse parâmetro os acentos são corrompidos.
+5. No fim, devolva o banco ao estado de antes e apague a pasta `uploads/` criada nos testes. Limpeza: `TRUNCATE` de todas as tabelas menos `flyway_schema_history` (com `SET FOREIGN_KEY_CHECKS=0`) e reaplicar, em ordem de versão (`sort -V`), todos os `V*seed_data.sql` com `--default-character-set=utf8mb4` (sem esse parâmetro os acentos são corrompidos). Se a demonstração estava carregada (`flyway_schema_history` tem `R__demo_data.sql`), reaplique também o `db/demo/R__demo_data.sql`.
 
-**Dados de demonstração** (`DEMO_DATA=true`): `src/main/resources/db/demo/R__demo_data.sql`, uma migration repetível e idempotente (`INSERT IGNORE`, ids a partir de 101 para pessoas e 1001 para pedidos, datas relativas a `NOW()`), acrescentada pelo `config/DemoDataConfig`. São 9 clientes (108 bloqueado, 110 anonimizado), produtos 9–12, cupons 101–103 e cerca de 40 pedidos. A checklist testa sem eles e, se estavam carregados, recarrega no fim. Se mudar o arquivo, a recarga por cima não corrige linhas antigas: limpe o banco (a checklist faz).
+**Dados de demonstração** (`DEMO_DATA=true`): `src/main/resources/db/demo/R__demo_data.sql`, uma migration repetível e idempotente (`INSERT IGNORE`, ids a partir de 101 para pessoas e 1001 para pedidos, datas relativas a `NOW()`), acrescentada pelo `config/DemoDataConfig`. São 9 clientes (108 bloqueado, 110 anonimizado), produtos 9–12, cupons 101–103 e cerca de 40 pedidos. Se mudar o arquivo, a recarga por cima (`INSERT IGNORE`) não corrige linhas antigas: limpe o banco e reaplique.
 
 **Dados de exemplo:** admin id 1 (`admin@acemotors.com`), clientes 2 (Ana, `ana@email.com`) e 3 (Bruno, `bruno@email.com`), todos com a senha `senha12345`. Endereços 1 (Ana) e 2 (Bruno). Categorias 1–7, produtos 1–8 (o 4 está OUT_OF_STOCK e o 6 INACTIVE). Cupons `ACE10`, `MENOS5000` e `BLACK2025` (expirado).
 
@@ -116,7 +115,7 @@ util/              CardUtils (Luhn e máscaras)
 - **Sessões:** `SessionService.revokeAll(personId)` em troca ou redefinição de senha, bloqueio, desativação e anonimização.
 - **Login:** `AuthenticationConfig` confere bloqueio e encerramento da conta só **depois** da senha. `LoginAttemptService` trava IP + e-mail depois de 5 senhas erradas (429 + `Retry-After`).
 - **Recuperação de senha:** token aleatório de uso único (30 min); o banco guarda só o SHA-256; sempre 204; no máximo 5 links por conta por hora. `MailService` (`@Async`) escreve o link no log com `MAIL_ENABLED=false` ou envia por SMTP (Gmail com senha de app).
-- **Endpoint novo, conferir:** regra no `RouteRules` (se for público ou fugir do padrão de área), `@PreAuthorize`, `@Operation(summary)` (e `@Tag` se for controller novo), `OpenApiConfig.isPublic` se for público, chaves no `messages.properties` e verificações na checklist.
+- **Endpoint novo, conferir:** regra no `RouteRules` (se for público ou fugir do padrão de área), `@PreAuthorize`, `@Operation(summary)` (e `@Tag` se for controller novo), `OpenApiConfig.isPublic` se for público, chaves no `messages.properties` e testes com `curl` (seção 4).
 
 ## 8. Erros e mensagens
 
@@ -159,7 +158,7 @@ util/              CardUtils (Luhn e máscaras)
 
 - V1 schema · V2/V3 ajustes de histórico e cupom · V4 seed · V5 nome único de categoria · V6 seed de tecnologia · V7 seed (hash das senhas) · V8 tabelas de permissão · V9 seed de permissões · V10 `refresh_token` · V11 ciclo de vida do cliente.
 - **Nunca edite uma migration aplicada.** A próxima é a **V12**. Altere a entidade e a migration juntas (`ddl-auto=validate` derruba a API se não baterem).
-- **Dados de exemplo ficam em arquivos `V*__*seed_data.sql`, separados da criação de tabelas**: a limpeza da checklist reaplica só esses arquivos, em ordem de versão. Dados de demonstração ficam em `db/demo` (não em `db/migration`); o `spring.flyway.ignore-migration-patterns=*:future,repeatable:missing` deixa a API subir com `DEMO_DATA` desligado depois de ligado.
+- **Dados de exemplo ficam em arquivos `V*__*seed_data.sql`, separados da criação de tabelas**: a limpeza do banco depois dos testes reaplica só esses arquivos, em ordem de versão. Dados de demonstração ficam em `db/demo` (não em `db/migration`); o `spring.flyway.ignore-migration-patterns=*:future,repeatable:missing` deixa a API subir com `DEMO_DATA` desligado depois de ligado.
 - Tabelas e colunas em inglês snake_case. A tabela de pedido é `orders` (entidade `Orders`); as demais ficam no singular. `Person` usa herança `JOINED`: `Client` e `Administrator` compartilham o id, por isso o primeiro cliente tem id 2. Os históricos têm `changedBy` opcional (vazio em mudança automática ou feita pelo próprio cliente).
 
 ## 11. Particularidades do Spring Boot 4 / Spring Security 7 (já resolvidas, não "conserte")
@@ -173,6 +172,6 @@ util/              CardUtils (Luhn e máscaras)
 
 ## 12. Pendências
 
-- Testes automatizados em `src/test/` (hoje só o `contextLoads`): só se o usuário pedir. A validação é a checklist.
+- Testes automatizados em `src/test/` (hoje só o `contextLoads`): só se o usuário pedir. Hoje a validação é feita pelo agente com `curl` (seção 4).
 - Expiração automática de PIX e de pedidos parados (opcional).
 - Integração com o frontend: o guia está em `../docs/08-guia-de-integracao-frontend.md`.
