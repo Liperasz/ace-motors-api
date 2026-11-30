@@ -15,6 +15,9 @@ RUN ./mvnw -q package -DskipTests
 FROM eclipse-temurin:17-jre
 WORKDIR /app
 
+# a imagem vem em UTC; sem isto, pedidos feitos depois das 21h caem no dia seguinte nos filtros e relatórios
+ENV TZ=America/Sao_Paulo
+
 COPY --from=build /app/target/*.jar app.jar
 
 EXPOSE 8080
