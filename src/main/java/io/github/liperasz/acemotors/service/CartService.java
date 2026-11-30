@@ -53,9 +53,13 @@ public class CartService {
         return cartItemRepository.findByCartIdOrderByCreatedAt(cartId);
     }
 
+    // Resultado de adicionar um produto: o item e se ele foi criado agora (201) ou só teve a quantidade somada (200)
+    public record AddItemResult(CartItem item, boolean created) {
+    }
+
     // Se o produto já está no carrinho, soma a quantidade na mesma linha
     @Transactional
-    public CartItem addItem(Long clientId, CartItemRequest request) {
+    public AddItemResult addItem(Long clientId, CartItemRequest request) {
         clientService.findActive(clientId);
         Product product = productService.findAvailable(request.productId());
         Cart cart = getOrCreateCart(clientId);
@@ -75,8 +79,9 @@ public class CartService {
                     "Quantidade total " + newQuantity + " passa do limite de " + MAX_QUANTITY);
         }
 
+        boolean created = item.getId() == null;
         item.setQuantity(newQuantity);
-        return cartItemRepository.save(item);
+        return new AddItemResult(cartItemRepository.save(item), created);
     }
 
     @Transactional

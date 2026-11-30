@@ -1,7 +1,7 @@
 ### Ver carrinho (criado automaticamente no primeiro acesso)
 GET {{baseUrl}}/clients/2/cart
 
-### Adicionar produto -> 201 (se já estiver no carrinho, soma a quantidade)
+### Adicionar produto -> 201 (se já estiver no carrinho, só soma a quantidade -> 200)
 ### 400 se o cliente estiver inativo ou o produto não estiver ACTIVE
 POST {{baseUrl}}/clients/2/cart/items
 Content-Type: application/json
