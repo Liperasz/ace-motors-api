@@ -15,6 +15,10 @@ import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.authentication.AnonymousAuthenticationToken;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ControllerAdvice;
@@ -113,6 +117,19 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     public ResponseEntity<Object> handleConcurrencyFailure(ConcurrencyFailureException ex, WebRequest request) {
         List<ApiError> errors = List.of(new ApiError(message("resource.conflict"), rootCause(ex)));
         return handleExceptionInternal(ex, errors, new HttpHeaders(), HttpStatus.CONFLICT, request);
+    }
+
+    // @PreAuthorize negou o acesso dentro do controller. Sem este tratamento, o handler genérico abaixo daria 500.
+    // Quem não está logado recebe 401; quem está logado, mas não tem a permissão, recebe 403
+    @ExceptionHandler(AccessDeniedException.class)
+    public ResponseEntity<Object> handleAccessDenied(AccessDeniedException ex, WebRequest request) {
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        boolean loggedIn = authentication != null && !(authentication instanceof AnonymousAuthenticationToken);
+
+        HttpStatus status = loggedIn ? HttpStatus.FORBIDDEN : HttpStatus.UNAUTHORIZED;
+        String key = loggedIn ? "auth.forbidden" : "auth.unauthorized";
+        List<ApiError> errors = List.of(new ApiError(message(key), ex.getMessage()));
+        return handleExceptionInternal(ex, errors, new HttpHeaders(), status, request);
     }
 
     // Qualquer erro não previsto: responde 500 no mesmo formato dos outros erros.
