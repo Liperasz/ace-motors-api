@@ -5,6 +5,7 @@ import io.github.liperasz.acemotors.dto.order.OrderStatusHistoryResponse;
 import io.github.liperasz.acemotors.dto.order.OrderStatusRequest;
 import io.github.liperasz.acemotors.dto.order.OrderSummary;
 import io.github.liperasz.acemotors.repository.filter.OrderFilter;
+import io.github.liperasz.acemotors.security.CurrentUser;
 import io.github.liperasz.acemotors.service.OrderService;
 import jakarta.validation.Valid;
 import org.springframework.data.domain.Page;
@@ -19,8 +20,11 @@ public class OrderController {
 
     private final OrderService orderService;
 
-    public OrderController (OrderService orderService) {
+    private final CurrentUser currentUser;
+
+    public OrderController (OrderService orderService, CurrentUser currentUser) {
         this.orderService = orderService;
+        this.currentUser = currentUser;
     }
 
     // GET /orders?clientId=&status=&from=2026-11-01&to=2026-11-30&page=&size=&sort=
@@ -40,7 +44,7 @@ public class OrderController {
     @PreAuthorize("hasAuthority('ROLE_UPDATE_ORDER_STATUS')")
     @PutMapping("/{id}/status")
     public OrderResponse changeStatus(@PathVariable Long id, @Valid @RequestBody OrderStatusRequest request) {
-        return OrderResponse.from(orderService.changeStatus(id, request));
+        return OrderResponse.from(orderService.changeStatus(id, request, currentUser.personId()));
     }
 
     @PreAuthorize("hasAuthority('ROLE_SEARCH_ORDER')")

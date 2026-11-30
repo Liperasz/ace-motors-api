@@ -5,7 +5,7 @@ import jakarta.validation.constraints.Size;
 
 import java.util.Set;
 
-// Finalização da compra (POST /clients/{clientId}/orders)
+// Finalização da compra (POST /me/orders)
 public record CheckoutRequest(
 
         // Endereço de entrega (precisa ser do cliente)

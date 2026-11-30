@@ -6,6 +6,7 @@ import io.github.liperasz.acemotors.dto.cart.CartItemResponse;
 import io.github.liperasz.acemotors.dto.cart.CartResponse;
 import io.github.liperasz.acemotors.entity.Cart;
 import io.github.liperasz.acemotors.event.ResourceCreatedEvent;
+import io.github.liperasz.acemotors.security.CurrentUser;
 import io.github.liperasz.acemotors.service.CartService;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
@@ -19,22 +20,25 @@ import java.util.List;
 
 @PreAuthorize("hasAuthority('ROLE_MANAGE_CART')")
 @RestController
-@RequestMapping("/clients/{clientId}/cart")
+@RequestMapping("/me/cart")
 public class CartController {
 
     private final CartService cartService;
 
     private final ApplicationEventPublisher publisher;
 
-    public CartController (CartService cartService, ApplicationEventPublisher publisher) {
+    private final CurrentUser currentUser;
+
+    public CartController (CartService cartService, ApplicationEventPublisher publisher, CurrentUser currentUser) {
         this.cartService = cartService;
         this.publisher = publisher;
+        this.currentUser = currentUser;
     }
 
     // Carrinho com os itens e o total (calculado com o preço atual dos produtos)
     @GetMapping
-    public CartResponse find(@PathVariable Long clientId) {
-        Cart cart = cartService.getOrCreateCart(clientId);
+    public CartResponse find() {
+        Cart cart = cartService.getOrCreateCart(currentUser.personId());
         List<CartItemResponse> items = cartService.findItems(cart.getId()).stream()
                 .map(CartItemResponse::from)
                 .toList();
@@ -42,10 +46,9 @@ public class CartController {
     }
 
     @PostMapping("/items")
-    public ResponseEntity<CartItemResponse> addItem(@PathVariable Long clientId,
-                                                    @Valid @RequestBody CartItemRequest request,
+    public ResponseEntity<CartItemResponse> addItem(@Valid @RequestBody CartItemRequest request,
                                                     HttpServletResponse response) {
-        CartService.AddItemResult result = cartService.addItem(clientId, request);
+        CartService.AddItemResult result = cartService.addItem(currentUser.personId(), request);
         CartItemResponse body = CartItemResponse.from(result.item());
 
         // Produto que já estava no carrinho: nada foi criado, só a quantidade mudou
@@ -58,21 +61,21 @@ public class CartController {
     }
 
     @PutMapping("/items/{itemId}")
-    public CartItemResponse updateQuantity(@PathVariable Long clientId, @PathVariable Long itemId,
+    public CartItemResponse updateQuantity(@PathVariable Long itemId,
                                            @Valid @RequestBody CartItemQuantityRequest request) {
-        return CartItemResponse.from(cartService.updateQuantity(clientId, itemId, request));
+        return CartItemResponse.from(cartService.updateQuantity(currentUser.personId(), itemId, request));
     }
 
     @DeleteMapping("/items/{itemId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void removeItem(@PathVariable Long clientId, @PathVariable Long itemId) {
-        cartService.removeItem(clientId, itemId);
+    public void removeItem(@PathVariable Long itemId) {
+        cartService.removeItem(currentUser.personId(), itemId);
     }
 
     // Esvazia o carrinho
     @DeleteMapping
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void clear(@PathVariable Long clientId) {
-        cartService.clear(clientId);
+    public void clear() {
+        cartService.clear(currentUser.personId());
     }
 }

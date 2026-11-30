@@ -4,6 +4,7 @@ import io.github.liperasz.acemotors.dto.address.AddressRequest;
 import io.github.liperasz.acemotors.dto.address.AddressResponse;
 import io.github.liperasz.acemotors.entity.Address;
 import io.github.liperasz.acemotors.event.ResourceCreatedEvent;
+import io.github.liperasz.acemotors.security.CurrentUser;
 import io.github.liperasz.acemotors.service.AddressService;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
@@ -17,46 +18,49 @@ import org.springframework.web.bind.annotation.*;
 
 @PreAuthorize("hasAuthority('ROLE_MANAGE_ACCOUNT')")
 @RestController
-@RequestMapping("/clients/{clientId}/addresses")
+@RequestMapping("/me/addresses")
 public class AddressController {
 
     private final AddressService addressService;
 
     private final ApplicationEventPublisher publisher;
 
-    public AddressController (AddressService addressService, ApplicationEventPublisher publisher) {
+    private final CurrentUser currentUser;
+
+    public AddressController (AddressService addressService, ApplicationEventPublisher publisher,
+                              CurrentUser currentUser) {
         this.addressService = addressService;
         this.publisher = publisher;
+        this.currentUser = currentUser;
     }
 
     @GetMapping
-    public Page<AddressResponse> findAll(@PathVariable Long clientId, Pageable pageable) {
-        return addressService.findAll(clientId, pageable).map(AddressResponse::from);
+    public Page<AddressResponse> findAll(Pageable pageable) {
+        return addressService.findAll(currentUser.personId(), pageable).map(AddressResponse::from);
     }
 
     @GetMapping("/{id}")
-    public AddressResponse findById(@PathVariable Long clientId, @PathVariable Long id) {
-        return AddressResponse.from(addressService.findById(clientId, id));
+    public AddressResponse findById(@PathVariable Long id) {
+        return AddressResponse.from(addressService.findById(currentUser.personId(), id));
     }
 
     @PostMapping
-    public ResponseEntity<AddressResponse> create(@PathVariable Long clientId,
-                                                  @Valid @RequestBody AddressRequest request,
+    public ResponseEntity<AddressResponse> create(@Valid @RequestBody AddressRequest request,
                                                   HttpServletResponse response) {
-        Address address = addressService.create(clientId, request);
+        Address address = addressService.create(currentUser.personId(), request);
         publisher.publishEvent(new ResourceCreatedEvent(this, response, address.getId()));
         return ResponseEntity.status(HttpStatus.CREATED).body(AddressResponse.from(address));
     }
 
     @PutMapping("/{id}")
-    public AddressResponse update(@PathVariable Long clientId, @PathVariable Long id,
+    public AddressResponse update(@PathVariable Long id,
                                   @Valid @RequestBody AddressRequest request) {
-        return AddressResponse.from(addressService.update(clientId, id, request));
+        return AddressResponse.from(addressService.update(currentUser.personId(), id, request));
     }
 
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void delete(@PathVariable Long clientId, @PathVariable Long id) {
-        addressService.delete(clientId, id);
+    public void delete(@PathVariable Long id) {
+        addressService.delete(currentUser.personId(), id);
     }
 }

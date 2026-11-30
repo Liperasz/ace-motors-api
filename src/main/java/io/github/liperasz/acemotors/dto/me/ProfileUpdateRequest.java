@@ -1,11 +1,11 @@
-package io.github.liperasz.acemotors.dto.client;
+package io.github.liperasz.acemotors.dto.me;
 
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
-// Atualização dos dados do cliente (PUT /clients/{id}). A senha não muda por aqui
-public record ClientUpdateRequest(
+// Atualização dos dados de quem está logado (PUT /me), cliente ou administrador. A senha muda em PUT /me/password
+public record ProfileUpdateRequest(
 
         @NotBlank
         @Size(min = 2, max = 150)

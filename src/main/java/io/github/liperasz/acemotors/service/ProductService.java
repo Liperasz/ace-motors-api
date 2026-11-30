@@ -109,7 +109,7 @@ public class ProductService {
 
     // Atualização parcial: muda só o status e registra no histórico
     @Transactional
-    public Product changeStatus(Long id, ProductStatusRequest request) {
+    public Product changeStatus(Long id, ProductStatusRequest request, Long adminId) {
         Product product = findById(id);
 
         if (product.getStatus() == request.status()) {
@@ -118,7 +118,7 @@ public class ProductService {
 
         ProductStatusHistory history = new ProductStatusHistory();
         history.setProduct(product);
-        history.setChangedBy(administratorService.findForAction(request.adminId()));
+        history.setChangedBy(administratorService.findForAction(adminId));
         history.setPreviousStatus(product.getStatus());
         history.setNewStatus(request.status());
         history.setUpdateNotes(request.notes());

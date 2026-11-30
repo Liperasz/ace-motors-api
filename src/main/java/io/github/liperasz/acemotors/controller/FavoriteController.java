@@ -5,6 +5,7 @@ import io.github.liperasz.acemotors.dto.favorite.FavoriteResponse;
 import io.github.liperasz.acemotors.dto.review.ProductRating;
 import io.github.liperasz.acemotors.entity.Favorite;
 import io.github.liperasz.acemotors.event.ResourceCreatedEvent;
+import io.github.liperasz.acemotors.security.CurrentUser;
 import io.github.liperasz.acemotors.service.FavoriteService;
 import io.github.liperasz.acemotors.service.ReviewService;
 import jakarta.servlet.http.HttpServletResponse;
@@ -21,7 +22,7 @@ import java.util.Map;
 
 @PreAuthorize("hasAuthority('ROLE_MANAGE_FAVORITES')")
 @RestController
-@RequestMapping("/clients/{clientId}/favorites")
+@RequestMapping("/me/favorites")
 public class FavoriteController {
 
     private final FavoriteService favoriteService;
@@ -30,16 +31,19 @@ public class FavoriteController {
 
     private final ApplicationEventPublisher publisher;
 
+    private final CurrentUser currentUser;
+
     public FavoriteController (FavoriteService favoriteService, ReviewService reviewService,
-                               ApplicationEventPublisher publisher) {
+                               ApplicationEventPublisher publisher, CurrentUser currentUser) {
         this.favoriteService = favoriteService;
         this.reviewService = reviewService;
         this.publisher = publisher;
+        this.currentUser = currentUser;
     }
 
     @GetMapping
-    public Page<FavoriteResponse> findAll(@PathVariable Long clientId, Pageable pageable) {
-        Page<Favorite> favorites = favoriteService.findAll(clientId, pageable);
+    public Page<FavoriteResponse> findAll(Pageable pageable) {
+        Page<Favorite> favorites = favoriteService.findAll(currentUser.personId(), pageable);
 
         // As avaliações dos produtos favoritados vêm em uma consulta só
         Map<Long, ProductRating> ratings = reviewService.ratingsOf(
@@ -49,23 +53,22 @@ public class FavoriteController {
     }
 
     @GetMapping("/{id}")
-    public FavoriteResponse findById(@PathVariable Long clientId, @PathVariable Long id) {
-        return toResponse(favoriteService.findById(clientId, id));
+    public FavoriteResponse findById(@PathVariable Long id) {
+        return toResponse(favoriteService.findById(currentUser.personId(), id));
     }
 
     @PostMapping
-    public ResponseEntity<FavoriteResponse> create(@PathVariable Long clientId,
-                                                   @Valid @RequestBody FavoriteRequest request,
+    public ResponseEntity<FavoriteResponse> create(@Valid @RequestBody FavoriteRequest request,
                                                    HttpServletResponse response) {
-        Favorite favorite = favoriteService.create(clientId, request);
+        Favorite favorite = favoriteService.create(currentUser.personId(), request);
         publisher.publishEvent(new ResourceCreatedEvent(this, response, favorite.getId()));
         return ResponseEntity.status(HttpStatus.CREATED).body(toResponse(favorite));
     }
 
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void delete(@PathVariable Long clientId, @PathVariable Long id) {
-        favoriteService.delete(clientId, id);
+    public void delete(@PathVariable Long id) {
+        favoriteService.delete(currentUser.personId(), id);
     }
 
     private FavoriteResponse toResponse(Favorite favorite) {

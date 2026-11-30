@@ -59,7 +59,7 @@ GET {{baseUrl}}/clients
 Authorization: Bearer {{clientToken}}
 
 ### Token mobile tentando alterar -> 403
-POST {{baseUrl}}/clients/2/cart/items
+POST {{baseUrl}}/me/cart/items
 Authorization: Bearer {{mobileToken}}
 Content-Type: application/json
 

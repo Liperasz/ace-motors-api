@@ -1,3 +1,6 @@
+### ================= CLIENTES (administrador) =================
+### O cadastro e os dados do próprio cliente ficam em me.http
+
 ### Listar clientes com filtros opcionais e paginação
 GET {{baseUrl}}/clients?name=ana&email=&status=ACTIVE&page=0&size=10&sort=name
 Authorization: Bearer {{adminToken}}
@@ -6,117 +9,24 @@ Authorization: Bearer {{adminToken}}
 GET {{baseUrl}}/clients/2
 Authorization: Bearer {{adminToken}}
 
-### Cadastrar cliente -> 201 + Location (409 se o e-mail já existir)
-POST {{baseUrl}}/clients
-Content-Type: application/json
+### Endereços do cliente (atendimento, só leitura)
+GET {{baseUrl}}/clients/2/addresses
+Authorization: Bearer {{adminToken}}
 
-{
-  "name": "Ana Souza",
-  "email": "ana@email.com",
-  "password": "senha12345"
-}
+### Telefones do cliente (atendimento, só leitura)
+GET {{baseUrl}}/clients/2/phones
+Authorization: Bearer {{adminToken}}
 
-### Atualizar cliente (a senha não muda por aqui)
-PUT {{baseUrl}}/clients/2
-Authorization: Bearer {{clientToken}}
-Content-Type: application/json
-
-{
-  "name": "Ana Souza Lima",
-  "email": "ana@email.com"
-}
-
-### Mudar status (atualização parcial) e registrar no histórico
+### Mudar status (atualização parcial); o administrador do token fica registrado no histórico
 PUT {{baseUrl}}/clients/2/status
 Authorization: Bearer {{adminToken}}
 Content-Type: application/json
 
 {
   "status": "INACTIVE",
-  "adminId": 1,
   "notes": "Suspeita de fraude"
 }
 
 ### Histórico de status do cliente
 GET {{baseUrl}}/clients/2/status-history
 Authorization: Bearer {{adminToken}}
-
-### Excluir cliente -> 204 (apaga telefones e endereços; 400 se tiver pedidos, carrinho ou histórico)
-DELETE {{baseUrl}}/clients/2
-Authorization: Bearer {{clientToken}}
-
-### ================= ENDEREÇOS =================
-
-### Listar endereços ativos do cliente
-GET {{baseUrl}}/clients/2/addresses
-Authorization: Bearer {{clientToken}}
-
-### Buscar endereço
-GET {{baseUrl}}/clients/2/addresses/1
-Authorization: Bearer {{clientToken}}
-
-### Cadastrar endereço
-POST {{baseUrl}}/clients/2/addresses
-Authorization: Bearer {{clientToken}}
-Content-Type: application/json
-
-{
-  "street": "Av. Brasil",
-  "number": "100",
-  "complement": "Ap 12",
-  "neighborhood": "Centro",
-  "city": "Cascavel",
-  "state": "PR",
-  "zipCode": "85800-000"
-}
-
-### Atualizar endereço
-PUT {{baseUrl}}/clients/2/addresses/1
-Authorization: Bearer {{clientToken}}
-Content-Type: application/json
-
-{
-  "street": "Av. Brasil",
-  "number": "100",
-  "complement": "Ap 15",
-  "neighborhood": "Centro",
-  "city": "Cascavel",
-  "state": "PR",
-  "zipCode": "85800-000"
-}
-
-### Excluir endereço -> 204 (se já foi usado em pedido, só é desativado)
-DELETE {{baseUrl}}/clients/2/addresses/1
-Authorization: Bearer {{clientToken}}
-
-### ================= TELEFONES =================
-
-### Listar telefones do cliente
-GET {{baseUrl}}/clients/2/phones
-Authorization: Bearer {{clientToken}}
-
-### Buscar telefone do cliente
-GET {{baseUrl}}/clients/2/phones/1
-Authorization: Bearer {{clientToken}}
-
-### Cadastrar telefone (só dígitos: DDD + número)
-POST {{baseUrl}}/clients/2/phones
-Authorization: Bearer {{clientToken}}
-Content-Type: application/json
-
-{
-  "number": "45999998888"
-}
-
-### Atualizar telefone
-PUT {{baseUrl}}/clients/2/phones/1
-Authorization: Bearer {{clientToken}}
-Content-Type: application/json
-
-{
-  "number": "4532221111"
-}
-
-### Excluir telefone
-DELETE {{baseUrl}}/clients/2/phones/1
-Authorization: Bearer {{clientToken}}

@@ -55,8 +55,8 @@ Content-Type: application/json
 
 false
 
-### Simular cupom em um subtotal -> desconto ou 400 com o motivo (expirado, desativado, esgotado...)
-GET {{baseUrl}}/coupons/validate?code=ACE10&subtotal=1000
+### Cliente: simular cupom em um subtotal -> desconto ou 400 com o motivo (expirado, desativado, esgotado...)
+GET {{baseUrl}}/me/coupons/validate?code=ACE10&subtotal=1000
 Authorization: Bearer {{clientToken}}
 
 ### Excluir cupom (400 se já foi usado em pedido; nesse caso, desativar)

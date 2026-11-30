@@ -170,7 +170,7 @@ public class OrderService {
 
     // Mudança de status feita por um administrador
     @Transactional
-    public Orders changeStatus(Long id, OrderStatusRequest request) {
+    public Orders changeStatus(Long id, OrderStatusRequest request, Long adminId) {
         Orders order = findById(id);
 
         // PAID só acontece por pagamento aprovado; à mão, o pedido ficaria pago sem pagamento
@@ -179,7 +179,7 @@ public class OrderService {
                     "Pedido " + id + " só passa para PAID por um pagamento aprovado");
         }
 
-        Administrator admin = administratorService.findForAction(request.adminId());
+        Administrator admin = administratorService.findForAction(adminId);
         return changeStatus(order, request.status(), admin, request.notes());
     }
 

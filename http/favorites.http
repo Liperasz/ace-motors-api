@@ -1,13 +1,13 @@
 ### Listar favoritos do cliente (paginado)
-GET {{baseUrl}}/clients/2/favorites
+GET {{baseUrl}}/me/favorites
 Authorization: Bearer {{clientToken}}
 
 ### Buscar favorito
-GET {{baseUrl}}/clients/2/favorites/1
+GET {{baseUrl}}/me/favorites/1
 Authorization: Bearer {{clientToken}}
 
 ### Favoritar produto -> 201 (409 se já favoritado, 400 se o cliente estiver inativo)
-POST {{baseUrl}}/clients/2/favorites
+POST {{baseUrl}}/me/favorites
 Authorization: Bearer {{clientToken}}
 Content-Type: application/json
 
@@ -16,5 +16,5 @@ Content-Type: application/json
 }
 
 ### Remover dos favoritos
-DELETE {{baseUrl}}/clients/2/favorites/1
+DELETE {{baseUrl}}/me/favorites/1
 Authorization: Bearer {{clientToken}}

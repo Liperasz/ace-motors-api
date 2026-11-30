@@ -5,6 +5,7 @@ import io.github.liperasz.acemotors.dto.paymentmethod.SavedPaymentMethodResponse
 import io.github.liperasz.acemotors.dto.paymentmethod.SavedPaymentMethodUpdateRequest;
 import io.github.liperasz.acemotors.entity.SavedPaymentMethod;
 import io.github.liperasz.acemotors.event.ResourceCreatedEvent;
+import io.github.liperasz.acemotors.security.CurrentUser;
 import io.github.liperasz.acemotors.service.SavedPaymentMethodService;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
@@ -18,46 +19,49 @@ import org.springframework.web.bind.annotation.*;
 
 @PreAuthorize("hasAuthority('ROLE_MANAGE_ACCOUNT')")
 @RestController
-@RequestMapping("/clients/{clientId}/payment-methods")
+@RequestMapping("/me/payment-methods")
 public class SavedPaymentMethodController {
 
     private final SavedPaymentMethodService service;
 
     private final ApplicationEventPublisher publisher;
 
-    public SavedPaymentMethodController (SavedPaymentMethodService service, ApplicationEventPublisher publisher) {
+    private final CurrentUser currentUser;
+
+    public SavedPaymentMethodController (SavedPaymentMethodService service, ApplicationEventPublisher publisher,
+                                         CurrentUser currentUser) {
         this.service = service;
         this.publisher = publisher;
+        this.currentUser = currentUser;
     }
 
     @GetMapping
-    public Page<SavedPaymentMethodResponse> findAll(@PathVariable Long clientId, Pageable pageable) {
-        return service.findAll(clientId, pageable).map(SavedPaymentMethodResponse::from);
+    public Page<SavedPaymentMethodResponse> findAll(Pageable pageable) {
+        return service.findAll(currentUser.personId(), pageable).map(SavedPaymentMethodResponse::from);
     }
 
     @GetMapping("/{id}")
-    public SavedPaymentMethodResponse findById(@PathVariable Long clientId, @PathVariable Long id) {
-        return SavedPaymentMethodResponse.from(service.findById(clientId, id));
+    public SavedPaymentMethodResponse findById(@PathVariable Long id) {
+        return SavedPaymentMethodResponse.from(service.findById(currentUser.personId(), id));
     }
 
     @PostMapping
-    public ResponseEntity<SavedPaymentMethodResponse> create(@PathVariable Long clientId,
-                                                             @Valid @RequestBody SavedPaymentMethodRequest request,
+    public ResponseEntity<SavedPaymentMethodResponse> create(@Valid @RequestBody SavedPaymentMethodRequest request,
                                                              HttpServletResponse response) {
-        SavedPaymentMethod method = service.create(clientId, request);
+        SavedPaymentMethod method = service.create(currentUser.personId(), request);
         publisher.publishEvent(new ResourceCreatedEvent(this, response, method.getId()));
         return ResponseEntity.status(HttpStatus.CREATED).body(SavedPaymentMethodResponse.from(method));
     }
 
     @PutMapping("/{id}")
-    public SavedPaymentMethodResponse update(@PathVariable Long clientId, @PathVariable Long id,
+    public SavedPaymentMethodResponse update(@PathVariable Long id,
                                              @Valid @RequestBody SavedPaymentMethodUpdateRequest request) {
-        return SavedPaymentMethodResponse.from(service.update(clientId, id, request));
+        return SavedPaymentMethodResponse.from(service.update(currentUser.personId(), id, request));
     }
 
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void delete(@PathVariable Long clientId, @PathVariable Long id) {
-        service.delete(clientId, id);
+    public void delete(@PathVariable Long id) {
+        service.delete(currentUser.personId(), id);
     }
 }

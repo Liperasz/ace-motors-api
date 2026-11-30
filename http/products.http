@@ -38,7 +38,6 @@ Content-Type: application/json
 
 {
   "status": "OUT_OF_STOCK",
-  "adminId": 1,
   "notes": "Estoque zerado"
 }
 
