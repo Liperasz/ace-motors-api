@@ -14,6 +14,10 @@ public record ProfileUpdateRequest(
         @NotBlank
         @Email
         @Size(max = 255)
-        String email
+        String email,
+
+        // Obrigatória só para trocar o e-mail (ele é o login da conta)
+        @Size(max = 100)
+        String currentPassword
 ) {
 }

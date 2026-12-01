@@ -64,6 +64,37 @@ public class MailService {
         }
     }
 
+    // Aviso para o endereço antigo depois de uma troca de e-mail: se não foi o dono, ele fica sabendo
+    @Async
+    public void sendEmailChangeNotice(Long personId, String to, String name) {
+        if (!enabled) {
+            log.info("[E-mail simulado] Aviso de troca de e-mail da pessoa {}: o endereço antigo deixou de ser o login",
+                    personId);
+            return;
+        }
+
+        try {
+            MimeMessage message = mailSender.getObject().createMimeMessage();
+            MimeMessageHelper helper = new MimeMessageHelper(message, false, "UTF-8");
+            helper.setFrom(from, fromName);
+            helper.setTo(to);
+            helper.setSubject("Ace Motors - O e-mail da sua conta foi alterado");
+            helper.setText("""
+                    Olá, %s!
+
+                    O e-mail de login da sua conta na Ace Motors foi alterado, e este endereço deixou de ser usado.
+                    Se não foi você, entre em contato com o atendimento.
+
+                    Equipe Ace Motors
+                    """.formatted(name));
+            mailSender.getObject().send(message);
+
+            log.info("Aviso de troca de e-mail enviado para a pessoa {}", personId);
+        } catch (MessagingException | UnsupportedEncodingException | MailException ex) {
+            log.error("Falha ao enviar o aviso de troca de e-mail para a pessoa {}", personId, ex);
+        }
+    }
+
     // Versão em texto puro, para leitores de e-mail sem HTML
     private String recoveryText(String name, String link, long minutes) {
         return """

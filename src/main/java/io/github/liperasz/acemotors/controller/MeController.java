@@ -1,16 +1,13 @@
 package io.github.liperasz.acemotors.controller;
 
-import io.github.liperasz.acemotors.dto.administrator.AdministratorUpdateRequest;
 import io.github.liperasz.acemotors.dto.me.PasswordChangeRequest;
 import io.github.liperasz.acemotors.dto.me.ProfileResponse;
 import io.github.liperasz.acemotors.dto.me.ProfileUpdateRequest;
-import io.github.liperasz.acemotors.entity.Person;
 import io.github.liperasz.acemotors.security.CurrentUser;
 import io.github.liperasz.acemotors.service.AccountService;
-import io.github.liperasz.acemotors.service.AdministratorService;
-import io.github.liperasz.acemotors.service.ClientService;
 import io.github.liperasz.acemotors.service.PasswordService;
 import io.github.liperasz.acemotors.service.PersonService;
+import io.github.liperasz.acemotors.service.ProfileService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -27,9 +24,7 @@ public class MeController {
 
     private final PersonService personService;
 
-    private final ClientService clientService;
-
-    private final AdministratorService administratorService;
+    private final ProfileService profileService;
 
     private final AccountService accountService;
 
@@ -37,12 +32,10 @@ public class MeController {
 
     private final CurrentUser currentUser;
 
-    public MeController (PersonService personService, ClientService clientService,
-                         AdministratorService administratorService, AccountService accountService,
+    public MeController (PersonService personService, ProfileService profileService, AccountService accountService,
                          PasswordService passwordService, CurrentUser currentUser) {
         this.personService = personService;
-        this.clientService = clientService;
-        this.administratorService = administratorService;
+        this.profileService = profileService;
         this.accountService = accountService;
         this.passwordService = passwordService;
         this.currentUser = currentUser;
@@ -54,16 +47,11 @@ public class MeController {
         return ProfileResponse.from(personService.findById(currentUser.personId()));
     }
 
-    // Nome e e-mail. Depois de trocar o e-mail, o próximo login já usa o novo
-    @Operation(summary = "Atualizar nome e e-mail")
+    // Nome e e-mail. Trocar o e-mail exige currentPassword e encerra as sessões (o frontend faz login de novo)
+    @Operation(summary = "Atualizar nome e e-mail (o e-mail exige a senha atual)")
     @PutMapping
     public ProfileResponse update(@Valid @RequestBody ProfileUpdateRequest request) {
-        Long id = currentUser.personId();
-        Person person = currentUser.isAdministrator()
-                ? administratorService.update(id, new AdministratorUpdateRequest(request.name(), request.email(), null))
-                : clientService.update(id, request);
-
-        return ProfileResponse.from(person);
+        return ProfileResponse.from(profileService.update(currentUser.personId(), currentUser.isAdministrator(), request));
     }
 
     // Troca de senha -> 204. Todas as sessões terminam: o frontend faz login de novo com a senha nova
