@@ -3,7 +3,9 @@ package io.github.liperasz.acemotors.audit.leak;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import io.github.liperasz.acemotors.service.CategoryService;
 import org.springframework.http.HttpMethod;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
@@ -15,6 +17,7 @@ import java.util.regex.Pattern;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assumptions.assumeThat;
+import static org.mockito.Mockito.doThrow;
 
 // Família F, detalhes internos nas respostas de erro. Cada cenário provoca um caminho diferente do
 // ApiExceptionHandler: violação de chave estrangeira (banco), erro inesperado (500), JSON inválido,
@@ -22,6 +25,11 @@ import static org.assertj.core.api.Assumptions.assumeThat;
 // Regras: "todo erro sai como [{userMessage, developerMessage}]; 500 com mensagem genérica e a pilha só no
 // log" (CLAUDE.md) e I-15 (nenhum detalhe interno: pilha, SQL, schema)
 class ErrorDetailsTest extends LeakTestSupport {
+
+    private static final long UNEXPECTED_ID = 987654321L;
+
+    @MockitoSpyBean
+    private CategoryService categoryService;
 
     // Linha de pilha Java: "at pacote.Classe.metodo(Arquivo.java:123)"
     private static final Pattern STACK_FRAME = Pattern.compile("at [\\w.$]+\\([\\w$]+\\.java:\\d+\\)");
@@ -58,6 +66,20 @@ class ErrorDetailsTest extends LeakTestSupport {
         assertThat(EXCEPTION_NAME.matcher(response.body()).find()).as("classe da exceção em: %s", response.body())
                 .isFalse();
         assertThat(response.body()).as("texto interno da exceção").doesNotContain("72 bytes");
+    }
+
+    @Test
+    @DisplayName("Senha acima de 72 bytes (limite do BCrypt) → 400 com mensagem do campo, não 500")
+    void shouldRejectPasswordAbove72Bytes() {
+        Response ascii = call(HttpMethod.POST, "/auth/register", null, "{\"name\":\"Senha Longa\",\"email\":\""
+                + uniqueEmail("leak.long") + "\",\"password\":\"" + "a".repeat(73) + "\"}");
+        // 40 letras acentuadas = 80 bytes
+        Response accented = call(HttpMethod.POST, "/auth/register", null, "{\"name\":\"Senha Acentuada\",\"email\":\""
+                + uniqueEmail("leak.accent") + "\",\"password\":\"" + "é".repeat(40) + "\"}");
+
+        assertThat(ascii.status()).as(ascii.body()).isEqualTo(400);
+        assertThat(accented.status()).as(accented.body()).isEqualTo(400);
+        assertThat(ascii.body()).contains("72 bytes");
     }
 
     @Test
@@ -130,9 +152,10 @@ class ErrorDetailsTest extends LeakTestSupport {
         return call(HttpMethod.DELETE, "/categories/" + categoryId, admin, null);
     }
 
-    // Senha de 80 caracteres ASCII: passa no @Size(max = 100), mas o BCrypt aceita no máximo 72 bytes
+    // Erro que a API não prevê: o service de categorias falha com uma mensagem interna (só para este id)
     private Response unexpectedError() {
-        return call(HttpMethod.POST, "/auth/register", null, "{\"name\":\"Senha Longa\",\"email\":\""
-                + uniqueEmail("leak.500") + "\",\"password\":\"" + "a".repeat(80) + "\"}");
+        doThrow(new IllegalArgumentException("password cannot be more than 72 bytes"))
+                .when(categoryService).findById(UNEXPECTED_ID);
+        return call(HttpMethod.GET, "/categories/" + UNEXPECTED_ID, null, null);
     }
 }

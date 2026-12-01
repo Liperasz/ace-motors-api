@@ -10,6 +10,7 @@ import org.springframework.core.NestedExceptionUtils;
 import org.springframework.dao.ConcurrencyFailureException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.EmptyResultDataAccessException;
+import org.springframework.dao.InvalidDataAccessApiUsageException;
 import org.springframework.data.core.PropertyReferenceException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -29,12 +30,17 @@ import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
+import tools.jackson.databind.exc.MismatchedInputException;
+import tools.jackson.databind.exc.UnrecognizedPropertyException;
 
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
 // Trata as exceções de todos os controllers em um lugar só.
-// Toda resposta de erro é uma lista de ApiError (mensagem para o usuário + mensagem para o desenvolvedor)
+// Toda resposta de erro é uma lista de ApiError (mensagem para o usuário + mensagem para o desenvolvedor).
+// O developerMessage explica o erro sem detalhes internos: nada de nome de classe, SQL, tabela ou pilha
+// (isso fica só no log)
 @ControllerAdvice
 public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
 
@@ -61,7 +67,7 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     protected ResponseEntity<Object> handleHttpMessageNotReadable(HttpMessageNotReadableException ex,
             HttpHeaders headers, HttpStatusCode status, WebRequest request) {
 
-        List<ApiError> errors = List.of(new ApiError(message("message.invalid"), rootCause(ex)));
+        List<ApiError> errors = List.of(new ApiError(message("message.invalid"), unreadableBody(ex)));
         return handleExceptionInternal(ex, errors, headers, HttpStatus.BAD_REQUEST, request);
     }
 
@@ -83,7 +89,7 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
 
         List<ApiError> errors = ex.getAllErrors().stream()
                 .map(error -> new ApiError(messageSource.getMessage(error, LocaleContextHolder.getLocale()),
-                        error.toString()))
+                        "Parâmetro inválido"))
                 .toList();
         return handleExceptionInternal(ex, errors, headers, HttpStatus.BAD_REQUEST, request);
     }
@@ -91,7 +97,10 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     // Recurso não encontrado -> 404
     @ExceptionHandler({ResourceNotFoundException.class, EmptyResultDataAccessException.class})
     public ResponseEntity<Object> handleNotFound(RuntimeException ex, WebRequest request) {
-        List<ApiError> errors = List.of(new ApiError(message("resource.not-found"), ex.toString()));
+        String developerMessage = ex instanceof ResourceNotFoundException
+                ? ex.getMessage()
+                : "Registro não encontrado";
+        List<ApiError> errors = List.of(new ApiError(message("resource.not-found"), developerMessage));
         return handleExceptionInternal(ex, errors, new HttpHeaders(), HttpStatus.NOT_FOUND, request);
     }
 
@@ -114,21 +123,34 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
             return handleExceptionInternal(ex, errors, new HttpHeaders(), HttpStatus.CONFLICT, request);
         }
 
-        List<ApiError> errors = List.of(new ApiError(message("resource.operation-not-allowed"), rootCause(ex)));
+        // Ex: excluir um registro que outros ainda usam. A mensagem do banco (tabela, constraint) fica só no log
+        logger.warn("Violação de integridade: " + rootCause(ex));
+        List<ApiError> errors = List.of(new ApiError(message("resource.operation-not-allowed"),
+                "O registro é usado por outros dados"));
         return handleExceptionInternal(ex, errors, new HttpHeaders(), HttpStatus.BAD_REQUEST, request);
     }
 
     // Parâmetro com tipo errado na URL (ex: /categories/abc)
     @ExceptionHandler(MethodArgumentTypeMismatchException.class)
     public ResponseEntity<Object> handleTypeMismatch(MethodArgumentTypeMismatchException ex, WebRequest request) {
-        List<ApiError> errors = List.of(new ApiError(message("parameter.invalid"), ex.getMessage()));
+        List<ApiError> errors = List.of(new ApiError(message("parameter.invalid"),
+                "Valor inválido para o parâmetro " + ex.getName()));
         return handleExceptionInternal(ex, errors, new HttpHeaders(), HttpStatus.BAD_REQUEST, request);
     }
 
     // Ordenação por um campo que não existe (ex: ?sort=abc)
     @ExceptionHandler(PropertyReferenceException.class)
     public ResponseEntity<Object> handlePropertyReference(PropertyReferenceException ex, WebRequest request) {
-        List<ApiError> errors = List.of(new ApiError(message("parameter.invalid"), ex.getMessage()));
+        List<ApiError> errors = List.of(new ApiError(message("parameter.invalid"),
+                "Não é possível ordenar por " + ex.getPropertyName()));
+        return handleExceptionInternal(ex, errors, new HttpHeaders(), HttpStatus.BAD_REQUEST, request);
+    }
+
+    // Ordenação com caracteres que não são nome de campo (ex: ?sort=id' OR 1=1) ou página tão alta que o
+    // deslocamento não cabe no banco (ex: ?page=2147483647): o Spring Data recusa antes de consultar
+    @ExceptionHandler(InvalidDataAccessApiUsageException.class)
+    public ResponseEntity<Object> handleInvalidDataAccess(InvalidDataAccessApiUsageException ex, WebRequest request) {
+        List<ApiError> errors = List.of(new ApiError(message("parameter.invalid"), "Paginação ou ordenação inválida"));
         return handleExceptionInternal(ex, errors, new HttpHeaders(), HttpStatus.BAD_REQUEST, request);
     }
 
@@ -153,7 +175,8 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     // A que perde a disputa não grava nada; basta tentar de novo
     @ExceptionHandler(ConcurrencyFailureException.class)
     public ResponseEntity<Object> handleConcurrencyFailure(ConcurrencyFailureException ex, WebRequest request) {
-        List<ApiError> errors = List.of(new ApiError(message("resource.conflict"), rootCause(ex)));
+        logger.warn("Disputa pelo mesmo registro: " + rootCause(ex));
+        List<ApiError> errors = List.of(new ApiError(message("resource.conflict"), "Disputa pelo mesmo registro"));
         return handleExceptionInternal(ex, errors, new HttpHeaders(), HttpStatus.CONFLICT, request);
     }
 
@@ -166,17 +189,18 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
 
         HttpStatus status = loggedIn ? HttpStatus.FORBIDDEN : HttpStatus.UNAUTHORIZED;
         String key = loggedIn ? "auth.forbidden" : "auth.unauthorized";
-        List<ApiError> errors = List.of(new ApiError(message(key), ex.getMessage()));
+        List<ApiError> errors = List.of(new ApiError(message(key), "Acesso negado"));
         return handleExceptionInternal(ex, errors, new HttpHeaders(), status, request);
     }
 
     // Qualquer erro não previsto: responde 500 no mesmo formato dos outros erros.
-    // A pilha de execução vai só para o log, nunca para a resposta
+    // A resposta leva só um código; a exceção e a pilha vão para o log com o mesmo código, para achar o erro
     @ExceptionHandler(Exception.class)
     public ResponseEntity<Object> handleUnexpected(Exception ex, WebRequest request) {
-        logger.error("Erro inesperado", ex);
+        String errorId = UUID.randomUUID().toString();
+        logger.error("Erro inesperado (código " + errorId + ")", ex);
 
-        List<ApiError> errors = List.of(new ApiError(message("error.unexpected"), ex.toString()));
+        List<ApiError> errors = List.of(new ApiError(message("error.unexpected"), "Código do erro: " + errorId));
         return handleExceptionInternal(ex, errors, new HttpHeaders(), HttpStatus.INTERNAL_SERVER_ERROR, request);
     }
 
@@ -197,7 +221,22 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
 
     private ApiError toApiError(FieldError fieldError) {
         String userMessage = messageSource.getMessage(fieldError, LocaleContextHolder.getLocale());
-        return new ApiError(userMessage, fieldError.toString());
+        return new ApiError(userMessage, "Campo inválido: " + fieldError.getField());
+    }
+
+    // JSON malformado, campo desconhecido ou valor de tipo errado, sem o texto interno do Jackson
+    private String unreadableBody(HttpMessageNotReadableException ex) {
+        Throwable cause = NestedExceptionUtils.getMostSpecificCause(ex);
+
+        if (cause instanceof UnrecognizedPropertyException unknown) {
+            return "Campo desconhecido: " + unknown.getPropertyName();
+        }
+        if (cause instanceof MismatchedInputException mismatch && !mismatch.getPath().isEmpty()) {
+            String field = mismatch.getPath().get(mismatch.getPath().size() - 1).getPropertyName();
+            return "Valor inválido para o campo " + field;
+        }
+
+        return "Corpo da requisição inválido (JSON malformado)";
     }
 
     private String message(String key) {
