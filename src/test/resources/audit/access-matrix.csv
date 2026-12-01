@@ -73,6 +73,7 @@ GET;/me/orders;;CLIENT;ROLE_PLACE_ORDER
 GET;/me/orders/{orderId};;CLIENT;ROLE_PLACE_ORDER
 POST;/me/orders;;CLIENT;ROLE_PLACE_ORDER
 POST;/me/orders/{orderId}/cancel;;CLIENT;ROLE_PLACE_ORDER
+POST;/me/orders/{orderId}/return;;CLIENT;ROLE_PLACE_ORDER
 POST;/me/orders/{orderId}/payments;;CLIENT;ROLE_PAY_ORDER
 GET;/me/orders/{orderId}/payments;;CLIENT;ROLE_PAY_ORDER
 GET;/me/payments/{id};;CLIENT;ROLE_PAY_ORDER
