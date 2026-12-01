@@ -46,6 +46,13 @@ Backend Spring Boot do **Ace Motors**, e-commerce fictício de carros de luxo e 
 
 ## 4. Como testar (o agente faz isso)
 
+**Suíte automatizada (portão de todo merge):** `./mvnw clean test` (uns 5 min; só precisa do Docker). Cada teste sobe a API numa porta aleatória contra um MySQL 8.4 descartável (Testcontainers, `TestcontainersConfiguration`) e cria os próprios dados.
+- Ficam em `src/test/java/.../audit/<família>`: `access` (matriz de acesso gerada de `src/test/resources/audit/access-matrix.csv`: endpoint novo sem linha quebra o `AccessMatrixCoverageTest`), `state` (transições), `money`, `lifecycle`, `concurrency`, `leak` (vazamento e mass assignment), `abuse` (limites), `environment` (fuso, collation, várias instâncias) e `derived` (relatórios e médias). Base comum: `audit/AuditTestBase`.
+- `@DisplayName` cita a regra (`R-xx`) quando há uma; a tag `postgres` (portabilidade para PostgreSQL) fica fora da execução padrão (`-Dtest.excludedGroups=` roda tudo, `-Daudit.db=postgres` troca o motor).
+- Regra nova ou alterada: teste novo no pacote da família, antes do código.
+
+**Smoke manual com `curl`** (o que mudou, com a API de verdade):
+
 1. `docker compose up -d` e esperar o `mysqladmin ping`. SQL direto: `docker compose exec -T mysql sh -c 'mysql --default-character-set=utf8mb4 -u"$MYSQL_USER" -p"$MYSQL_PASSWORD" "$MYSQL_DATABASE" -e "..."'`. **Nunca leia nem imprima os valores do `.env`** (para usá-los em comando, leia sem exibir).
 2. Subir a API em background com `nohup ./mvnw -q spring-boot:run > <log no scratchpad> 2>&1 &` e esperar `Started AceMotorsApplication`.
 3. Testar com `curl` (`-w '%{http_code}'`, `-D -` para ver cabeçalhos como `Location`, `Set-Cookie` e `Retry-After`) e `jq`. Login: `POST /oauth/token` com `-u "angular:<OAUTH_ANGULAR_SECRET lido do .env sem exibir>"` e `-d grant_type=password -d username=... -d password=...`; depois `-H "Authorization: Bearer <access_token>"`. Cubra o que mudou e o entorno:
@@ -172,6 +179,5 @@ util/              CardUtils (Luhn e máscaras)
 
 ## 12. Pendências
 
-- Testes automatizados em `src/test/`: `contextLoads` e a base da auditoria (`audit/AuditTestBase`, MySQL descartável). A validação manual com `curl` (seção 4) continua.
 - Expiração automática de PIX e de pedidos parados (opcional).
 - Integração com o frontend: o guia está em `../docs/08-guia-de-integracao-frontend.md`.

@@ -10,9 +10,11 @@ import org.testcontainers.utility.DockerImageName;
 import static org.assertj.core.api.Assertions.assertThatCode;
 
 // As migrations de produção (src/main/resources/db/migration) aplicadas num PostgreSQL limpo, sem o Spring.
-// Mostra se trocar o motor (Supabase, RDS for PostgreSQL) exige reescrever o schema
+// Mostra se trocar o motor (Supabase, RDS for PostgreSQL) exige reescrever o schema.
+// O motor da entrega é o MySQL 8.4, então fica fora da execução padrão: -Dtest.excludedGroups= inclui
 @Tag("audit")
 @Tag("environment")
+@Tag("postgres")
 class ProductionMigrationsPortabilityTest {
 
     @Test

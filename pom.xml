@@ -30,6 +30,8 @@
         <java.version>17</java.version>
         <!-- linha 3.1.x do springdoc: a que acompanha o Spring Boot 4.1 -->
         <springdoc.version>3.1.1</springdoc.version>
+        <!-- tags de teste fora da execução padrão (-Dtest.excludedGroups= roda tudo) -->
+        <test.excludedGroups>postgres</test.excludedGroups>
     </properties>
     <dependencies>
         <dependency>
@@ -147,6 +149,8 @@
                     <!-- Os testes rodam dentro de target/: o .env da raiz nunca é lido
                          e os uploads feitos nos testes somem no mvn clean -->
                     <workingDirectory>${project.build.directory}/test-workdir</workingDirectory>
+                    <!-- Testes de portabilidade para outro motor só rodam quando pedidos -->
+                    <excludedGroups>${test.excludedGroups}</excludedGroups>
                 </configuration>
             </plugin>
         </plugins>
