@@ -75,7 +75,7 @@ Raiz: `io.github.liperasz.acemotors`
 
 ```
 config/            WebConfig (/uploads com cache), OpenApiConfig (Swagger), SchedulingConfig, AsyncConfig
-config/security/   BasicSecurityConfig e OAuthSecurityConfig (um por profile), RouteRules, CorsConfig,
+config/security/   BasicSecurityConfig e OAuthSecurityConfig (um por profile), RouteRules, PermissionCheckInterceptor, CorsConfig,
                    AuthenticationConfig, PasswordConfig, MethodSecurityConfig, OAuthClientProperties
 controller/        XxxController: só recebe, chama o service e converte para DTO.
                    Área do cliente: Client*Controller e controllers em /me/...; administração: rotas sem /me
@@ -180,7 +180,7 @@ util/              CardUtils (Luhn e máscaras)
 
 - Jackson 3: pacote `tools.jackson.*`, mas as anotações continuam em `com.fasterxml.jackson.annotation`. `LocalDate` e `Instant` saem em ISO sem dependência extra.
 - `ResponseEntityExceptionHandler` recebe `HttpStatusCode`; `PropertyReferenceException` está em `org.springframework.data.core`; `QueryUtils` em `org.springframework.data.jpa.repository.query`; `@RequestParam` com `@Positive` gera `HandlerMethodValidationException` (já tratada).
-- O `@Valid` do corpo roda **antes** do `@PreAuthorize`: por isso a checagem de perfil também fica no `RouteRules`.
+- O `@Valid` do corpo roda **antes** do `@PreAuthorize`: por isso a checagem de perfil também fica no `RouteRules` e o `config/security/PermissionCheckInterceptor` avalia a expressão do `@PreAuthorize` do endpoint (método ou classe) antes da leitura do corpo (403 antes do 400). Só `hasAuthority(...)` combinados com `and`/`or` são suportados.
 - `AuthorizationManager` (Security 7) tem `authorize(...)` como método abstrato; `AuthorizationManagers.allOf/anyOf` combinam regras.
 - `DaoAuthenticationProvider` recebe o `UserDetailsService` no construtor. Como existe um bean desse provider, o aviso "UserDetailsService beans will not be used..." no log é esperado.
 - O servidor de autorização OAuth antigo do professor não existe mais: o `POST /oauth/token` é escrito à mão (`AuthenticationManager` + `NimbusJwtEncoder`), com dois `JwtDecoder` (o de access é `@Primary`; o `refreshTokenDecoder` é para o cookie).
