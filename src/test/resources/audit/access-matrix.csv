@@ -1,0 +1,112 @@
+# Matriz de acesso esperada: uma linha por endpoint registrado no código.
+# A lista de endpoints vem do código (AccessMatrixCoverageTest a confere nos dois sentidos);
+# quem pode chamar vem do guia de integração (seção "Quem pode o quê") e a permissão exigida
+# vem do nome das permissões do banco (V9), não da implementação.
+# PUBLIC: qualquer um · ANY_USER: cliente ou administrador logado · CLIENT: só cliente · ADMIN: só administrador
+# método;caminho;parâmetros;quem;permissão
+#
+# Autenticação e cadastro
+POST;/oauth/token;;PUBLIC;
+POST;/oauth/revoke;;PUBLIC;
+POST;/auth/register;;PUBLIC;
+POST;/auth/password-recovery;;PUBLIC;
+POST;/auth/password-reset;;PUBLIC;
+#
+# Catálogo: leitura pública (GET /products/** e /categories/**), escrita do administrador
+GET;/products;;PUBLIC;
+GET;/products;summary;PUBLIC;
+GET;/products/{id};;PUBLIC;
+# O guia de integração diz GET /products/** público; o histórico de status tem observações internas
+# e quem mudou: fica com o administrador (contradição registrada na auditoria)
+GET;/products/{id}/status-history;;ADMIN;ROLE_REGISTER_PRODUCT
+GET;/products/{productId}/reviews;;PUBLIC;
+POST;/products;;ADMIN;ROLE_REGISTER_PRODUCT
+PUT;/products/{id};;ADMIN;ROLE_REGISTER_PRODUCT
+PUT;/products/{id}/status;;ADMIN;ROLE_REGISTER_PRODUCT
+POST;/products/{id}/image;;ADMIN;ROLE_REGISTER_PRODUCT
+DELETE;/products/{id}/image;;ADMIN;ROLE_REGISTER_PRODUCT
+DELETE;/products/{id};;ADMIN;ROLE_REMOVE_PRODUCT
+GET;/categories;;PUBLIC;
+GET;/categories/{id};;PUBLIC;
+POST;/categories;;ADMIN;ROLE_REGISTER_CATEGORY
+PUT;/categories/{id};;ADMIN;ROLE_REGISTER_CATEGORY
+DELETE;/categories/{id};;ADMIN;ROLE_REMOVE_CATEGORY
+#
+# Avaliações: leitura pública, moderação do administrador
+GET;/reviews/{id};;PUBLIC;
+DELETE;/reviews/{id};;ADMIN;ROLE_MODERATE_REVIEW
+#
+# Minha conta: qualquer pessoa logada
+GET;/me;;ANY_USER;
+PUT;/me;;ANY_USER;
+PUT;/me/password;;ANY_USER;
+#
+# Área do cliente (/me/...)
+DELETE;/me;;CLIENT;ROLE_MANAGE_ACCOUNT
+POST;/me/reactivate;;CLIENT;ROLE_MANAGE_ACCOUNT
+GET;/me/addresses;;CLIENT;ROLE_MANAGE_ACCOUNT
+GET;/me/addresses/{id};;CLIENT;ROLE_MANAGE_ACCOUNT
+POST;/me/addresses;;CLIENT;ROLE_MANAGE_ACCOUNT
+PUT;/me/addresses/{id};;CLIENT;ROLE_MANAGE_ACCOUNT
+DELETE;/me/addresses/{id};;CLIENT;ROLE_MANAGE_ACCOUNT
+GET;/me/phones;;CLIENT;ROLE_MANAGE_ACCOUNT
+GET;/me/phones/{id};;CLIENT;ROLE_MANAGE_ACCOUNT
+POST;/me/phones;;CLIENT;ROLE_MANAGE_ACCOUNT
+PUT;/me/phones/{id};;CLIENT;ROLE_MANAGE_ACCOUNT
+DELETE;/me/phones/{id};;CLIENT;ROLE_MANAGE_ACCOUNT
+GET;/me/payment-methods;;CLIENT;ROLE_MANAGE_ACCOUNT
+GET;/me/payment-methods/{id};;CLIENT;ROLE_MANAGE_ACCOUNT
+POST;/me/payment-methods;;CLIENT;ROLE_MANAGE_ACCOUNT
+PUT;/me/payment-methods/{id};;CLIENT;ROLE_MANAGE_ACCOUNT
+DELETE;/me/payment-methods/{id};;CLIENT;ROLE_MANAGE_ACCOUNT
+GET;/me/favorites;;CLIENT;ROLE_MANAGE_FAVORITES
+GET;/me/favorites/{id};;CLIENT;ROLE_MANAGE_FAVORITES
+POST;/me/favorites;;CLIENT;ROLE_MANAGE_FAVORITES
+DELETE;/me/favorites/{id};;CLIENT;ROLE_MANAGE_FAVORITES
+GET;/me/cart;;CLIENT;ROLE_MANAGE_CART
+POST;/me/cart/items;;CLIENT;ROLE_MANAGE_CART
+PUT;/me/cart/items/{itemId};;CLIENT;ROLE_MANAGE_CART
+DELETE;/me/cart/items/{itemId};;CLIENT;ROLE_MANAGE_CART
+DELETE;/me/cart;;CLIENT;ROLE_MANAGE_CART
+GET;/me/coupons/validate;;CLIENT;ROLE_PLACE_ORDER
+GET;/me/orders;;CLIENT;ROLE_PLACE_ORDER
+GET;/me/orders/{orderId};;CLIENT;ROLE_PLACE_ORDER
+POST;/me/orders;;CLIENT;ROLE_PLACE_ORDER
+POST;/me/orders/{orderId}/cancel;;CLIENT;ROLE_PLACE_ORDER
+POST;/me/orders/{orderId}/payments;;CLIENT;ROLE_PAY_ORDER
+GET;/me/orders/{orderId}/payments;;CLIENT;ROLE_PAY_ORDER
+GET;/me/payments/{id};;CLIENT;ROLE_PAY_ORDER
+POST;/me/payments/{id}/confirm;;CLIENT;ROLE_PAY_ORDER
+POST;/me/payments/{id}/cancel;;CLIENT;ROLE_PAY_ORDER
+POST;/me/order-items/{orderItemId}/review;;CLIENT;ROLE_REVIEW_PRODUCT
+PUT;/me/reviews/{id};;CLIENT;ROLE_REVIEW_PRODUCT
+DELETE;/me/reviews/{id};;CLIENT;ROLE_REVIEW_PRODUCT
+#
+# Administração
+GET;/clients;;ADMIN;ROLE_SEARCH_CLIENT
+GET;/clients/{id};;ADMIN;ROLE_SEARCH_CLIENT
+GET;/clients/{id}/addresses;;ADMIN;ROLE_SEARCH_CLIENT
+GET;/clients/{id}/phones;;ADMIN;ROLE_SEARCH_CLIENT
+GET;/clients/{id}/status-history;;ADMIN;ROLE_SEARCH_CLIENT
+PUT;/clients/{id}/status;;ADMIN;ROLE_BLOCK_CLIENT
+GET;/orders;;ADMIN;ROLE_SEARCH_ORDER
+GET;/orders/{id};;ADMIN;ROLE_SEARCH_ORDER
+GET;/orders/{id}/status-history;;ADMIN;ROLE_SEARCH_ORDER
+PUT;/orders/{id}/status;;ADMIN;ROLE_UPDATE_ORDER_STATUS
+GET;/orders/{orderId}/payments;;ADMIN;ROLE_SEARCH_PAYMENT
+GET;/payments/{id};;ADMIN;ROLE_SEARCH_PAYMENT
+GET;/payments/{id}/status-history;;ADMIN;ROLE_SEARCH_PAYMENT
+GET;/coupons;;ADMIN;ROLE_SEARCH_COUPON
+GET;/coupons/{id};;ADMIN;ROLE_SEARCH_COUPON
+POST;/coupons;;ADMIN;ROLE_REGISTER_COUPON
+PUT;/coupons/{id};;ADMIN;ROLE_REGISTER_COUPON
+PUT;/coupons/{id}/active;;ADMIN;ROLE_REGISTER_COUPON
+DELETE;/coupons/{id};;ADMIN;ROLE_REMOVE_COUPON
+GET;/reports/sales/by-day;;ADMIN;ROLE_VIEW_REPORTS
+GET;/reports/sales/by-product;;ADMIN;ROLE_VIEW_REPORTS
+GET;/reports/sales/by-category;;ADMIN;ROLE_VIEW_REPORTS
+GET;/administrators;;ADMIN;ROLE_SEARCH_ADMINISTRATOR
+GET;/administrators/{id};;ADMIN;ROLE_SEARCH_ADMINISTRATOR
+POST;/administrators;;ADMIN;ROLE_REGISTER_ADMINISTRATOR
+PUT;/administrators/{id};;ADMIN;ROLE_REGISTER_ADMINISTRATOR
+DELETE;/administrators/{id};;ADMIN;ROLE_REMOVE_ADMINISTRATOR
