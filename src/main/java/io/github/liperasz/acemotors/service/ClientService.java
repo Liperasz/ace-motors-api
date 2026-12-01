@@ -118,6 +118,11 @@ public class ClientService {
         if (client.getStatus() == request.status()) {
             throw new BusinessException("status.unchanged", "O cliente já está com status " + request.status());
         }
+        // A desativação é um pedido de exclusão do titular: só ele desfaz (reativando dentro do prazo)
+        if (client.getStatus() == ClientStatus.INACTIVE) {
+            throw new BusinessException("client.deactivated-by-owner",
+                    "Cliente " + id + " desativou a própria conta; só ele pode reativar");
+        }
 
         recordStatus(client, request.status(), administratorService.findForAction(adminId), request.notes());
 

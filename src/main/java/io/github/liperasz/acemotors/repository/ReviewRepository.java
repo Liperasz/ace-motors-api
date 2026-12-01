@@ -5,6 +5,7 @@ import io.github.liperasz.acemotors.entity.Review;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 
 import java.util.Collection;
@@ -35,4 +36,11 @@ public interface ReviewRepository extends JpaRepository<Review, Long> {
             group by r.orderItem.product.id
             """)
     List<ProductRating> findRatings(Collection<Long> productIds);
+
+    // Anonimização: o comentário (texto livre, pode identificar a pessoa) sai; a nota continua na média
+    @Modifying
+    @Query("""
+            update Review r set r.comment = null
+            where r.orderItem.id in (select i.id from OrderItem i where i.order.client.id = :clientId)""")
+    int eraseCommentsByClientId(Long clientId);
 }

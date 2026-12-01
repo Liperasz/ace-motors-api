@@ -128,6 +128,7 @@ Sobe o MySQL e a API (`http://localhost:8080`). As imagens enviadas ficam em um 
 | `PASSWORD_RECOVERY_MAX_PER_HOUR` | | `5` | Links por conta a cada hora. |
 | `LOGIN_MAX_FAILURES`, `LOGIN_LOCK_MINUTES` | | `5`, `15` | Senhas erradas antes de travar o login, e por quanto tempo. |
 | `ACCOUNT_DELETION_GRACE_DAYS` | | `30` | Prazo para reativar a conta desativada. |
+| `ACCOUNT_BLOCKED_RETENTION_DAYS` | | `180` | Prazo, desde o último bloqueio, para a conta bloqueada também ser anonimizada (salvo pedido pago ou enviado). |
 | `ACCOUNT_ANONYMIZATION_CRON` | | `0 0 3 * * *` | Quando roda a anonimização das contas vencidas (todo dia às 3h). |
 | `ORDER_PAYMENT_DEADLINE_MINUTES` | | `60` | Prazo para pagar um pedido, contado do checkout. Depois dele o pagamento é recusado. |
 | `ORDER_EXPIRATION_CRON` | | `0 * * * * *` | Quando roda o cancelamento dos pedidos com o prazo vencido (todo minuto). |
