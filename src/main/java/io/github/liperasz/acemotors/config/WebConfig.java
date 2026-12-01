@@ -1,15 +1,18 @@
 package io.github.liperasz.acemotors.config;
 
+import io.github.liperasz.acemotors.config.security.PermissionCheckInterceptor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.CacheControl;
+import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
 import org.springframework.web.servlet.config.annotation.ResourceHandlerRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
 import java.nio.file.Path;
 import java.time.Duration;
 
-// Configurações da camada web: arquivos estáticos de /uploads. O CORS fica em config/security/CorsConfig
+// Configurações da camada web: arquivos estáticos de /uploads e a conferência de permissão antes da leitura do
+// corpo (PermissionCheckInterceptor). O CORS fica em config/security/CorsConfig
 @Configuration
 public class WebConfig implements WebMvcConfigurer {
 
@@ -33,5 +36,10 @@ public class WebConfig implements WebMvcConfigurer {
         registry.addResourceHandler("/uploads/**")
                 .addResourceLocations(location)
                 .setCacheControl(CacheControl.maxAge(Duration.ofDays(30)).cachePublic());
+    }
+
+    @Override
+    public void addInterceptors(InterceptorRegistry registry) {
+        registry.addInterceptor(new PermissionCheckInterceptor());
     }
 }
