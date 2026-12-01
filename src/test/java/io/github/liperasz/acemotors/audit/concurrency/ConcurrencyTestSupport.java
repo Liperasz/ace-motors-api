@@ -272,9 +272,9 @@ abstract class ConcurrencyTestSupport extends AuditTestBase {
         return call(HttpMethod.POST, "/me/orders/" + orderId + "/payments", buyer.token(), "{\"method\":\"PIX\"}");
     }
 
-    // Única rota de confirmação do PIX que existe hoje (R-04 prevê movê-la para o "banco" ou o administrador)
+    // R-04: quem confirma o PIX é o administrador (o comprador fica no parâmetro para mostrar de quem é o pedido)
     protected Response confirmPix(Buyer buyer, long paymentId) {
-        return call(HttpMethod.POST, "/me/payments/" + paymentId + "/confirm", buyer.token(), null);
+        return call(HttpMethod.POST, "/payments/" + paymentId + "/confirm", adminToken(), null);
     }
 
     protected Response clientCancel(Buyer buyer, long orderId) {

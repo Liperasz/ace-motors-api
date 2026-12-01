@@ -23,7 +23,7 @@ class TransitionConflictTest extends StateTestSupport {
     }
 
     private Response confirm(OrderFixture order, long paymentId) {
-        return call(HttpMethod.POST, "/me/payments/" + paymentId + "/confirm", order.buyer().token(), null);
+        return call(HttpMethod.POST, "/payments/" + paymentId + "/confirm", adminToken(), null);
     }
 
     private int approvedPayments(long orderId) {

@@ -76,7 +76,6 @@ POST;/me/orders/{orderId}/cancel;;CLIENT;ROLE_PLACE_ORDER
 POST;/me/orders/{orderId}/payments;;CLIENT;ROLE_PAY_ORDER
 GET;/me/orders/{orderId}/payments;;CLIENT;ROLE_PAY_ORDER
 GET;/me/payments/{id};;CLIENT;ROLE_PAY_ORDER
-POST;/me/payments/{id}/confirm;;CLIENT;ROLE_PAY_ORDER
 POST;/me/payments/{id}/cancel;;CLIENT;ROLE_PAY_ORDER
 POST;/me/order-items/{orderItemId}/review;;CLIENT;ROLE_REVIEW_PRODUCT
 PUT;/me/reviews/{id};;CLIENT;ROLE_REVIEW_PRODUCT
@@ -96,6 +95,8 @@ PUT;/orders/{id}/status;;ADMIN;ROLE_UPDATE_ORDER_STATUS
 GET;/orders/{orderId}/payments;;ADMIN;ROLE_SEARCH_PAYMENT
 GET;/payments/{id};;ADMIN;ROLE_SEARCH_PAYMENT
 GET;/payments/{id}/status-history;;ADMIN;ROLE_SEARCH_PAYMENT
+# R-04: o PIX é confirmado pelo administrador (confirmar leva o pedido a PAID, por isso a permissão de status)
+POST;/payments/{id}/confirm;;ADMIN;ROLE_UPDATE_ORDER_STATUS
 GET;/coupons;;ADMIN;ROLE_SEARCH_COUPON
 GET;/coupons/{id};;ADMIN;ROLE_SEARCH_COUPON
 POST;/coupons;;ADMIN;ROLE_REGISTER_COUPON

@@ -34,7 +34,7 @@ API REST do **Ace Motors**, um e-commerce de carros de luxo e de tecnologia futu
 - **Catálogo público:** produtos e categorias com busca, filtros (nome, faixa de preço, categoria/tecnologia, status), paginação, ordenação, imagens WebP e média das avaliações.
 - **Conta do cliente:** cadastro, login, perfil, troca e recuperação de senha por e-mail, endereços, telefones, formas de pagamento salvas (só mascaradas), favoritos, desativação da conta com prazo para reativar.
 - **Compra:** carrinho com preço atual, cupons (percentual ou valor fixo, com validade e limite de usos), checkout com preço congelado e cópia do endereço de entrega, histórico e cancelamento de pedidos.
-- **Pagamento simulado:** cartão (validado pelo algoritmo de Luhn) e PIX (com "copia e cola" fictício e confirmação), estorno no cancelamento.
+- **Pagamento simulado:** cartão (validado pelo algoritmo de Luhn) e PIX (com "copia e cola" fictício, confirmado pelo administrador), estorno no cancelamento.
 - **Avaliações:** só de itens comprados e entregues, uma por item, nota de 1 a 5.
 - **Administração:** produtos (status, histórico e imagem), categorias, cupons, clientes (consulta e bloqueio), pedidos (fluxo de status com histórico), pagamentos, administradores, moderação de avaliações e relatórios de vendas por dia, produto e categoria.
 

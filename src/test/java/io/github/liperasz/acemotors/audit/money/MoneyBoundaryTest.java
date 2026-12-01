@@ -199,7 +199,7 @@ class MoneyBoundaryTest extends MoneyTestSupport {
 
         long paymentId = expectStatus(payByPix(buyer, orderId), 201, "PIX").id();
         assertThat((BigDecimal) payments(orderId).get(0).get("amount")).as("PIX pendente").isEqualByComparingTo(total);
-        expectStatus(call(HttpMethod.POST, "/me/payments/" + paymentId + "/confirm", buyer.token(), null),
+        expectStatus(call(HttpMethod.POST, "/payments/" + paymentId + "/confirm", admin, null),
                 200, "confirmação");
 
         List<Map<String, Object>> stored = payments(orderId);

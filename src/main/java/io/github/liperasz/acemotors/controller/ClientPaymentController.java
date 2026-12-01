@@ -60,13 +60,6 @@ public class ClientPaymentController {
         return PaymentResponse.from(paymentService.findByClient(currentUser.personId(), id));
     }
 
-    // Simula o banco confirmando o PIX
-    @Operation(summary = "Simular a confirmação do PIX pelo banco")
-    @PostMapping("/payments/{id}/confirm")
-    public PaymentResponse confirmPix(@PathVariable Long id) {
-        return PaymentResponse.from(paymentService.confirmPix(currentUser.personId(), id));
-    }
-
     // Cancela um PIX que ainda não foi pago, liberando o pedido para outra forma de pagamento
     @Operation(summary = "Cancelar PIX pendente")
     @PostMapping("/payments/{id}/cancel")
