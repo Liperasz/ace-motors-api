@@ -136,7 +136,8 @@ Sobe o MySQL e a API (`http://localhost:8080`). As imagens enviadas ficam em um 
 | `SWAGGER_ENABLED` | | `true` | Liga/desliga a documentação interativa. |
 | `UPLOAD_DIR` | | `uploads` | Pasta das imagens enviadas. |
 | `SHOW_SQL` | | `false` | Mostra o SQL no log. |
-| `TZ` | | `America/Sao_Paulo` | Fuso do container da API. |
+| `TZ` | | `America/Sao_Paulo` | Fuso do container da API (só os logs; o dia de negócio vem de `BUSINESS_ZONE`). |
+| `BUSINESS_ZONE` | | `America/Sao_Paulo` | Fuso do "dia" de negócio: validade dos cupons, filtros de pedido por data e relatórios. |
 
 ## E-mail de recuperação de senha com Gmail
 
