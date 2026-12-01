@@ -4,6 +4,7 @@ import io.github.liperasz.acemotors.dto.coupon.CouponValidationResponse;
 import io.github.liperasz.acemotors.service.CouponService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -28,7 +29,7 @@ public class ClientCouponController {
     @Operation(summary = "Simular o desconto de um cupom")
     @GetMapping("/validate")
     public CouponValidationResponse validate(@RequestParam String code,
-                                             @RequestParam @NotNull @Positive BigDecimal subtotal) {
+                                             @RequestParam @NotNull @Positive @Digits(integer = 10, fraction = 2) BigDecimal subtotal) {
         return couponService.simulate(code, subtotal);
     }
 }

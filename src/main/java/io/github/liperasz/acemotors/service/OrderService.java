@@ -18,6 +18,7 @@ import io.github.liperasz.acemotors.service.exception.ResourceNotFoundException;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -42,6 +43,9 @@ public class OrderService {
             OrderStatus.RETURNED, Set.of(),
             OrderStatus.CANCELLED, Set.of()
     );
+
+    // Maior valor que cabe nas colunas DECIMAL(12,2) do pedido
+    private static final BigDecimal MAX_ORDER_VALUE = new BigDecimal("9999999999.99");
 
     // Pedidos que já deram baixa no estoque
     private static final Set<OrderStatus> PAID_STATUSES = Set.of(OrderStatus.PAID, OrderStatus.SHIPPED);
@@ -182,9 +186,22 @@ public class OrderService {
             order.setCoupon(coupon);
         }
 
+        // Teto das colunas DECIMAL(12,2) do pedido: acima disso o banco recusaria com um erro genérico
+        if (subtotal.compareTo(MAX_ORDER_VALUE) > 0) {
+            throw new BusinessException("order.total-too-large",
+                    "Subtotal " + subtotal + " passa do máximo de " + MAX_ORDER_VALUE);
+        }
+
         order.setSubtotal(subtotal);
         order.setDiscount(discount);
         order.setTotal(subtotal.subtract(discount));
+
+        // O preço mudou entre a tela do cliente e o checkout: a exceção desfaz tudo (pedido, cupom, carrinho)
+        if (request.expectedTotal() != null && request.expectedTotal().compareTo(order.getTotal()) != 0) {
+            throw new BusinessException("order.price-changed",
+                    "Total calculado: " + order.getTotal() + " (esperado: " + request.expectedTotal() + ")",
+                    HttpStatus.CONFLICT);
+        }
 
         // Snapshot: cópia do endereço e do total, que não muda mesmo se o cliente editar o endereço depois
         OrderSnapshot snapshot = new OrderSnapshot();
