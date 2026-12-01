@@ -150,6 +150,13 @@ abstract class AccessTestSupport extends AuditTestBase {
         return email;
     }
 
+    // R-02: só o super administrador gerencia administradores (o token ganha ROLE_SUPER_ADMINISTRATOR no login)
+    protected String createSuperAdministrator(String prefix) {
+        String email = createAdministrator(prefix);
+        jdbc.update("UPDATE administrator SET super_admin = 1 WHERE id = ?", personId(email));
+        return email;
+    }
+
     protected long personId(String email) {
         return jdbc.queryForObject("SELECT id FROM person WHERE email = ?", Long.class, email);
     }

@@ -19,6 +19,8 @@ public final class RouteRules {
 
     private static final String CLIENT = "ROLE_CLIENT";
 
+    private static final String SUPER_ADMINISTRATOR = "ROLE_SUPER_ADMINISTRATOR";
+
     // Áreas só de administrador
     private static final String[] ADMIN_AREA = {
             "/clients/**", "/orders/**", "/payments/**", "/administrators/**", "/reports/**", "/coupons/**"
@@ -48,6 +50,12 @@ public final class RouteRules {
 
         // Área do cliente: carrinho, pedidos, pagamentos, endereços...
         auth.requestMatchers("/me/**").access(access(CLIENT, checkScopes));
+
+        // Gerenciar administradores (criar, editar, desativar, reativar): só o super administrador
+        auth.requestMatchers(HttpMethod.POST, "/administrators", "/administrators/**")
+                .access(access(SUPER_ADMINISTRATOR, checkScopes));
+        auth.requestMatchers(HttpMethod.PUT, "/administrators/**").access(access(SUPER_ADMINISTRATOR, checkScopes));
+        auth.requestMatchers(HttpMethod.DELETE, "/administrators/**").access(access(SUPER_ADMINISTRATOR, checkScopes));
 
         // Administração: catálogo (escrita), clientes, pedidos, pagamentos, cupons, relatórios e moderação
         auth.requestMatchers(ADMIN_AREA).access(access(ADMINISTRATOR, checkScopes));

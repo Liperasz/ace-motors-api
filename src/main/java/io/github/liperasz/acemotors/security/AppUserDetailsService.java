@@ -3,6 +3,7 @@ package io.github.liperasz.acemotors.security;
 import io.github.liperasz.acemotors.entity.Administrator;
 import io.github.liperasz.acemotors.entity.Client;
 import io.github.liperasz.acemotors.entity.Person;
+import io.github.liperasz.acemotors.enums.AdministratorStatus;
 import io.github.liperasz.acemotors.enums.ClientStatus;
 import io.github.liperasz.acemotors.repository.PersonRepository;
 import io.github.liperasz.acemotors.service.PersonService;
@@ -66,6 +67,11 @@ public class AppUserDetailsService implements UserDetailsService {
             enabled = client.getAnonymizedAt() == null && !deadlinePassed;
         }
 
+        // Administrador desativado: login e renovação recusados
+        if (person instanceof Administrator admin) {
+            enabled = admin.getStatus() == AdministratorStatus.ACTIVE;
+        }
+
         return new AppUser(person, enabled, locked, authoritiesOf(person));
     }
 
@@ -77,6 +83,11 @@ public class AppUserDetailsService implements UserDetailsService {
 
         authorities.add(new SimpleGrantedAuthority(
                 person instanceof Administrator ? "ROLE_ADMINISTRATOR" : "ROLE_CLIENT"));
+
+        if (person instanceof Administrator admin && admin.isSuperAdmin()) {
+            authorities.add(new SimpleGrantedAuthority("ROLE_SUPER_ADMINISTRATOR"));
+        }
+
         return authorities;
     }
 }

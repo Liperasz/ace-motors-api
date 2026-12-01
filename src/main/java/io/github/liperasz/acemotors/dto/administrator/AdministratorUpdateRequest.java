@@ -13,6 +13,9 @@ public record AdministratorUpdateRequest(
         @NotBlank
         @Email
         @Size(max = 255)
-        String email
+        String email,
+
+        // Opcional: vazio = mantém o papel atual
+        Boolean superAdmin
 ) {
 }

@@ -60,7 +60,7 @@ public class MeController {
     public ProfileResponse update(@Valid @RequestBody ProfileUpdateRequest request) {
         Long id = currentUser.personId();
         Person person = currentUser.isAdministrator()
-                ? administratorService.update(id, new AdministratorUpdateRequest(request.name(), request.email()))
+                ? administratorService.update(id, new AdministratorUpdateRequest(request.name(), request.email(), null))
                 : clientService.update(id, request);
 
         return ProfileResponse.from(person);
