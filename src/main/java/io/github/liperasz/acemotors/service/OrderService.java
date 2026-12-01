@@ -31,14 +31,20 @@ import java.util.Set;
 @Service
 public class OrderService {
 
-    // Para quais status cada status pode ir
+    // Para quais status cada status pode ir. SHIPPED → CANCELLED é o extravio ou a recusa na entrega (com estorno);
+    // a devolução é pedida pelo cliente e aprovada (RETURNED) ou recusada (volta a DELIVERED) pelo administrador
     private static final Map<OrderStatus, Set<OrderStatus>> ALLOWED_TRANSITIONS = Map.of(
             OrderStatus.AWAITING_PAYMENT, Set.of(OrderStatus.PAID, OrderStatus.CANCELLED),
             OrderStatus.PAID, Set.of(OrderStatus.SHIPPED, OrderStatus.CANCELLED),
-            OrderStatus.SHIPPED, Set.of(OrderStatus.DELIVERED),
-            OrderStatus.DELIVERED, Set.of(),
+            OrderStatus.SHIPPED, Set.of(OrderStatus.DELIVERED, OrderStatus.CANCELLED),
+            OrderStatus.DELIVERED, Set.of(OrderStatus.RETURN_REQUESTED),
+            OrderStatus.RETURN_REQUESTED, Set.of(OrderStatus.RETURNED, OrderStatus.DELIVERED),
+            OrderStatus.RETURNED, Set.of(),
             OrderStatus.CANCELLED, Set.of()
     );
+
+    // Prazo de arrependimento depois da entrega (Código de Defesa do Consumidor)
+    private static final int RETURN_DAYS = 7;
 
     private final OrderRepository orderRepository;
 
@@ -198,9 +204,15 @@ public class OrderService {
         Orders order = findByIdForUpdate(id);
 
         // PAID só acontece por pagamento aprovado; à mão, o pedido ficaria pago sem pagamento
-        if (request.status() == OrderStatus.PAID) {
+        if (request.status() == OrderStatus.PAID && order.getStatus() != OrderStatus.PAID) {
             throw new BusinessException("order.paid-only-by-payment",
                     "Pedido " + id + " só passa para PAID por um pagamento aprovado");
+        }
+
+        // A devolução só é aberta pelo cliente, dentro do prazo (requestReturn)
+        if (request.status() == OrderStatus.RETURN_REQUESTED && order.getStatus() != OrderStatus.RETURN_REQUESTED) {
+            throw new BusinessException("order.invalid-transition",
+                    "Pedido " + id + " só vai para RETURN_REQUESTED a pedido do cliente");
         }
 
         Administrator admin = administratorService.findForAction(adminId);
@@ -221,10 +233,39 @@ public class OrderService {
         return changeStatus(order, OrderStatus.CANCELLED, null, "Cancelado pelo cliente");
     }
 
+    // Arrependimento: o cliente pede a devolução até 7 dias depois da entrega. O estorno só acontece quando o
+    // administrador aprova; o prazo conta da primeira entrega (uma devolução recusada não reabre o prazo)
+    @Transactional
+    public Orders requestReturn(Long clientId, Long id, String reason) {
+        Orders order = findByClientForUpdate(clientId, id);
+
+        if (order.getStatus() != OrderStatus.DELIVERED) {
+            throw new BusinessException("order.return-not-allowed",
+                    "Pedido " + id + " está com status " + order.getStatus());
+        }
+
+        Instant deliveredAt = historyRepository
+                .findFirstByOrderIdAndNewStatusOrderByUpdateTimeAsc(id, OrderStatus.DELIVERED)
+                .map(OrderStatusHistory::getUpdateTime)
+                .orElseThrow(() -> new BusinessException("order.return-not-allowed",
+                        "Pedido " + id + " não tem registro de entrega"));
+        Instant deadline = deliveredAt.plus(RETURN_DAYS, ChronoUnit.DAYS);
+
+        if (deadline.isBefore(Instant.now())) {
+            throw new BusinessException("order.return-expired", "Prazo de devolução terminou em " + deadline);
+        }
+
+        return changeStatus(order, OrderStatus.RETURN_REQUESTED, null, "Devolução pedida: " + reason);
+    }
+
     // Usado também pelo pagamento (mudança automática, admin = null)
     @Transactional
     public Orders changeStatus(Orders order, OrderStatus newStatus, Administrator admin, String notes) {
         OrderStatus current = order.getStatus();
+
+        if (current == newStatus) {
+            throw new BusinessException("status.unchanged", "Pedido " + order.getId() + " já está " + current);
+        }
 
         if (!ALLOWED_TRANSITIONS.get(current).contains(newStatus)) {
             throw new BusinessException("order.invalid-transition",
@@ -240,6 +281,11 @@ public class OrderService {
             // Pagamento já aprovado é estornado; PIX pendente é recusado
             updatePayments(order, PaymentStatus.APPROVED, PaymentStatus.REFUNDED, admin);
             updatePayments(order, PaymentStatus.PENDING, PaymentStatus.DECLINED, admin);
+        }
+
+        // Devolução aprovada: estorno, mas o uso do cupom não volta (o desconto já foi aproveitado)
+        if (newStatus == OrderStatus.RETURNED) {
+            updatePayments(order, PaymentStatus.APPROVED, PaymentStatus.REFUNDED, admin);
         }
 
         saveHistory(order, current, newStatus, admin, notes);

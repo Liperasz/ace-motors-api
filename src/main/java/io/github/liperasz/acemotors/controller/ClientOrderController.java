@@ -1,6 +1,7 @@
 package io.github.liperasz.acemotors.controller;
 
 import io.github.liperasz.acemotors.dto.order.CheckoutRequest;
+import io.github.liperasz.acemotors.dto.order.OrderReturnRequest;
 import io.github.liperasz.acemotors.dto.order.OrderResponse;
 import io.github.liperasz.acemotors.dto.order.OrderSummary;
 import io.github.liperasz.acemotors.entity.Orders;
@@ -54,6 +55,13 @@ public class ClientOrderController {
     @PostMapping("/{orderId}/cancel")
     public OrderResponse cancel(@PathVariable Long orderId) {
         return OrderResponse.from(orderService.cancelByClient(currentUser.personId(), orderId));
+    }
+
+    // Arrependimento: pede a devolução de um pedido entregue (até 7 dias depois da entrega)
+    @Operation(summary = "Pedir a devolução de um pedido entregue")
+    @PostMapping("/{orderId}/return")
+    public OrderResponse requestReturn(@PathVariable Long orderId, @Valid @RequestBody OrderReturnRequest request) {
+        return OrderResponse.from(orderService.requestReturn(currentUser.personId(), orderId, request.reason()));
     }
 
     // Checkout. O Location aponta para /me/orders/{id} (onde o pedido é consultado),
