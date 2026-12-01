@@ -8,6 +8,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 
+import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -19,6 +20,10 @@ public interface OrderRepository extends JpaRepository<Orders, Long>, OrderRepos
 
     // Pedido de um cliente específico (impede ver ou cancelar o pedido de outro cliente)
     Optional<Orders> findByIdAndClientId(Long id, Long clientId);
+
+    // Pedidos aguardando pagamento criados antes do limite (prazo de pagamento vencido)
+    @Query("select o.id from Orders o where o.status = :status and o.createdAt < :limit")
+    List<Long> findIdsByStatusAndCreatedAtBefore(OrderStatus status, Instant limit);
 
     // Trava o pedido até o fim da transação: pagar, confirmar o PIX e cancelar o mesmo pedido ao mesmo tempo
     // passam a acontecer uma depois da outra, cada uma vendo o resultado da anterior

@@ -82,6 +82,7 @@ public class PaymentService {
             throw new BusinessException("payment.order-not-awaiting",
                     "Pedido " + orderId + " está com status " + order.getStatus());
         }
+        orderService.checkPaymentDeadline(order);
 
         // Um PIX pendente precisa ser confirmado antes de outra tentativa
         if (paymentRepository.existsByOrderIdAndStatus(orderId, PaymentStatus.PENDING)) {
@@ -129,6 +130,7 @@ public class PaymentService {
     @Transactional
     public Payment confirmPix(Long clientId, Long id) {
         Payment payment = findPendingPix(clientId, id);
+        orderService.checkPaymentDeadline(payment.getOrder());
 
         saveHistory(payment, PaymentStatus.PENDING, PaymentStatus.APPROVED);
         payment.setStatus(PaymentStatus.APPROVED);

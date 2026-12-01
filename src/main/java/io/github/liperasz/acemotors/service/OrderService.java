@@ -15,12 +15,15 @@ import io.github.liperasz.acemotors.repository.PaymentStatusHistoryRepository;
 import io.github.liperasz.acemotors.repository.filter.OrderFilter;
 import io.github.liperasz.acemotors.service.exception.BusinessException;
 import io.github.liperasz.acemotors.service.exception.ResourceNotFoundException;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -59,12 +62,15 @@ public class OrderService {
 
     private final PaymentStatusHistoryRepository paymentHistoryRepository;
 
+    private final long paymentDeadlineMinutes;
+
     public OrderService (OrderRepository orderRepository, OrderStatusHistoryRepository historyRepository,
                          CartRepository cartRepository, CartItemRepository cartItemRepository,
                          AddressRepository addressRepository, ClientService clientService,
                          ProductService productService, CouponService couponService,
                          AdministratorService administratorService, PaymentRepository paymentRepository,
-                         PaymentStatusHistoryRepository paymentHistoryRepository) {
+                         PaymentStatusHistoryRepository paymentHistoryRepository,
+                         @Value("${app.order.payment-deadline-minutes}") long paymentDeadlineMinutes) {
         this.orderRepository = orderRepository;
         this.historyRepository = historyRepository;
         this.cartRepository = cartRepository;
@@ -76,6 +82,7 @@ public class OrderService {
         this.administratorService = administratorService;
         this.paymentRepository = paymentRepository;
         this.paymentHistoryRepository = paymentHistoryRepository;
+        this.paymentDeadlineMinutes = paymentDeadlineMinutes;
     }
 
     public Page<Orders> filter(OrderFilter filter, Pageable pageable) {
@@ -240,9 +247,41 @@ public class OrderService {
         return orderRepository.save(order);
     }
 
+    // Pagamento depois do prazo é recusado mesmo que a tarefa agendada ainda não tenha cancelado o pedido
+    public void checkPaymentDeadline(Orders order) {
+
+        if (paymentDeadlineOf(order).isBefore(Instant.now())) {
+            throw new BusinessException("order.payment-expired",
+                    "Prazo de pagamento do pedido " + order.getId() + " terminou em " + paymentDeadlineOf(order));
+        }
+    }
+
+    // Ids dos pedidos aguardando pagamento com o prazo vencido (usado pela tarefa agendada)
+    public List<Long> findOverdueIds() {
+        Instant limit = Instant.now().minus(paymentDeadlineMinutes, ChronoUnit.MINUTES);
+        return orderRepository.findIdsByStatusAndCreatedAtBefore(OrderStatus.AWAITING_PAYMENT, limit);
+    }
+
+    // Cancela o pedido vencido pela mesma rotina do cancelamento manual (cupom devolvido, PIX recusado).
+    // Confere de novo com o pedido travado: ele pode ter sido pago ou cancelado desde a busca
+    @Transactional
+    public void expire(Long id) {
+        Orders order = findByIdForUpdate(id);
+
+        if (order.getStatus() != OrderStatus.AWAITING_PAYMENT || !paymentDeadlineOf(order).isBefore(Instant.now())) {
+            return;
+        }
+
+        changeStatus(order, OrderStatus.CANCELLED, null, "Cancelado: prazo de pagamento vencido");
+    }
+
     public Page<OrderStatusHistory> findStatusHistory(Long id, Pageable pageable) {
         findById(id);
         return historyRepository.findByOrderIdOrderByUpdateTimeDesc(id, pageable);
+    }
+
+    private Instant paymentDeadlineOf(Orders order) {
+        return order.getCreatedAt().plus(paymentDeadlineMinutes, ChronoUnit.MINUTES);
     }
 
     // Itens do carrinho que vão virar pedido: todos, ou só os ids informados

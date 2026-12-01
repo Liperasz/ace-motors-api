@@ -1,7 +1,9 @@
 package io.github.liperasz.acemotors.audit.state;
 
+import io.github.liperasz.acemotors.job.ExpiredOrderJob;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpMethod;
 
 import java.util.List;
@@ -12,6 +14,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 // Transições automáticas (pagamento aprovado, cancelamento pela desativação da conta, prazo de pagamento)
 // que disputam o mesmo pedido com uma transição manual (cancelamento, confirmação do PIX)
 class TransitionConflictTest extends StateTestSupport {
+
+    @Autowired
+    private ExpiredOrderJob expiredOrderJob;
 
     private long pendingPix(OrderFixture order) {
         return expectStatus(payByPix(order.buyer(), order.orderId()), 201, "PIX").id();
@@ -153,6 +158,38 @@ class TransitionConflictTest extends StateTestSupport {
 
         assertThat(approvedPayments(order.orderId())).as("corpo: %s", response.body()).isZero();
         assertThat(orderStatus(order.orderId())).isNotEqualTo("PAID");
+    }
+
+    @Test
+    @DisplayName("R-03: a tarefa cancela o pedido vencido pela rotina de cancelamento (cupom devolvido, PIX recusado)")
+    void expirationJobCancelsOverdueOrder() {
+        OrderFixture order = orderIn("AWAITING_PAYMENT");
+        long pix = pendingPix(order);
+        int usage = couponUsage(order.couponId());
+        expireDeadline(order);
+
+        expiredOrderJob.run();
+
+        assertThat(orderStatus(order.orderId())).isEqualTo("CANCELLED");
+        assertThat(paymentStatus(pix)).isEqualTo("DECLINED");
+        assertThat(couponUsage(order.couponId())).isEqualTo(usage - 1);
+        List<Map<String, Object>> history = orderHistory(order.orderId());
+        assertThat(history.get(history.size() - 1)).containsEntry("new_status", "CANCELLED")
+                .containsEntry("changed_by_id", null);
+        assertThat(jdbc.queryForObject("""
+                SELECT update_notes FROM order_status_history WHERE order_id = ? AND new_status = 'CANCELLED'""",
+                String.class, order.orderId())).contains("prazo");
+    }
+
+    @Test
+    @DisplayName("R-03: a tarefa não mexe no pedido ainda dentro do prazo")
+    void expirationJobKeepsOrderWithinDeadline() {
+        OrderFixture order = orderIn("AWAITING_PAYMENT");
+        OrderSnapshot before = snapshot(order);
+
+        expiredOrderJob.run();
+
+        assertThat(snapshot(order)).isEqualTo(before);
     }
 
     // O relógio não é injetável: o prazo vence movendo a data do checkout para 2 horas atrás
