@@ -120,6 +120,21 @@ public class CouponService {
         return coupon;
     }
 
+    // Conta mais um uso no checkout. A conferência acontece no próprio UPDATE, então dois checkouts com o
+    // último uso ao mesmo tempo não passam juntos
+    public void registerUse(Coupon coupon) {
+
+        if (couponRepository.incrementUsage(coupon.getId()) == 0) {
+            throw new BusinessException("coupon.usage-exhausted", "Cupom atingiu " + coupon.getMaxUsage() + " usos");
+        }
+    }
+
+    // Pedido cancelado devolve o uso
+    public void releaseUse(Coupon coupon) {
+
+        couponRepository.decrementUsage(coupon.getId());
+    }
+
     // Percentual: subtotal x valor / 100. Fixo: o valor, mas nunca mais que o subtotal
     public BigDecimal calculateDiscount(Coupon coupon, BigDecimal subtotal) {
         BigDecimal discount;

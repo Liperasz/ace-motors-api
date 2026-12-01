@@ -3,6 +3,7 @@ package io.github.liperasz.acemotors.exceptionhandler;
 import io.github.liperasz.acemotors.service.exception.BusinessException;
 import io.github.liperasz.acemotors.service.exception.ResourceNotFoundException;
 import io.github.liperasz.acemotors.service.exception.TooManyRequestsException;
+import org.hibernate.exception.ConstraintViolationException;
 import org.springframework.context.MessageSource;
 import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.core.NestedExceptionUtils;
@@ -30,11 +31,21 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 
 import java.util.List;
+import java.util.Map;
 
 // Trata as exceções de todos os controllers em um lugar só.
 // Toda resposta de erro é uma lista de ApiError (mensagem para o usuário + mensagem para o desenvolvedor)
 @ControllerAdvice
 public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
+
+    // Chaves únicas que já têm mensagem própria nos services
+    private static final Map<String, String> UNIQUE_KEY_MESSAGES = Map.of(
+            "uk_person_email", "email.already-in-use",
+            "uk_review_order_item", "review.already-exists",
+            "uk_favorite_client_product", "favorite.already-exists",
+            "uk_category_name", "category.name-in-use",
+            "uk_coupon_code", "coupon.code-in-use"
+    );
 
     private final MessageSource messageSource;
 
@@ -84,9 +95,25 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
         return handleExceptionInternal(ex, errors, new HttpHeaders(), HttpStatus.NOT_FOUND, request);
     }
 
-    // Violação de integridade no banco (ex: excluir categoria que ainda tem produtos)
+    // Violação de integridade no banco (ex: excluir categoria que ainda tem produtos).
+    // Chave única violada é uma disputa: duas requisições iguais passaram juntas pela conferência do service
+    // (ex: o mesmo e-mail cadastrado duas vezes ao mesmo tempo). A que chegou depois recebe o mesmo 409 que
+    // receberia se tivesse chegado sozinha
     @ExceptionHandler(DataIntegrityViolationException.class)
     public ResponseEntity<Object> handleDataIntegrityViolation(DataIntegrityViolationException ex, WebRequest request) {
+        String constraint = constraintName(ex);
+
+        if (constraint != null && constraint.contains("uk_")) {
+            String key = UNIQUE_KEY_MESSAGES.entrySet().stream()
+                    .filter(entry -> constraint.endsWith(entry.getKey()))
+                    .map(Map.Entry::getValue)
+                    .findFirst()
+                    .orElse("resource.conflict");
+
+            List<ApiError> errors = List.of(new ApiError(message(key), "Registro duplicado"));
+            return handleExceptionInternal(ex, errors, new HttpHeaders(), HttpStatus.CONFLICT, request);
+        }
+
         List<ApiError> errors = List.of(new ApiError(message("resource.operation-not-allowed"), rootCause(ex)));
         return handleExceptionInternal(ex, errors, new HttpHeaders(), HttpStatus.BAD_REQUEST, request);
     }
@@ -175,6 +202,20 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
 
     private String message(String key) {
         return messageSource.getMessage(key, null, LocaleContextHolder.getLocale());
+    }
+
+    // Nome da constraint violada, como o Hibernate extraiu da mensagem do banco (ex: "person.uk_person_email")
+    private String constraintName(Exception ex) {
+
+        Throwable cause = ex;
+        while (cause != null) {
+            if (cause instanceof ConstraintViolationException violation && violation.getConstraintName() != null) {
+                return violation.getConstraintName().toLowerCase();
+            }
+            cause = cause.getCause();
+        }
+
+        return null;
     }
 
     private String rootCause(Exception ex) {

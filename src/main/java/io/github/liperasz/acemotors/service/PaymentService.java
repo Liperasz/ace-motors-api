@@ -75,7 +75,7 @@ public class PaymentService {
     // PIX: fica PENDING até ser confirmado. Cartão: já sai APPROVED (número válido) ou DECLINED
     @Transactional
     public Payment pay(Long clientId, Long orderId, PaymentRequest request) {
-        Orders order = orderService.findByClient(clientId, orderId);
+        Orders order = orderService.findByClientForUpdate(clientId, orderId);
         clientService.findActive(clientId);
 
         if (order.getStatus() != OrderStatus.AWAITING_PAYMENT) {
@@ -148,7 +148,13 @@ public class PaymentService {
         return paymentRepository.save(payment);
     }
 
+    // O pedido é travado antes de o pagamento ser lido: confirmar e cancelar ao mesmo tempo (o PIX ou o pedido)
+    // acontecem um depois do outro, e o segundo já vê o status deixado pelo primeiro
     private Payment findPendingPix(Long clientId, Long id) {
+        Long orderId = paymentRepository.findOrderIdById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Pagamento", id));
+        orderService.findByClientForUpdate(clientId, orderId);
+
         Payment payment = findByClient(clientId, id);
 
         if (payment.getMethod() != PaymentMethod.PIX || payment.getStatus() != PaymentStatus.PENDING) {

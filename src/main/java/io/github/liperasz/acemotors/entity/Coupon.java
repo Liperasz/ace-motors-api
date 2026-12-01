@@ -32,7 +32,8 @@ public class Coupon {
     @Column(nullable = false)
     private Integer maxUsage;
 
-    @Column(nullable = false)
+    // Só muda pelo CouponRepository (incremento no banco): salvar o cupom nunca sobrescreve o contador
+    @Column(nullable = false, updatable = false)
     private Integer currentUsage = 0;
 
     @Column(nullable = false)

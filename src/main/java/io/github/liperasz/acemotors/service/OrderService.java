@@ -100,6 +100,23 @@ public class OrderService {
                 .orElseThrow(() -> new ResourceNotFoundException("Pedido", id));
     }
 
+    // Busca já travando o pedido até o fim da transação (tem que ser a primeira leitura dele na transação,
+    // senão a versão já carregada na memória é reaproveitada sem conferir o banco)
+    public Orders findByIdForUpdate(Long id) {
+        return orderRepository.findByIdForUpdate(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Pedido", id));
+    }
+
+    public Orders findByClientForUpdate(Long clientId, Long id) {
+        Orders order = findByIdForUpdate(id);
+
+        if (!order.getClient().getId().equals(clientId)) {
+            throw new ResourceNotFoundException("Pedido", id);
+        }
+
+        return order;
+    }
+
     // Finalização da compra: transforma itens do carrinho em um pedido.
     // @Transactional: se qualquer regra falhar, nada é salvo (nem pedido, nem uso do cupom, nem remoção do carrinho)
     @Transactional
@@ -139,7 +156,7 @@ public class OrderService {
         if (request.couponCode() != null && !request.couponCode().isBlank()) {
             Coupon coupon = couponService.findValidForUse(request.couponCode());
             discount = couponService.calculateDiscount(coupon, subtotal);
-            coupon.setCurrentUsage(coupon.getCurrentUsage() + 1);
+            couponService.registerUse(coupon);
             order.setCoupon(coupon);
         }
 
@@ -171,7 +188,7 @@ public class OrderService {
     // Mudança de status feita por um administrador
     @Transactional
     public Orders changeStatus(Long id, OrderStatusRequest request, Long adminId) {
-        Orders order = findById(id);
+        Orders order = findByIdForUpdate(id);
 
         // PAID só acontece por pagamento aprovado; à mão, o pedido ficaria pago sem pagamento
         if (request.status() == OrderStatus.PAID) {
@@ -187,7 +204,7 @@ public class OrderService {
     // O cancelamento em si (devolver o cupom, recusar o PIX pendente) é o mesmo do administrador
     @Transactional
     public Orders cancelByClient(Long clientId, Long id) {
-        Orders order = findByClient(clientId, id);
+        Orders order = findByClientForUpdate(clientId, id);
 
         if (order.getStatus() != OrderStatus.AWAITING_PAYMENT) {
             throw new BusinessException("order.cancel-not-allowed",
@@ -210,8 +227,7 @@ public class OrderService {
         if (newStatus == OrderStatus.CANCELLED) {
             // Pedido cancelado devolve o uso do cupom
             if (order.getCoupon() != null) {
-                Coupon coupon = order.getCoupon();
-                coupon.setCurrentUsage(coupon.getCurrentUsage() - 1);
+                couponService.releaseUse(order.getCoupon());
             }
 
             // Pagamento já aprovado é estornado; PIX pendente é recusado

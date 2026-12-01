@@ -9,6 +9,7 @@ import io.github.liperasz.acemotors.enums.OrderStatus;
 import io.github.liperasz.acemotors.repository.*;
 import io.github.liperasz.acemotors.security.SessionService;
 import io.github.liperasz.acemotors.service.exception.BusinessException;
+import io.github.liperasz.acemotors.service.exception.ResourceNotFoundException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -33,6 +34,10 @@ public class AccountService {
 
     // Pedidos que ainda vão ser entregues: a conta só pode ser desativada depois deles
     private static final Set<OrderStatus> IN_PROGRESS = Set.of(OrderStatus.PAID, OrderStatus.SHIPPED);
+
+    // Pedidos que a desativação precisa conferir: os em andamento e os aguardando pagamento (que são cancelados)
+    private static final Set<OrderStatus> OPEN = Set.of(OrderStatus.AWAITING_PAYMENT, OrderStatus.PAID,
+            OrderStatus.SHIPPED);
 
     private static final String REMOVED = "Removido";
 
@@ -96,16 +101,21 @@ public class AccountService {
     // PIX pendente); pedido pago ou a caminho impede a desativação, porque ainda precisa ser entregue
     @Transactional
     public void deactivate(Long clientId) {
-        Client client = clientService.findById(clientId);
+
+        // Conta e pedidos em aberto travados antes de qualquer conferência: um pagamento ao mesmo tempo termina
+        // antes (e a desativação vê o pedido pago) ou espera (e encontra o pedido já cancelado)
+        Client client = clientRepository.findByIdForUpdate(clientId)
+                .orElseThrow(() -> new ResourceNotFoundException("Cliente", clientId));
+        List<Orders> openOrders = orderRepository.findByClientIdAndStatusInForUpdate(clientId, OPEN);
 
         if (client.getStatus() != ClientStatus.ACTIVE) {
             throw new BusinessException("account.not-active", "Conta do cliente " + clientId + " está " + client.getStatus());
         }
-        if (orderRepository.existsByClientIdAndStatusIn(clientId, IN_PROGRESS)) {
+        if (openOrders.stream().anyMatch(order -> IN_PROGRESS.contains(order.getStatus()))) {
             throw new BusinessException("account.orders-in-progress", "Cliente " + clientId + " tem pedido pago ou enviado");
         }
 
-        for (Orders order : orderRepository.findByClientIdAndStatus(clientId, OrderStatus.AWAITING_PAYMENT)) {
+        for (Orders order : openOrders) {
             orderService.changeStatus(order, OrderStatus.CANCELLED, null, "Cancelado: conta desativada pelo cliente");
         }
 
