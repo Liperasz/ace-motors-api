@@ -48,14 +48,35 @@ public class ProductService {
         this.imageStorageService = imageStorageService;
     }
 
-    public Page<Product> filter(ProductFilter filter, Pageable pageable) {
+    // Catálogo: produto INACTIVE (fora de linha) só aparece para o administrador; OUT_OF_STOCK aparece para todos
+    public Page<Product> filter(ProductFilter filter, Pageable pageable, boolean administrator) {
         validateSort(pageable);
+        restrictToVisible(filter, administrator);
         return productRepository.filter(filter, pageable);
     }
 
-    public Page<ProductSummary> summarize(ProductFilter filter, Pageable pageable) {
+    public Page<ProductSummary> summarize(ProductFilter filter, Pageable pageable, boolean administrator) {
         validateSort(pageable);
+        restrictToVisible(filter, administrator);
         return productRepository.summarize(filter, pageable);
+    }
+
+    // Detalhe no catálogo: produto INACTIVE responde como se não existisse para quem não é administrador
+    public Product findVisible(Long id, boolean administrator) {
+        Product product = findById(id);
+
+        if (!administrator && product.getStatus() == ProductStatus.INACTIVE) {
+            throw new ResourceNotFoundException("Produto", id);
+        }
+
+        return product;
+    }
+
+    private void restrictToVisible(ProductFilter filter, boolean administrator) {
+
+        if (!administrator) {
+            filter.restrictToVisible();
+        }
     }
 
     // Ordenar pelas categorias faria um join que repete o produto, uma vez para cada categoria dele

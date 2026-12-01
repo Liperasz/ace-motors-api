@@ -17,6 +17,10 @@ public class ProductFilter {
 
     private ProductStatus status;
 
+    // Só produtos visíveis no catálogo (sem os INACTIVE). Não tem setter de propósito: não vem da URL,
+    // quem liga é o service para quem não é administrador
+    private boolean onlyVisible;
+
     public ProductFilter () {
 
     }
@@ -59,5 +63,13 @@ public class ProductFilter {
 
     public void setStatus(ProductStatus status) {
         this.status = status;
+    }
+
+    public boolean isOnlyVisible() {
+        return onlyVisible;
+    }
+
+    public void restrictToVisible() {
+        this.onlyVisible = true;
     }
 }

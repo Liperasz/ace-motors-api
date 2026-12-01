@@ -49,7 +49,7 @@ public class ProductController {
     @Operation(summary = "Listar produtos com filtros")
     @GetMapping
     public Page<ProductResponse> filter(ProductFilter filter, Pageable pageable) {
-        Page<Product> products = productService.filter(filter, pageable);
+        Page<Product> products = productService.filter(filter, pageable, currentUser.isAdministrator());
 
         // As avaliações dos produtos da página vêm em uma consulta só
         Map<Long, ProductRating> ratings = reviewService.ratingsOf(products.map(Product::getId).getContent());
@@ -61,7 +61,7 @@ public class ProductController {
     @Operation(summary = "Listar produtos em formato resumido (?summary)")
     @GetMapping(params = "summary")
     public Page<ProductSummary> summarize(ProductFilter filter, Pageable pageable) {
-        Page<ProductSummary> products = productService.summarize(filter, pageable);
+        Page<ProductSummary> products = productService.summarize(filter, pageable, currentUser.isAdministrator());
         Map<Long, ProductRating> ratings = reviewService.ratingsOf(products.map(ProductSummary::id).getContent());
 
         return products.map(product -> product.withRating(ratings.get(product.id())));
@@ -70,7 +70,7 @@ public class ProductController {
     @Operation(summary = "Buscar produto")
     @GetMapping("/{id}")
     public ProductResponse findById(@PathVariable Long id) {
-        return toResponse(productService.findById(id));
+        return toResponse(productService.findVisible(id, currentUser.isAdministrator()));
     }
 
     @PreAuthorize("hasAuthority('ROLE_REGISTER_PRODUCT')")
