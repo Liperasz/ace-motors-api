@@ -15,6 +15,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Instant;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
@@ -32,22 +33,27 @@ public class ReviewService {
 
     private final ProductService productService;
 
+    private final AdministratorService administratorService;
+
     public ReviewService (ReviewRepository reviewRepository, OrderItemRepository orderItemRepository,
-                          ClientService clientService, ProductService productService) {
+                          ClientService clientService, ProductService productService,
+                          AdministratorService administratorService) {
         this.reviewRepository = reviewRepository;
         this.orderItemRepository = orderItemRepository;
         this.clientService = clientService;
         this.productService = productService;
+        this.administratorService = administratorService;
     }
 
+    // Só as visíveis: a removida pela moderação responde como se não existisse
     public Review findById(Long id) {
-        return reviewRepository.findById(id)
+        return reviewRepository.findByIdAndRemovedAtIsNull(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Avaliação", id));
     }
 
     public Page<Review> findByProduct(Long productId, Pageable pageable) {
         productService.findById(productId);
-        return reviewRepository.findByOrderItemProductId(productId, pageable);
+        return reviewRepository.findByOrderItemProductIdAndRemovedAtIsNull(productId, pageable);
     }
 
     public Double averageRating(Long productId) {
@@ -112,14 +118,20 @@ public class ReviewService {
         reviewRepository.delete(findByClient(clientId, id));
     }
 
-    // Moderação: o administrador apaga qualquer avaliação (ex: conteúdo ofensivo)
+    // Moderação: o administrador remove qualquer avaliação (ex: conteúdo ofensivo). A remoção é lógica: some do
+    // catálogo e da média, mas fica guardada com quem removeu e por quê, e o item continua avaliado (nova → 409)
     @Transactional
-    public void delete(Long id) {
-        reviewRepository.delete(findById(id));
+    public void remove(Long id, Long adminId, String reason) {
+        Review review = findById(id);
+
+        review.setRemovedAt(Instant.now());
+        review.setRemovedBy(administratorService.findForAction(adminId));
+        review.setRemovalReason(reason);
+        reviewRepository.save(review);
     }
 
     private Review findByClient(Long clientId, Long id) {
-        return reviewRepository.findByIdAndOrderItemOrderClientId(id, clientId)
+        return reviewRepository.findByIdAndOrderItemOrderClientIdAndRemovedAtIsNull(id, clientId)
                 .orElseThrow(() -> new ResourceNotFoundException("Avaliação", id));
     }
 }

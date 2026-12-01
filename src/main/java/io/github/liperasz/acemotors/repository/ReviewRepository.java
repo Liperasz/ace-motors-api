@@ -14,16 +14,18 @@ import java.util.Optional;
 
 public interface ReviewRepository extends JpaRepository<Review, Long> {
 
-    // Avaliações de um produto (navegando review -> orderItem -> product)
-    Page<Review> findByOrderItemProductId(Long productId, Pageable pageable);
+    // Avaliações visíveis de um produto (navegando review -> orderItem -> product); as removidas pela moderação não
+    Page<Review> findByOrderItemProductIdAndRemovedAtIsNull(Long productId, Pageable pageable);
+
+    Optional<Review> findByIdAndRemovedAtIsNull(Long id);
 
     boolean existsByOrderItemId(Long orderItemId);
 
-    // Avaliação do próprio cliente (para editar ou excluir)
-    Optional<Review> findByIdAndOrderItemOrderClientId(Long id, Long clientId);
+    // Avaliação do próprio cliente (para editar ou excluir); a removida pela moderação não volta a ser editada
+    Optional<Review> findByIdAndOrderItemOrderClientIdAndRemovedAtIsNull(Long id, Long clientId);
 
     // Média das notas de um produto (null se ainda não tem avaliação)
-    @Query("select avg(r.rating) from Review r where r.orderItem.product.id = :productId")
+    @Query("select avg(r.rating) from Review r where r.orderItem.product.id = :productId and r.removedAt is null")
     Double averageRating(Long productId);
 
     // Média e quantidade de avaliações de vários produtos em uma consulta só
@@ -32,7 +34,7 @@ public interface ReviewRepository extends JpaRepository<Review, Long> {
             select new io.github.liperasz.acemotors.dto.review.ProductRating(
                 r.orderItem.product.id, avg(r.rating), count(r))
             from Review r
-            where r.orderItem.product.id in :productIds
+            where r.orderItem.product.id in :productIds and r.removedAt is null
             group by r.orderItem.product.id
             """)
     List<ProductRating> findRatings(Collection<Long> productIds);

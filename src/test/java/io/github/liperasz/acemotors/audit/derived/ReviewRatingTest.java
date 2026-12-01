@@ -9,6 +9,7 @@ import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -152,5 +153,34 @@ class ReviewRatingTest extends DerivedReadTestSupport {
 
         assertThat(again.status()).as("nova avaliação do item moderado: %s", again.body()).isEqualTo(409);
         assertThat(rating(productId).detailCount()).as("contagem depois da tentativa").isZero();
+    }
+
+    @Test
+    @DisplayName("R-14: a remoção pela moderação guarda quem removeu, quando e o motivo, e some do público")
+    void shouldKeepModerationRecord_whenReviewIsRemoved() {
+        String admin = adminToken();
+        Reviewed moderated = review(admin, newProduct(admin, "100.00"), 2);
+
+        expectStatus(call(HttpMethod.DELETE, "/reviews/" + moderated.reviewId(), admin,
+                "{\"reason\":\"Conteúdo ofensivo\"}"), 204, "moderação");
+
+        Map<String, Object> row = jdbc.queryForMap(
+                "SELECT removed_at, removed_by_id, removal_reason FROM review WHERE id = ?", moderated.reviewId());
+        assertThat(row.get("removed_at")).isNotNull();
+        assertThat(((Number) row.get("removed_by_id")).longValue()).isEqualTo(1L);
+        assertThat(row.get("removal_reason")).isEqualTo("Conteúdo ofensivo");
+        assertThat(call(HttpMethod.GET, "/reviews/" + moderated.reviewId(), null, null).status()).isEqualTo(404);
+    }
+
+    @Test
+    @DisplayName("R-14: remover sem motivo → 400 e a avaliação continua publicada")
+    void shouldRequireReason_whenModerating() {
+        String admin = adminToken();
+        Reviewed reviewed = review(admin, newProduct(admin, "100.00"), 3);
+
+        Response response = call(HttpMethod.DELETE, "/reviews/" + reviewed.reviewId(), admin, "{\"reason\":\" \"}");
+
+        assertThat(response.status()).isEqualTo(400);
+        assertThat(call(HttpMethod.GET, "/reviews/" + reviewed.reviewId(), null, null).status()).isEqualTo(200);
     }
 }

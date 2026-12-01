@@ -24,6 +24,14 @@ public class Review {
     @Column(nullable = false, updatable = false)
     private Instant createdAt;
 
+    // Moderação: preenchidos quando o administrador remove a avaliação
+    private Instant removedAt;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    private Administrator removedBy;
+
+    private String removalReason;
+
     public Review () {
 
     }
@@ -66,5 +74,29 @@ public class Review {
 
     public void setCreatedAt(Instant createdAt) {
         this.createdAt = createdAt;
+    }
+
+    public Instant getRemovedAt() {
+        return removedAt;
+    }
+
+    public void setRemovedAt(Instant removedAt) {
+        this.removedAt = removedAt;
+    }
+
+    public Administrator getRemovedBy() {
+        return removedBy;
+    }
+
+    public void setRemovedBy(Administrator removedBy) {
+        this.removedBy = removedBy;
+    }
+
+    public String getRemovalReason() {
+        return removalReason;
+    }
+
+    public void setRemovalReason(String removalReason) {
+        this.removalReason = removalReason;
     }
 }
