@@ -43,6 +43,9 @@ public class OrderService {
             OrderStatus.CANCELLED, Set.of()
     );
 
+    // Pedidos que já deram baixa no estoque
+    private static final Set<OrderStatus> PAID_STATUSES = Set.of(OrderStatus.PAID, OrderStatus.SHIPPED);
+
     // Prazo de arrependimento depois da entrega (Código de Defesa do Consumidor)
     private static final int RETURN_DAYS = 7;
 
@@ -151,6 +154,12 @@ public class OrderService {
         BigDecimal subtotal = BigDecimal.ZERO;
         for (CartItem cartItem : cartItems) {
             Product product = productService.findAvailable(cartItem.getProduct().getId());
+
+            // A baixa só acontece no pagamento; aqui o checkout só recusa o que já não cabe no estoque
+            if (product.getStockQuantity() != null && cartItem.getQuantity() > product.getStockQuantity()) {
+                throw new BusinessException("product.insufficient-stock",
+                        "Produto " + product.getId() + " tem " + product.getStockQuantity() + " unidade(s) em estoque");
+            }
             BigDecimal itemSubtotal = product.getPrice().multiply(BigDecimal.valueOf(cartItem.getQuantity()));
 
             OrderItem item = new OrderItem();
@@ -286,6 +295,15 @@ public class OrderService {
         // Devolução aprovada: estorno, mas o uso do cupom não volta (o desconto já foi aproveitado)
         if (newStatus == OrderStatus.RETURNED) {
             updatePayments(order, PaymentStatus.APPROVED, PaymentStatus.REFUNDED, admin);
+        }
+
+        // Estoque: baixa quando o pedido é pago; volta quando um pedido pago é cancelado ou devolvido
+        if (newStatus == OrderStatus.PAID) {
+            productService.decreaseStock(order);
+        }
+        boolean paidOrderUndone = newStatus == OrderStatus.CANCELLED && PAID_STATUSES.contains(current);
+        if (newStatus == OrderStatus.RETURNED || paidOrderUndone) {
+            productService.increaseStock(order);
         }
 
         saveHistory(order, current, newStatus, admin, notes);

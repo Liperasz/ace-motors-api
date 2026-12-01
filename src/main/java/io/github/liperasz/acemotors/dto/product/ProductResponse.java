@@ -17,6 +17,7 @@ public record ProductResponse(
         BigDecimal price,
         String imageUrl,
         ProductStatus status,
+        Integer stockQuantity,
         List<CategoryResponse> categories,
         Double averageRating,
         Long reviewCount,
@@ -31,7 +32,7 @@ public record ProductResponse(
                 .toList();
 
         return new ProductResponse(product.getId(), product.getName(), product.getDescription(),
-                product.getPrice(), product.getImageUrl(), product.getStatus(), categories,
+                product.getPrice(), product.getImageUrl(), product.getStatus(), product.getStockQuantity(), categories,
                 rating.average(), rating.count(),
                 product.getCreatedAt(), product.getUpdatedAt());
     }
