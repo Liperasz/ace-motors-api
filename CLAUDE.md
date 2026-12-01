@@ -90,6 +90,7 @@ security/          AppUser, AppUserDetailsService, CurrentUser, TokenService, Re
                    SessionService, LoginAttemptService, ApiAuthErrorHandler
 service/           regras de negócio (@Transactional); exception/ (ResourceNotFound 404, Business 400/409, TooManyRequests 429)
 util/              CardUtils (Luhn e máscaras)
+validation/        anotações de Bean Validation próprias (MaxBytes)
 ```
 
 **Fluxo padrão de um recurso** (copie o modelo de Category/Product):
@@ -126,7 +127,8 @@ util/              CardUtils (Luhn e máscaras)
 
 ## 8. Erros e mensagens
 
-- Todo erro sai como lista `[{"userMessage", "developerMessage"}]`, inclusive 401/403 do Spring Security (`ApiAuthErrorHandler`), erros padrão do Spring (convertidos no `ApiExceptionHandler`) e 500 (mensagem genérica; pilha só no log).
+- Todo erro sai como lista `[{"userMessage", "developerMessage"}]`, inclusive 401/403 do Spring Security (`ApiAuthErrorHandler`), erros padrão do Spring (convertidos no `ApiExceptionHandler`) e 500 (mensagem genérica + `Código do erro: <uuid>`; exceção e pilha só no log, com o mesmo código).
+- O `developerMessage` nunca traz nome de classe, texto de exceção, SQL, tabela ou constraint: escreva uma frase própria (ex.: "Campo desconhecido: extra").
 
 | Exceção | Status |
 |---|---|
@@ -134,7 +136,7 @@ util/              CardUtils (Luhn e máscaras)
 | `@Valid` no corpo / validação de parâmetro | 400, uma mensagem por campo |
 | `ResourceNotFoundException` | 404 `resource.not-found` |
 | `DataIntegrityViolationException` | 400 `resource.operation-not-allowed` |
-| Tipo errado na URL, `?sort=` inexistente | 400 `parameter.invalid` |
+| Tipo errado na URL, `?sort=` inexistente ou com caracteres inválidos, página que estoura o deslocamento (`InvalidDataAccessApiUsageException`) | 400 `parameter.invalid` |
 | `BusinessException(key, devMsg[, status])` | 400 (padrão) ou o status informado (409 etc.) |
 | `TooManyRequestsException` | 429 + `Retry-After` |
 | `AccessDeniedException` (`@PreAuthorize`) | 401 sem login, 403 logado |
@@ -149,6 +151,8 @@ util/              CardUtils (Luhn e máscaras)
 - **E-mail** único entre todas as pessoas (409), salvo sem espaços e em minúsculas (`PersonService.normalizeEmail`). A coluna diferencia acento (`utf8mb4_0900_as_ci`, V16): `joao@` e `joão@` são contas diferentes. Trocar o e-mail em `PUT /me` exige `currentPassword` (400 `profile.password-required`/`password.current-invalid`), encerra as sessões e avisa o endereço antigo (`ProfileService`); trocar só o nome não exige a senha.
 - **Status do cliente:** `ACTIVE`; `INACTIVE` (o próprio cliente desativou com `DELETE /me`: por `ACCOUNT_DELETION_GRACE_DAYS`=30 ainda faz login e pode `POST /me/reactivate`, depois o login é recusado e o `AccountAnonymizationJob` anonimiza); `BLOCKED` (o admin bloqueia, e o cliente não loga; depois de `ACCOUNT_BLOCKED_RETENTION_DAYS`=180 desde o último bloqueio, sem pedido pago ou enviado, também é anonimizada). O admin só aplica `ACTIVE`/`BLOCKED` e não mexe em conta `INACTIVE` (400 `client.deactivated-by-owner`: só o titular reativa). Desativar é recusado com pedido `PAID`/`SHIPPED`; pedidos `AWAITING_PAYMENT` são cancelados. A anonimização apaga também o comentário das avaliações (a nota fica). Nenhum log grava e-mail: use o id da pessoa.
 - **Cliente não ativo** (`ClientService.findActive`) não favorita, não mexe no carrinho, não salva forma de pagamento, não compra, não paga e não avalia → 400 `client.inactive` / `client.blocked`.
+- **Senhas:** mínimo de 8 caracteres e máximo de 72 **bytes** (`validation/@MaxBytes`, limite do BCrypt; letra acentuada conta 2).
+- **Ordenação pública:** as avaliações do catálogo só ordenam por `id`, `rating` e `createdAt` (outros caminhos revelariam dados do comprador pela posição).
 - **Produto não ACTIVE** (`ProductService.findAvailable`) não entra no carrinho nem no pedido, mas pode ser favoritado. No catálogo, `INACTIVE` só aparece para o administrador (listagem filtrada pelo `ProductFilter.restrictToVisible`, sem setter para não vir da URL; detalhe → 404); `OUT_OF_STOCK` aparece para todos. Preço com no máximo 8 dígitos inteiros. Ordenar produtos por `categories` → 400.
 - **Administradores:** `ACTIVE`/`DISABLED`; `DELETE /administrators/{id}` **desativa** (não exclui) e encerra as sessões; `POST /administrators/{id}/reactivate` reativa. Desativado não faz login nem renova o token, e o access token que sobrou recebe 400 `administrator.disabled` em qualquer ação registrada (`findForAction`). Ninguém se desativa (400) e o último super ativo não perde o papel nem é desativado (400 `administrator.last-super`). Admin novo é comum, salvo `superAdmin: true` (só um super cria). O admin 1 dos dados de exemplo é super (V15).
 - **Exclusões:** produto, categoria ou cupom referenciados não são excluídos (400): o certo é mudar o status ou desativar. Endereço usado em pedido só fica `active=false`. Não existe exclusão definitiva de cliente: só a desativação e a anonimização.

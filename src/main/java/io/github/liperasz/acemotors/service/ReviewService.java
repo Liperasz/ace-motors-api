@@ -20,10 +20,13 @@ import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 // Avaliação: feita sobre um item de pedido, garantindo que o cliente realmente comprou o produto
 @Service
 public class ReviewService {
+
+    private static final Set<String> PUBLIC_SORT_FIELDS = Set.of("id", "rating", "createdAt");
 
     private final ReviewRepository reviewRepository;
 
@@ -52,6 +55,7 @@ public class ReviewService {
     }
 
     public Page<Review> findByProduct(Long productId, Pageable pageable) {
+        validatePublicSort(pageable);
         productService.findById(productId);
         return reviewRepository.findByOrderItemProductIdAndRemovedAtIsNull(productId, pageable);
     }
@@ -128,6 +132,17 @@ public class ReviewService {
         review.setRemovedBy(administratorService.findForAction(adminId));
         review.setRemovalReason(reason);
         reviewRepository.save(review);
+    }
+
+    // Rota pública: ordenar por campos de outras entidades (ex: orderItem.order.client.email) revelaria, pela
+    // posição de cada avaliação, dados que a resposta não mostra
+    private void validatePublicSort(Pageable pageable) {
+        boolean allowed = pageable.getSort().stream()
+                .allMatch(order -> PUBLIC_SORT_FIELDS.contains(order.getProperty()));
+
+        if (!allowed) {
+            throw new BusinessException("parameter.invalid", "Avaliações só ordenam por " + PUBLIC_SORT_FIELDS);
+        }
     }
 
     private Review findByClient(Long clientId, Long id) {

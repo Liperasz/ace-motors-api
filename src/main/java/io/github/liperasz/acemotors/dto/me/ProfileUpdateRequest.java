@@ -1,5 +1,6 @@
 package io.github.liperasz.acemotors.dto.me;
 
+import io.github.liperasz.acemotors.validation.MaxBytes;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
@@ -17,7 +18,7 @@ public record ProfileUpdateRequest(
         String email,
 
         // Obrigatória só para trocar o e-mail (ele é o login da conta)
-        @Size(max = 100)
+        @MaxBytes(72)
         String currentPassword
 ) {
 }

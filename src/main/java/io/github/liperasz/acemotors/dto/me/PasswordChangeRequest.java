@@ -1,5 +1,6 @@
 package io.github.liperasz.acemotors.dto.me;
 
+import io.github.liperasz.acemotors.validation.MaxBytes;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
@@ -7,11 +8,12 @@ import jakarta.validation.constraints.Size;
 public record PasswordChangeRequest(
 
         @NotBlank
-        @Size(max = 100)
+        @MaxBytes(72)
         String currentPassword,
 
         @NotBlank
-        @Size(min = 8, max = 100)
+        @Size(min = 8)
+        @MaxBytes(72)
         String newPassword
 ) {
 }

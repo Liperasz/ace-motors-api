@@ -1,5 +1,6 @@
 package io.github.liperasz.acemotors.dto.client;
 
+import io.github.liperasz.acemotors.validation.MaxBytes;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
@@ -17,7 +18,8 @@ public record ClientCreateRequest(
         String email,
 
         @NotBlank
-        @Size(min = 8, max = 100)
+        @Size(min = 8)
+        @MaxBytes(72)
         String password
 ) {
 }

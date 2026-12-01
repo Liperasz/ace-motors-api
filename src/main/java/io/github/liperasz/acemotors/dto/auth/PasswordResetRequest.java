@@ -1,5 +1,6 @@
 package io.github.liperasz.acemotors.dto.auth;
 
+import io.github.liperasz.acemotors.validation.MaxBytes;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
@@ -11,7 +12,8 @@ public record PasswordResetRequest(
         String token,
 
         @NotBlank
-        @Size(min = 8, max = 100)
+        @Size(min = 8)
+        @MaxBytes(72)
         String newPassword
 ) {
 }
