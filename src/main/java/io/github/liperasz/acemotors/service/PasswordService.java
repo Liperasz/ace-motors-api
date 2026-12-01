@@ -121,7 +121,7 @@ public class PasswordService {
         recoveryRepository.save(recovery);
 
         String link = frontendUrl + "/reset-password?token=" + token;
-        mailService.sendPasswordRecovery(person.getEmail(), person.getName(), link, expirationMinutes);
+        mailService.sendPasswordRecovery(person.getId(), person.getEmail(), person.getName(), link, expirationMinutes);
     }
 
     // Nova senha pelo link: o token precisa existir, não ter sido usado e estar no prazo

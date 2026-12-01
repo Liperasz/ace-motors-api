@@ -39,10 +39,12 @@ public class MailService {
         this.fromName = fromName;
     }
 
+    // O log identifica a pessoa pelo id, nunca pelo e-mail (dado pessoal que não pode sobrar depois da anonimização)
     @Async
-    public void sendPasswordRecovery(String to, String name, String link, long expirationMinutes) {
+    public void sendPasswordRecovery(Long personId, String to, String name, String link, long expirationMinutes) {
         if (!enabled) {
-            log.info("[E-mail simulado] Recuperação de senha para {}: {} (vale {} minutos)", to, link, expirationMinutes);
+            log.info("[E-mail simulado] Recuperação de senha da pessoa {}: {} (vale {} minutos)", personId, link,
+                    expirationMinutes);
             return;
         }
 
@@ -56,9 +58,9 @@ public class MailService {
             mailSender.getObject().send(message);
 
             // O link não vai para o log quando o e-mail é de verdade: só o dono da caixa de entrada deve vê-lo
-            log.info("E-mail de recuperação de senha enviado para {}", to);
+            log.info("E-mail de recuperação de senha enviado para a pessoa {}", personId);
         } catch (MessagingException | UnsupportedEncodingException | MailException ex) {
-            log.error("Falha ao enviar o e-mail de recuperação de senha para {}", to, ex);
+            log.error("Falha ao enviar o e-mail de recuperação de senha para a pessoa {}", personId, ex);
         }
     }
 

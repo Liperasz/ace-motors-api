@@ -174,15 +174,17 @@ class PasswordRecoveryAbuseTest extends AbuseTestSupport {
         return matcher.group(1);
     }
 
-    private static List<String> awaitLinks(String email, CapturedOutput output, int atLeast) {
+    private List<String> awaitLinks(String email, CapturedOutput output, int atLeast) {
         await().atMost(Duration.ofSeconds(10))
                 .until(() -> links(email, output).size() >= atLeast);
         return links(email, output);
     }
 
-    private static List<String> links(String email, CapturedOutput output) {
+    // R-16: o log identifica a pessoa pelo id, nunca pelo e-mail
+    private List<String> links(String email, CapturedOutput output) {
+        long id = jdbc.queryForObject("SELECT id FROM person WHERE email = ?", Long.class, email.toLowerCase());
         return output.getOut().lines()
-                .filter(line -> line.contains("[E-mail simulado]") && line.contains(email))
+                .filter(line -> line.contains("[E-mail simulado]") && line.contains("pessoa " + id + ":"))
                 .toList();
     }
 

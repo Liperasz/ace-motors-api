@@ -19,6 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -71,6 +72,10 @@ public class AccountService {
 
     private final long gracePeriodDays;
 
+    private final long blockedRetentionDays;
+
+    private final ReviewRepository reviewRepository;
+
     public AccountService (ClientService clientService, OrderService orderService, ClientRepository clientRepository,
                            OrderRepository orderRepository, AddressRepository addressRepository,
                            PhoneRepository phoneRepository, FavoriteRepository favoriteRepository,
@@ -79,7 +84,9 @@ public class AccountService {
                            PaymentRepository paymentRepository,
                            PasswordRecoveryRepository passwordRecoveryRepository, SessionService sessionService,
                            PasswordEncoder passwordEncoder,
-                           @Value("${app.account.deletion-grace-days}") long gracePeriodDays) {
+                           @Value("${app.account.deletion-grace-days}") long gracePeriodDays,
+                           @Value("${app.account.blocked-retention-days}") long blockedRetentionDays,
+                           ReviewRepository reviewRepository) {
         this.clientService = clientService;
         this.orderService = orderService;
         this.clientRepository = clientRepository;
@@ -95,6 +102,8 @@ public class AccountService {
         this.sessionService = sessionService;
         this.passwordEncoder = passwordEncoder;
         this.gracePeriodDays = gracePeriodDays;
+        this.blockedRetentionDays = blockedRetentionDays;
+        this.reviewRepository = reviewRepository;
     }
 
     // O cliente desativa a própria conta. Pedido ainda aguardando pagamento é cancelado (devolve o cupom e recusa o
@@ -144,13 +153,20 @@ public class AccountService {
         return clientRepository.save(client);
     }
 
-    // Ids das contas desativadas há mais tempo que o prazo, ainda não anonimizadas (usado pela tarefa agendada)
+    // Ids das contas a anonimizar (usado pela tarefa agendada): desativadas há mais tempo que o prazo de
+    // reativação e bloqueadas há mais tempo que o prazo de retenção, salvo pedido pago ou enviado em andamento
     public List<Long> findExpiredIds() {
         Instant limit = Instant.now().minus(gracePeriodDays, ChronoUnit.DAYS);
-        return clientRepository.findByStatusAndAnonymizedAtIsNullAndDeactivatedAtBefore(ClientStatus.INACTIVE, limit)
+        List<Long> ids = new ArrayList<>(clientRepository
+                .findByStatusAndAnonymizedAtIsNullAndDeactivatedAtBefore(ClientStatus.INACTIVE, limit)
                 .stream()
                 .map(Client::getId)
-                .toList();
+                .toList());
+
+        Instant blockedLimit = Instant.now().minus(blockedRetentionDays, ChronoUnit.DAYS);
+        ids.addAll(clientRepository.findBlockedIdsToAnonymize(blockedLimit, IN_PROGRESS));
+
+        return ids;
     }
 
     // Troca os dados pessoais por dados anônimos. Cada conta numa transação: um erro não desfaz as outras
@@ -169,6 +185,7 @@ public class AccountService {
         client.getPermissions().clear();
 
         phoneRepository.deleteByPersonId(clientId);
+        reviewRepository.eraseCommentsByClientId(clientId);
         passwordRecoveryRepository.deleteByPersonId(clientId);
         favoriteRepository.deleteByClientId(clientId);
         cartItemRepository.deleteByCartClientId(clientId);
