@@ -3,13 +3,17 @@ package io.github.liperasz.acemotors.entity;
 import io.github.liperasz.acemotors.enums.ProductStatus;
 import jakarta.persistence.*;
 import org.hibernate.annotations.CreationTimestamp;
+import org.hibernate.annotations.DynamicUpdate;
 import org.hibernate.annotations.UpdateTimestamp;
 
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.Set;
 
+// DynamicUpdate: salvar o produto grava só as colunas alteradas, então mudar o status não sobrescreve
+// o estoque que a baixa (UPDATE direto no banco) acabou de alterar
 @Entity
+@DynamicUpdate
 public class Product {
 
     @Id
@@ -29,6 +33,9 @@ public class Product {
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private ProductStatus status;
+
+    // Nulo = sem controle de estoque
+    private Integer stockQuantity;
 
     @CreationTimestamp
     @Column(nullable = false, updatable = false)
@@ -88,6 +95,14 @@ public class Product {
 
     public void setImageUrl(String imageUrl) {
         this.imageUrl = imageUrl;
+    }
+
+    public Integer getStockQuantity() {
+        return stockQuantity;
+    }
+
+    public void setStockQuantity(Integer stockQuantity) {
+        this.stockQuantity = stockQuantity;
     }
 
     public ProductStatus getStatus() {

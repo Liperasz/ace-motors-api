@@ -4,6 +4,8 @@ import io.github.liperasz.acemotors.dto.product.ProductRequest;
 import io.github.liperasz.acemotors.dto.product.ProductStatusRequest;
 import io.github.liperasz.acemotors.dto.product.ProductSummary;
 import io.github.liperasz.acemotors.entity.Category;
+import io.github.liperasz.acemotors.entity.OrderItem;
+import io.github.liperasz.acemotors.entity.Orders;
 import io.github.liperasz.acemotors.entity.Product;
 import io.github.liperasz.acemotors.entity.ProductStatusHistory;
 import io.github.liperasz.acemotors.enums.ProductStatus;
@@ -15,6 +17,7 @@ import io.github.liperasz.acemotors.service.exception.BusinessException;
 import io.github.liperasz.acemotors.service.exception.ResourceNotFoundException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
@@ -158,10 +161,63 @@ public class ProductService {
         imageStorageService.delete(oldUrl);
     }
 
+    // Pagamento aprovado: baixa das unidades de cada item (produtos com estoque controlado).
+    // Se outro pedido levou as últimas unidades, a exceção desfaz a transação inteira (nenhuma cobrança fica)
+    public void decreaseStock(Orders order) {
+
+        for (OrderItem item : order.getItems()) {
+            Product product = item.getProduct();
+            if (product.getStockQuantity() == null) {
+                continue;
+            }
+
+            if (productRepository.decreaseStock(product.getId(), item.getQuantity()) == 0) {
+                throw new BusinessException("product.out-of-stock",
+                        "Produto " + product.getId() + " não tem " + item.getQuantity() + " unidade(s) em estoque",
+                        HttpStatus.CONFLICT);
+            }
+
+            // Última unidade vendida: o produto sai de venda sozinho
+            if (productRepository.findStockQuantity(product.getId()) == 0
+                    && product.getStatus() == ProductStatus.ACTIVE) {
+                recordAutomaticStatus(product, ProductStatus.OUT_OF_STOCK, "Estoque esgotado");
+            }
+        }
+    }
+
+    // Pedido pago cancelado ou devolvido: as unidades voltam, e o produto esgotado volta a ser vendido
+    public void increaseStock(Orders order) {
+
+        for (OrderItem item : order.getItems()) {
+            Product product = item.getProduct();
+            if (productRepository.increaseStock(product.getId(), item.getQuantity()) == 0) {
+                continue;
+            }
+
+            if (product.getStatus() == ProductStatus.OUT_OF_STOCK) {
+                recordAutomaticStatus(product, ProductStatus.ACTIVE, "Estoque reposto");
+            }
+        }
+    }
+
+    // Mudança de status feita pelo sistema (sem administrador no histórico)
+    private void recordAutomaticStatus(Product product, ProductStatus status, String notes) {
+        ProductStatusHistory history = new ProductStatusHistory();
+        history.setProduct(product);
+        history.setPreviousStatus(product.getStatus());
+        history.setNewStatus(status);
+        history.setUpdateNotes(notes);
+        historyRepository.save(history);
+
+        product.setStatus(status);
+        productRepository.save(product);
+    }
+
     private void copyToEntity(ProductRequest request, Product product) {
         product.setName(request.name());
         product.setDescription(request.description());
         product.setPrice(request.price());
+        product.setStockQuantity(request.stockQuantity());
 
         // Todas as categorias informadas precisam existir
         List<Category> categories = categoryRepository.findAllById(request.categoryIds());

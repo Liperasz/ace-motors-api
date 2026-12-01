@@ -23,6 +23,10 @@ public record ProductRequest(
         BigDecimal price,
 
         @NotEmpty
-        Set<Long> categoryIds
+        Set<Long> categoryIds,
+
+        // Opcional: vazio = sem controle de estoque
+        @PositiveOrZero
+        Integer stockQuantity
 ) {
 }
