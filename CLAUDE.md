@@ -139,6 +139,7 @@ util/              CardUtils (Luhn e máscaras)
 | `TooManyRequestsException` | 429 + `Retry-After` |
 | `AccessDeniedException` (`@PreAuthorize`) | 401 sem login, 403 logado |
 | Disputa pelo mesmo registro | 409 `resource.conflict` |
+| Chave única violada por requisições simultâneas | 409 com a mensagem da regra (`email.already-in-use`, `review.already-exists`...) |
 
 - `src/main/resources/messages.properties` (UTF-8) tem as mensagens de negócio, as de Bean Validation por anotação e os **nomes dos campos** em português. Campo ou regra nova: acrescente o nome do campo e a chave.
 - Id que vem no **corpo** e não existe ou é de outro dono (`addressId`, `savedPaymentMethodId`) → **400** com `BusinessException`. O 404 é para o recurso da URL.
@@ -154,6 +155,7 @@ util/              CardUtils (Luhn e máscaras)
 - **Carrinho:** criado no primeiro acesso; o mesmo produto soma a quantidade (máximo 99; 201 quando cria o item, 200 quando soma); mostra o preço **atual**.
 - **Cupom:** código em maiúsculas e imutável depois de usado; percentual ≤ 100; expiração ≥ início; para valer precisa estar ativo, dentro da validade e com usos sobrando; desconto fixo nunca passa do subtotal; `GET /me/coupons/validate` só simula.
 - **Checkout** (`OrderService.checkout`, transacional): cliente ativo + endereço dele; itens do carrinho (todos ou `cartItemIds`, um `Set`) com produtos ACTIVE; `OrderItem` com preço congelado; cupom (+1 uso); `OrderSnapshot` (endereço em texto + total); histórico "Pedido criado"; os itens saem do carrinho. Total zero → já nasce `PAID`.
+- **Concorrência:** pagar, confirmar ou cancelar PIX, cancelar pedido e desativar a conta travam o pedido (`OrderRepository.findByIdForUpdate`, `SELECT ... FOR UPDATE`) como **primeira** leitura da transação; a desativação trava antes a conta. O uso do cupom muda só por `CouponRepository.incrementUsage/decrementUsage` (UPDATE condicional; a coluna é `updatable = false` na entidade).
 - **Status do pedido:** AWAITING_PAYMENT→PAID|CANCELLED, PAID→SHIPPED|CANCELLED, SHIPPED→DELIVERED. `PAID` só por pagamento aprovado (o admin recebe 400). O cancelamento devolve o cupom, estorna o pagamento aprovado e recusa o PIX pendente. O cliente só cancela em `AWAITING_PAYMENT`.
 - **Pagamento simulado:** cartão digitado válido pelo algoritmo de Luhn → APPROVED, inválido → DECLINED (201, a tentativa fica registrada); cartão salvo do dono e do mesmo tipo → APPROVED; PIX → PENDING (só um por pedido), confirmado ou cancelado em `/me/payments/{id}/confirm|cancel`. Aprovado leva o pedido a `PAID`.
 - **Avaliação:** só de item de pedido DELIVERED do próprio cliente, uma por item (409), nota de 1 a 5. Produto e favoritos trazem `averageRating` e `reviewCount` (`ReviewService.ratingsOf`); item do pedido traz `reviewId`.

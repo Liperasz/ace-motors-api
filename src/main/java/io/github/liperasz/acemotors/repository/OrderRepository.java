@@ -3,7 +3,10 @@ package io.github.liperasz.acemotors.repository;
 import io.github.liperasz.acemotors.entity.Orders;
 import io.github.liperasz.acemotors.enums.OrderStatus;
 import io.github.liperasz.acemotors.repository.order.OrderRepositoryQuery;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Query;
 
 import java.util.Collection;
 import java.util.List;
@@ -17,8 +20,14 @@ public interface OrderRepository extends JpaRepository<Orders, Long>, OrderRepos
     // Pedido de um cliente específico (impede ver ou cancelar o pedido de outro cliente)
     Optional<Orders> findByIdAndClientId(Long id, Long clientId);
 
-    // Desativação da conta: pedidos ainda em andamento
-    boolean existsByClientIdAndStatusIn(Long clientId, Collection<OrderStatus> statuses);
+    // Trava o pedido até o fim da transação: pagar, confirmar o PIX e cancelar o mesmo pedido ao mesmo tempo
+    // passam a acontecer uma depois da outra, cada uma vendo o resultado da anterior
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select o from Orders o where o.id = :id")
+    Optional<Orders> findByIdForUpdate(Long id);
 
-    List<Orders> findByClientIdAndStatus(Long clientId, OrderStatus status);
+    // Mesma trava, para a desativação da conta conferir os pedidos do cliente sem disputa com um pagamento
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select o from Orders o where o.client.id = :clientId and o.status in :statuses")
+    List<Orders> findByClientIdAndStatusInForUpdate(Long clientId, Collection<OrderStatus> statuses);
 }
