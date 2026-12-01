@@ -88,7 +88,8 @@ class RoleAccessMatrixTest extends AccessTestSupport {
 
     private void createCallers() {
         client = session(registerClient("matrix.client"));
-        admin = session(createAdministrator("matrix.admin"));
+        // Super administrador: a única conta que pode tudo nas rotas de administrador (R-02)
+        admin = session(createSuperAdministrator("matrix.admin"));
 
         String mobileClientEmail = registerClient("matrix.mobile.client");
         mobileClient = session(mobileClientEmail, true);

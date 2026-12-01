@@ -17,6 +17,9 @@ public record AdministratorCreateRequest(
 
         @NotBlank
         @Size(min = 8, max = 100)
-        String password
+        String password,
+
+        // Opcional: vazio = administrador comum
+        Boolean superAdmin
 ) {
 }

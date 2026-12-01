@@ -51,7 +51,8 @@ public class AdministratorController {
         return AdministratorResponse.from(administratorService.findById(id));
     }
 
-    @PreAuthorize("hasAuthority('ROLE_REGISTER_ADMINISTRATOR')")
+    // Criar, editar, desativar e reativar: só o super administrador (o RouteRules também confere)
+    @PreAuthorize("hasAuthority('ROLE_SUPER_ADMINISTRATOR') and hasAuthority('ROLE_REGISTER_ADMINISTRATOR')")
     @Operation(summary = "Cadastrar administrador")
     @PostMapping
     public ResponseEntity<AdministratorResponse> create(@Valid @RequestBody AdministratorCreateRequest request,
@@ -61,7 +62,7 @@ public class AdministratorController {
         return ResponseEntity.status(HttpStatus.CREATED).body(AdministratorResponse.from(admin));
     }
 
-    @PreAuthorize("hasAuthority('ROLE_REGISTER_ADMINISTRATOR')")
+    @PreAuthorize("hasAuthority('ROLE_SUPER_ADMINISTRATOR') and hasAuthority('ROLE_REGISTER_ADMINISTRATOR')")
     @Operation(summary = "Atualizar administrador")
     @PutMapping("/{id}")
     public AdministratorResponse update(@PathVariable Long id,
@@ -69,11 +70,19 @@ public class AdministratorController {
         return AdministratorResponse.from(administratorService.update(id, request));
     }
 
-    @PreAuthorize("hasAuthority('ROLE_REMOVE_ADMINISTRATOR')")
-    @Operation(summary = "Excluir administrador")
+    // Desativa (não exclui): o login é recusado e as sessões abertas terminam
+    @PreAuthorize("hasAuthority('ROLE_SUPER_ADMINISTRATOR') and hasAuthority('ROLE_REMOVE_ADMINISTRATOR')")
+    @Operation(summary = "Desativar administrador")
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void delete(@PathVariable Long id) {
-        administratorService.delete(id, currentUser.personId());
+    public void disable(@PathVariable Long id) {
+        administratorService.disable(id, currentUser.personId());
+    }
+
+    @PreAuthorize("hasAuthority('ROLE_SUPER_ADMINISTRATOR') and hasAuthority('ROLE_REGISTER_ADMINISTRATOR')")
+    @Operation(summary = "Reativar administrador desativado")
+    @PostMapping("/{id}/reactivate")
+    public AdministratorResponse reactivate(@PathVariable Long id) {
+        return AdministratorResponse.from(administratorService.reactivate(id));
     }
 }
