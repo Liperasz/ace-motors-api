@@ -172,7 +172,11 @@ public class AccountService {
     // Troca os dados pessoais por dados anônimos. Cada conta numa transação: um erro não desfaz as outras
     @Transactional
     public void anonymize(Long clientId) {
-        Client client = clientService.findById(clientId);
+
+        // Conta travada antes da conferência: com várias instâncias da API rodando a tarefa ao mesmo tempo, a segunda
+        // espera a primeira terminar e já encontra a conta anonimizada
+        Client client = clientRepository.findByIdForUpdate(clientId)
+                .orElseThrow(() -> new ResourceNotFoundException("Cliente", clientId));
 
         if (client.getAnonymizedAt() != null) {
             return;
