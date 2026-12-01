@@ -84,7 +84,7 @@ entity/            entidades JPA
 enums/             status e tipos
 event/             ResourceCreatedEvent + listener (cabeçalho Location)
 exceptionhandler/  ApiExceptionHandler (@ControllerAdvice) + record ApiError(userMessage, developerMessage)
-job/               tarefas agendadas (AccountAnonymizationJob)
+job/               tarefas agendadas (AccountAnonymizationJob, ExpiredOrderJob)
 repository/        Spring Data; filter/ (XxxFilter), <x>/ (Criteria API + paginação), report/
 security/          AppUser, AppUserDetailsService, CurrentUser, TokenService, RefreshTokenCookie,
                    SessionService, LoginAttemptService, ApiAuthErrorHandler
@@ -156,6 +156,7 @@ util/              CardUtils (Luhn e máscaras)
 - **Cupom:** código em maiúsculas e imutável depois de usado; percentual ≤ 100; expiração ≥ início; para valer precisa estar ativo, dentro da validade e com usos sobrando; desconto fixo nunca passa do subtotal; `GET /me/coupons/validate` só simula.
 - **Checkout** (`OrderService.checkout`, transacional): cliente ativo + endereço dele; itens do carrinho (todos ou `cartItemIds`, um `Set`) com produtos ACTIVE; `OrderItem` com preço congelado; cupom (+1 uso); `OrderSnapshot` (endereço em texto + total); histórico "Pedido criado"; os itens saem do carrinho. Total zero → já nasce `PAID`.
 - **Concorrência:** pagar, confirmar ou cancelar PIX, cancelar pedido e desativar a conta travam o pedido (`OrderRepository.findByIdForUpdate`, `SELECT ... FOR UPDATE`) como **primeira** leitura da transação; a desativação trava antes a conta. O uso do cupom muda só por `CouponRepository.incrementUsage/decrementUsage` (UPDATE condicional; a coluna é `updatable = false` na entidade).
+- **Prazo de pagamento:** `ORDER_PAYMENT_DEADLINE_MINUTES` (60) desde o checkout. Vencido, pagar ou confirmar o PIX → 400 `order.payment-expired`, mesmo antes de o `job/ExpiredOrderJob` (todo minuto, `ORDER_EXPIRATION_CRON`) cancelar o pedido pela rotina de cancelamento (histórico sem admin, "Cancelado: prazo de pagamento vencido"). Sem limite de pedidos pendentes nem de usos de cupom por cliente.
 - **Status do pedido:** AWAITING_PAYMENT→PAID|CANCELLED, PAID→SHIPPED|CANCELLED, SHIPPED→DELIVERED. `PAID` só por pagamento aprovado (o admin recebe 400). O cancelamento devolve o cupom, estorna o pagamento aprovado e recusa o PIX pendente. O cliente só cancela em `AWAITING_PAYMENT`.
 - **Pagamento simulado:** cartão digitado válido pelo algoritmo de Luhn → APPROVED, inválido → DECLINED (201, a tentativa fica registrada); cartão salvo do dono e do mesmo tipo → APPROVED; PIX → PENDING (só um por pedido), confirmado ou cancelado em `/me/payments/{id}/confirm|cancel`. Aprovado leva o pedido a `PAID`.
 - **Avaliação:** só de item de pedido DELIVERED do próprio cliente, uma por item (409), nota de 1 a 5. Produto e favoritos trazem `averageRating` e `reviewCount` (`ReviewService.ratingsOf`); item do pedido traz `reviewId`.
@@ -181,5 +182,4 @@ util/              CardUtils (Luhn e máscaras)
 
 ## 12. Pendências
 
-- Expiração automática de PIX e de pedidos parados (opcional).
 - Integração com o frontend: o guia está em `../docs/08-guia-de-integracao-frontend.md`.
