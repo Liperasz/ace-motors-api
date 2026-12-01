@@ -42,7 +42,7 @@ Backend Spring Boot do **Ace Motors**, e-commerce fictício de carros de luxo e 
 - `docker compose up -d`: sobe só o MySQL.
 - `./mvnw spring-boot:run`: API em `http://localhost:8080`; Swagger em `/swagger-ui.html`.
 - `docker compose --profile full up -d --build`: MySQL + API em container (entrega, RNF06).
-- `./mvnw package`: gera o jar. O teste `contextLoads` precisa do MySQL no ar.
+- `./mvnw package`: gera o jar. Os testes precisam só do Docker: sobem um MySQL 8.4 descartável (Testcontainers, `src/test/resources/test.properties`), sem usar o banco do compose nem o `.env`.
 
 ## 4. Como testar (o agente faz isso)
 
@@ -172,6 +172,6 @@ util/              CardUtils (Luhn e máscaras)
 
 ## 12. Pendências
 
-- Testes automatizados em `src/test/` (hoje só o `contextLoads`): só se o usuário pedir. Hoje a validação é feita pelo agente com `curl` (seção 4).
+- Testes automatizados em `src/test/`: `contextLoads` e a base da auditoria (`audit/AuditTestBase`, MySQL descartável). A validação manual com `curl` (seção 4) continua.
 - Expiração automática de PIX e de pedidos parados (opcional).
 - Integração com o frontend: o guia está em `../docs/08-guia-de-integracao-frontend.md`.

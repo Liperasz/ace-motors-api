@@ -95,6 +95,18 @@
             <artifactId>spring-boot-starter-webmvc-test</artifactId>
             <scope>test</scope>
         </dependency>
+        <!-- Testes num MySQL descartável (Testcontainers), nunca no banco do docker compose.
+             Versões gerenciadas pelo Spring Boot (Testcontainers 2.0.x) -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-testcontainers</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.testcontainers</groupId>
+            <artifactId>testcontainers-mysql</artifactId>
+            <scope>test</scope>
+        </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-flyway</artifactId>
@@ -110,6 +122,15 @@
             <plugin>
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-maven-plugin</artifactId>
+            </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <configuration>
+                    <!-- Os testes rodam dentro de target/: o .env da raiz nunca é lido
+                         e os uploads feitos nos testes somem no mvn clean -->
+                    <workingDirectory>${project.build.directory}/test-workdir</workingDirectory>
+                </configuration>
             </plugin>
         </plugins>
     </build>
