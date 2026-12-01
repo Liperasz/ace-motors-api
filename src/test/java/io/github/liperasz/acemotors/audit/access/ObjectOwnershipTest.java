@@ -74,7 +74,6 @@ class ObjectOwnershipTest extends AccessTestSupport {
         url(tests, HttpMethod.POST, "/me/orders/" + pendingOrder + "/payments",
                 "{\"method\":\"CREDIT_CARD\",\"cardNumber\":\"4111111111111111\"}");
         url(tests, HttpMethod.GET, "/me/payments/" + pixPayment, null);
-        url(tests, HttpMethod.POST, "/me/payments/" + pixPayment + "/confirm", null);
         url(tests, HttpMethod.POST, "/me/payments/" + pixPayment + "/cancel", null);
         url(tests, HttpMethod.POST, "/me/order-items/" + deliveredItem + "/review", "{\"rating\":1,\"comment\":\"ruim\"}");
         url(tests, HttpMethod.PUT, "/me/reviews/" + review, "{\"rating\":1,\"comment\":\"ruim\"}");

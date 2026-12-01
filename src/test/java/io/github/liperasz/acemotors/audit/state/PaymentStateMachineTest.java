@@ -18,7 +18,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 //   PENDING (só PIX) → APPROVED (confirmação do banco simulado ou do administrador: R-04) | DECLINED (cliente cancela
 //   ou pedido cancelado); APPROVED → REFUNDED (só pelo cancelamento do pedido); DECLINED e REFUNDED são finais.
 // As ações do cliente sobre um pagamento são confirmar e cancelar; fora de PENDING as duas são recusadas sem efeito.
-// Pela R-04 o cliente nunca confirma o próprio PIX (403)
+// Pela R-04 o cliente nunca confirma o próprio PIX (403 ou rota inexistente)
 class PaymentStateMachineTest extends StateTestSupport {
 
     private static final List<String> STATES =
@@ -85,14 +85,9 @@ class PaymentStateMachineTest extends StateTestSupport {
             return;
         }
         assertThat(snapshot(payment.order())).as("recusa sem efeito colateral").isEqualTo(before);
-        if (action.equals("confirm") && state.equals("PIX_PENDING")) {
-            assertError(response, 403, "auth.forbidden");
-        } else if (action.equals("confirm")) {
-            // Hoje 400; com a R-04 a rota do cliente responde 403 antes de olhar o estado: as duas são recusa correta
-            assertThat(response.status()).as("corpo: %s", response.body()).isIn(400, 403);
-            if (response.status() == 400) {
-                assertError(response, 400, "payment.not-pending-pix");
-            }
+        if (action.equals("confirm")) {
+            // R-04: a rota de confirmação do cliente não existe mais (404) ou é proibida (403), em qualquer estado
+            assertThat(response.status()).as("corpo: %s", response.body()).isIn(403, 404);
         } else {
             assertError(response, 400, "payment.not-pending-pix");
         }

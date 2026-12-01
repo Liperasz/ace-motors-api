@@ -2,6 +2,7 @@ package io.github.liperasz.acemotors.controller;
 
 import io.github.liperasz.acemotors.dto.payment.PaymentResponse;
 import io.github.liperasz.acemotors.dto.payment.PaymentStatusHistoryResponse;
+import io.github.liperasz.acemotors.security.CurrentUser;
 import io.github.liperasz.acemotors.service.PaymentService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -17,8 +18,11 @@ public class PaymentController {
 
     private final PaymentService paymentService;
 
-    public PaymentController (PaymentService paymentService) {
+    private final CurrentUser currentUser;
+
+    public PaymentController (PaymentService paymentService, CurrentUser currentUser) {
         this.paymentService = paymentService;
+        this.currentUser = currentUser;
     }
 
     // Tentativas de pagamento de um pedido
@@ -41,5 +45,13 @@ public class PaymentController {
     @GetMapping("/payments/{id}/status-history")
     public Page<PaymentStatusHistoryResponse> findStatusHistory(@PathVariable Long id, Pageable pageable) {
         return paymentService.findStatusHistory(id, pageable).map(PaymentStatusHistoryResponse::from);
+    }
+
+    // O administrador confirma que o PIX foi recebido: o pagamento fica APPROVED e o pedido PAID
+    @PreAuthorize("hasAuthority('ROLE_UPDATE_ORDER_STATUS')")
+    @Operation(summary = "Confirmar o recebimento de um PIX pendente")
+    @PostMapping("/payments/{id}/confirm")
+    public PaymentResponse confirmPix(@PathVariable Long id) {
+        return PaymentResponse.from(paymentService.confirmPix(id, currentUser.personId()));
     }
 }

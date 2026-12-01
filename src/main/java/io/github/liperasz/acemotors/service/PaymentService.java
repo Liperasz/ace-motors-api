@@ -1,6 +1,7 @@
 package io.github.liperasz.acemotors.service;
 
 import io.github.liperasz.acemotors.dto.payment.PaymentRequest;
+import io.github.liperasz.acemotors.entity.Administrator;
 import io.github.liperasz.acemotors.entity.Orders;
 import io.github.liperasz.acemotors.entity.Payment;
 import io.github.liperasz.acemotors.entity.PaymentStatusHistory;
@@ -35,14 +36,18 @@ public class PaymentService {
 
     private final SavedPaymentMethodRepository savedPaymentMethodRepository;
 
+    private final AdministratorService administratorService;
+
     public PaymentService (PaymentRepository paymentRepository, PaymentStatusHistoryRepository historyRepository,
                            OrderService orderService, ClientService clientService,
-                           SavedPaymentMethodRepository savedPaymentMethodRepository) {
+                           SavedPaymentMethodRepository savedPaymentMethodRepository,
+                           AdministratorService administratorService) {
         this.paymentRepository = paymentRepository;
         this.historyRepository = historyRepository;
         this.orderService = orderService;
         this.clientService = clientService;
         this.savedPaymentMethodRepository = savedPaymentMethodRepository;
+        this.administratorService = administratorService;
     }
 
     public Payment findById(Long id) {
@@ -117,7 +122,7 @@ public class PaymentService {
         }
 
         paymentRepository.save(payment);
-        saveHistory(payment, null, payment.getStatus());
+        saveHistory(payment, null, payment.getStatus(), null);
 
         if (payment.getStatus() == PaymentStatus.APPROVED) {
             orderService.changeStatus(order, OrderStatus.PAID, null, "Pagamento aprovado (cartão)");
@@ -126,17 +131,25 @@ public class PaymentService {
         return payment;
     }
 
-    // Simula a confirmação do PIX pelo banco (na vida real seria um aviso/webhook do banco)
+    // O administrador confirma que o PIX caiu na conta (o pagamento é simulado: não há aviso de um banco real).
+    // O cliente não confirma o próprio PIX: senão o pedido ficaria pago sem pagamento nenhum
     @Transactional
-    public Payment confirmPix(Long clientId, Long id) {
-        Payment payment = findPendingPix(clientId, id);
+    public Payment confirmPix(Long id, Long adminId) {
+        Administrator admin = administratorService.findForAction(adminId);
+
+        // Pedido travado antes de o pagamento ser lido, como no cancelamento (ver findPendingPix)
+        Long orderId = paymentRepository.findOrderIdById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Pagamento", id));
+        orderService.findByIdForUpdate(orderId);
+
+        Payment payment = checkPendingPix(findById(id));
         orderService.checkPaymentDeadline(payment.getOrder());
 
-        saveHistory(payment, PaymentStatus.PENDING, PaymentStatus.APPROVED);
+        saveHistory(payment, PaymentStatus.PENDING, PaymentStatus.APPROVED, admin);
         payment.setStatus(PaymentStatus.APPROVED);
         paymentRepository.save(payment);
 
-        orderService.changeStatus(payment.getOrder(), OrderStatus.PAID, null, "Pagamento aprovado (PIX)");
+        orderService.changeStatus(payment.getOrder(), OrderStatus.PAID, admin, "Pagamento aprovado (PIX)");
         return payment;
     }
 
@@ -145,7 +158,7 @@ public class PaymentService {
     public Payment cancelPix(Long clientId, Long id) {
         Payment payment = findPendingPix(clientId, id);
 
-        saveHistory(payment, PaymentStatus.PENDING, PaymentStatus.DECLINED);
+        saveHistory(payment, PaymentStatus.PENDING, PaymentStatus.DECLINED, null);
         payment.setStatus(PaymentStatus.DECLINED);
         return paymentRepository.save(payment);
     }
@@ -157,10 +170,14 @@ public class PaymentService {
                 .orElseThrow(() -> new ResourceNotFoundException("Pagamento", id));
         orderService.findByClientForUpdate(clientId, orderId);
 
-        Payment payment = findByClient(clientId, id);
+        return checkPendingPix(findByClient(clientId, id));
+    }
+
+    private Payment checkPendingPix(Payment payment) {
 
         if (payment.getMethod() != PaymentMethod.PIX || payment.getStatus() != PaymentStatus.PENDING) {
-            throw new BusinessException("payment.not-pending-pix", "Pagamento " + id + " não é um PIX pendente");
+            throw new BusinessException("payment.not-pending-pix",
+                    "Pagamento " + payment.getId() + " não é um PIX pendente");
         }
 
         return payment;
@@ -186,9 +203,10 @@ public class PaymentService {
                 + "5204000053039865406" + order.getTotal() + "5802BR5910ACE MOTORS6009CASCAVEL6304ABCD";
     }
 
-    private void saveHistory(Payment payment, PaymentStatus previous, PaymentStatus next) {
+    private void saveHistory(Payment payment, PaymentStatus previous, PaymentStatus next, Administrator admin) {
         PaymentStatusHistory history = new PaymentStatusHistory();
         history.setPayment(payment);
+        history.setChangedBy(admin);
         history.setPreviousStatus(previous);
         history.setNewStatus(next);
         historyRepository.save(history);

@@ -52,9 +52,8 @@ class PaymentRaceTest extends ConcurrencyTestSupport {
 
         List<Response> responses = race(THREADS, i -> confirmPix(order.buyer(), pix));
 
-        // A confirmação vale uma vez: uma transição PENDING → APPROVED no histórico do pagamento e uma
-        // saída de AWAITING_PAYMENT no do pedido. Se a rota for fechada (R-04), nenhuma confirmação passa
-        // e o pagamento continua PENDING; o que não pode é haver mais de uma
+        // A confirmação (pelo administrador, R-04) vale uma vez: uma transição PENDING → APPROVED no histórico
+        // do pagamento e uma saída de AWAITING_PAYMENT no do pedido
         long accepted = successes(responses);
         int approvals = count("""
                 SELECT COUNT(*) FROM payment_status_history WHERE payment_id = ? AND new_status = 'APPROVED'""", pix);

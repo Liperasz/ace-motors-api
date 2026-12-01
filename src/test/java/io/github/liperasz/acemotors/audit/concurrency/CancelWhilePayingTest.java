@@ -40,7 +40,6 @@ class CancelWhilePayingTest extends ConcurrencyTestSupport {
                 .isEqualTo(orderStatus(order.orderId()).equals("PAID") ? "APPROVED" : "DECLINED");
         for (Response response : responses) {
             if (!response.success()) {
-                // 403 só se a confirmação pelo cliente for fechada (R-04)
                 assertThat(response.status()).as("corpo: %s", response.body()).isIn(400, 403, 409);
             }
         }
