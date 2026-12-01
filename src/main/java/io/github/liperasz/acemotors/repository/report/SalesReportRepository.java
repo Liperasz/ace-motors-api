@@ -2,81 +2,75 @@ package io.github.liperasz.acemotors.repository.report;
 
 import io.github.liperasz.acemotors.dto.report.SalesByCategory;
 import io.github.liperasz.acemotors.dto.report.SalesByProduct;
-import io.github.liperasz.acemotors.entity.*;
-import io.github.liperasz.acemotors.enums.OrderStatus;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
-import jakarta.persistence.criteria.*;
 import org.springframework.stereotype.Repository;
 
-import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
 
-// Consultas de relatório com Criteria API: agrupam e somam direto no banco,
-// montando os DTOs com builder.construct
+// Consultas dos relatórios. A venda conta quando o pedido passa a PAID (pagamento aprovado ou checkout de total
+// zero) e o estorno quando um pedido pago é cancelado ou devolvido, cada um na data do próprio registro no
+// histórico: um estorno de hoje não muda o relatório de um mês que já fechou
 @Repository
 public class SalesReportRepository {
 
-    // Só conta como venda pedido que já foi pago
-    private static final List<OrderStatus> SOLD = List.of(OrderStatus.PAID, OrderStatus.SHIPPED,
-            OrderStatus.DELIVERED);
+    // Registro do histórico que é uma venda
+    private static final String SALE = "h.newStatus = io.github.liperasz.acemotors.enums.OrderStatus.PAID";
+
+    // Registro do histórico que é um estorno (cancelamento de pedido pago ou enviado, ou devolução aprovada)
+    private static final String REFUND = """
+            (h.newStatus = io.github.liperasz.acemotors.enums.OrderStatus.RETURNED
+             or (h.newStatus = io.github.liperasz.acemotors.enums.OrderStatus.CANCELLED
+                 and h.previousStatus in (io.github.liperasz.acemotors.enums.OrderStatus.PAID,
+                                          io.github.liperasz.acemotors.enums.OrderStatus.SHIPPED)))""";
 
     @PersistenceContext
     private EntityManager manager;
 
-    // Pedidos vendidos no período (o agrupamento por dia é feito no service, no fuso do servidor)
-    public List<Orders> soldOrders(Instant start, Instant end) {
-        CriteriaBuilder builder = manager.getCriteriaBuilder();
-        CriteriaQuery<Orders> criteria = builder.createQuery(Orders.class);
-        Root<Orders> root = criteria.from(Orders.class);
-
-        criteria.where(soldBetween(builder, root, start, end));
-
-        return manager.createQuery(criteria).getResultList();
+    // Instante e total (com desconto) de cada venda do período; o agrupamento por dia é feito no service
+    public List<OrderEvent> sales(Instant start, Instant end) {
+        return orderEvents(SALE, start, end);
     }
 
-    public List<SalesByProduct> byProduct(Instant start, Instant end) {
-        CriteriaBuilder builder = manager.getCriteriaBuilder();
-        CriteriaQuery<SalesByProduct> criteria = builder.createQuery(SalesByProduct.class);
-        Root<OrderItem> item = criteria.from(OrderItem.class);
-        Join<OrderItem, Orders> order = item.join("order");
-        Join<OrderItem, Product> product = item.join("product");
-
-        criteria.select(builder.construct(SalesByProduct.class,
-                product.get("id"), product.get("name"),
-                builder.sumAsLong(item.get("quantity")),
-                builder.sum(item.<BigDecimal>get("subtotal"))));
-        criteria.where(soldBetween(builder, order, start, end));
-        criteria.groupBy(product.get("id"), product.get("name"));
-        criteria.orderBy(builder.desc(builder.sum(item.<BigDecimal>get("subtotal"))));
-
-        return manager.createQuery(criteria).getResultList();
+    public List<OrderEvent> refunds(Instant start, Instant end) {
+        return orderEvents(REFUND, start, end);
     }
 
-    public List<SalesByCategory> byCategory(Instant start, Instant end) {
-        CriteriaBuilder builder = manager.getCriteriaBuilder();
-        CriteriaQuery<SalesByCategory> criteria = builder.createQuery(SalesByCategory.class);
-        Root<OrderItem> item = criteria.from(OrderItem.class);
-        Join<OrderItem, Orders> order = item.join("order");
-        Join<Product, Category> category = item.join("product").join("categories");
-
-        criteria.select(builder.construct(SalesByCategory.class,
-                category.get("id"), category.get("name"),
-                builder.sumAsLong(item.get("quantity")),
-                builder.sum(item.<BigDecimal>get("subtotal"))));
-        criteria.where(soldBetween(builder, order, start, end));
-        criteria.groupBy(category.get("id"), category.get("name"));
-        criteria.orderBy(builder.desc(builder.sum(item.<BigDecimal>get("subtotal"))));
-
-        return manager.createQuery(criteria).getResultList();
+    // Itens vendidos (ou estornados) por produto, somados no banco
+    public List<SalesByProduct> byProduct(boolean refunds, Instant start, Instant end) {
+        return manager.createQuery("""
+                        select new io.github.liperasz.acemotors.dto.report.SalesByProduct(
+                            p.id, p.name, sum(i.quantity), sum(i.subtotal))
+                        from OrderStatusHistory h join h.order o join o.items i join i.product p
+                        where %s and h.updateTime >= :start and h.updateTime < :end
+                        group by p.id, p.name""".formatted(refunds ? REFUND : SALE), SalesByProduct.class)
+                .setParameter("start", start)
+                .setParameter("end", end)
+                .getResultList();
     }
 
-    // status vendido E start <= createdAt < end
-    private Predicate soldBetween(CriteriaBuilder builder, From<?, Orders> order, Instant start, Instant end) {
-        return builder.and(
-                order.get("status").in(SOLD),
-                builder.greaterThanOrEqualTo(order.get("createdAt"), start),
-                builder.lessThan(order.get("createdAt"), end));
+    // Produto com várias categorias conta em cada uma delas
+    public List<SalesByCategory> byCategory(boolean refunds, Instant start, Instant end) {
+        return manager.createQuery("""
+                        select new io.github.liperasz.acemotors.dto.report.SalesByCategory(
+                            c.id, c.name, sum(i.quantity), sum(i.subtotal))
+                        from OrderStatusHistory h join h.order o join o.items i join i.product p join p.categories c
+                        where %s and h.updateTime >= :start and h.updateTime < :end
+                        group by c.id, c.name""".formatted(refunds ? REFUND : SALE), SalesByCategory.class)
+                .setParameter("start", start)
+                .setParameter("end", end)
+                .getResultList();
+    }
+
+    private List<OrderEvent> orderEvents(String condition, Instant start, Instant end) {
+        return manager.createQuery("""
+                        select new io.github.liperasz.acemotors.repository.report.OrderEvent(h.updateTime, o.total)
+                        from OrderStatusHistory h join h.order o
+                        where %s and h.updateTime >= :start and h.updateTime < :end""".formatted(condition),
+                        OrderEvent.class)
+                .setParameter("start", start)
+                .setParameter("end", end)
+                .getResultList();
     }
 }

@@ -17,14 +17,18 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
+import java.time.ZoneId;
 
 @Service
 public class CouponService {
 
     private final CouponRepository couponRepository;
 
-    public CouponService (CouponRepository couponRepository) {
+    private final ZoneId businessZone;
+
+    public CouponService (CouponRepository couponRepository, ZoneId businessZone) {
         this.couponRepository = couponRepository;
+        this.businessZone = businessZone;
     }
 
     public Page<Coupon> filter(CouponFilter filter, Pageable pageable) {
@@ -102,7 +106,7 @@ public class CouponService {
         Coupon coupon = couponRepository.findByCode(code.toUpperCase())
                 .orElseThrow(() -> new BusinessException("coupon.not-found", "Cupom " + code + " não existe"));
 
-        LocalDate today = LocalDate.now();
+        LocalDate today = LocalDate.now(businessZone);
 
         if (!coupon.getActive()) {
             throw new BusinessException("coupon.inactive", "Cupom " + code + " está desativado");

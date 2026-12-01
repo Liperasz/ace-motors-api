@@ -27,6 +27,12 @@ public class OrderRepositoryImpl implements OrderRepositoryQuery {
     @PersistenceContext
     private EntityManager manager;
 
+    private final ZoneId businessZone;
+
+    public OrderRepositoryImpl (ZoneId businessZone) {
+        this.businessZone = businessZone;
+    }
+
     @Override
     public Page<Orders> filter(OrderFilter filter, Pageable pageable) {
         CriteriaBuilder builder = manager.getCriteriaBuilder();
@@ -70,9 +76,9 @@ public class OrderRepositoryImpl implements OrderRepositoryQuery {
         return predicates.toArray(new Predicate[0]);
     }
 
-    // Primeiro instante do dia, no fuso do servidor
+    // Primeiro instante do dia, no fuso de negócio
     private Instant startOfDay(LocalDate day) {
-        return day.atStartOfDay(ZoneId.systemDefault()).toInstant();
+        return day.atStartOfDay(businessZone).toInstant();
     }
 
     private Long total(OrderFilter filter) {
