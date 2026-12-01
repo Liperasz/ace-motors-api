@@ -2,6 +2,7 @@ package io.github.liperasz.acemotors.repository.product;
 
 import io.github.liperasz.acemotors.dto.product.ProductSummary;
 import io.github.liperasz.acemotors.entity.Product;
+import io.github.liperasz.acemotors.enums.ProductStatus;
 import io.github.liperasz.acemotors.repository.filter.ProductFilter;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
@@ -74,6 +75,10 @@ public class ProductRepositoryImpl implements ProductRepositoryQuery {
 
         if (filter.getStatus() != null) {
             predicates.add(builder.equal(root.get("status"), filter.getStatus()));
+        }
+
+        if (filter.isOnlyVisible()) {
+            predicates.add(builder.notEqual(root.get("status"), ProductStatus.INACTIVE));
         }
 
         // Produto pertence à categoria (join na tabela product_category)
