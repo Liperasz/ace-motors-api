@@ -25,7 +25,8 @@ public interface ClientRepository extends JpaRepository<Client, Long>, ClientRep
             select c.id from Client c
             where c.status = io.github.liperasz.acemotors.enums.ClientStatus.BLOCKED and c.anonymizedAt is null
               and (select max(h.updateTime) from ClientStatusHistory h
-                   where h.client = c and h.newStatus = io.github.liperasz.acemotors.enums.ClientStatus.BLOCKED) < :limit
+                   where h.client = c
+                     and h.newStatus = io.github.liperasz.acemotors.enums.ClientStatus.BLOCKED) < :limit
               and not exists (select o.id from Orders o where o.client = c and o.status in :inProgress)""")
     List<Long> findBlockedIdsToAnonymize(Instant limit, Collection<OrderStatus> inProgress);
 

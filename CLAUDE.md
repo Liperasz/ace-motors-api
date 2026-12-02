@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-Guia do projeto para o agente. Leia inteiro antes de mexer no código. Última revisão: 2026-11-30, fim do checkpoint 3.
+Guia do projeto para o agente. Leia inteiro antes de mexer no código. Última revisão: 2026-12-01, depois da auditoria de lógica de negócio e segurança.
 
 ## 1. Projeto
 
@@ -193,4 +193,5 @@ validation/        anotações de Bean Validation próprias (MaxBytes)
 
 ## 12. Pendências
 
-- Integração com o frontend: o guia está em `../docs/08-guia-de-integracao-frontend.md`.
+- Integração com o frontend: o guia está em `../docs/08-guia-de-integracao-frontend.md`; a seção 0 lista o que a auditoria mudou e o frontend precisa acompanhar.
+- Auditoria de 2026-12-01: regras R-01 a R-26 e achados S-01 a S-06 corrigidos (resumo em `../docs/06-problemas-e-pendencias.md`, seção 8). Limitações aceitas para uma instância só: limite de login e imagens ficam na memória e no disco da instância; o schema PostgreSQL de teste não acompanha as migrations V12+.

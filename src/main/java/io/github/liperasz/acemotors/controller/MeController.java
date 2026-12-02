@@ -3,6 +3,7 @@ package io.github.liperasz.acemotors.controller;
 import io.github.liperasz.acemotors.dto.me.PasswordChangeRequest;
 import io.github.liperasz.acemotors.dto.me.ProfileResponse;
 import io.github.liperasz.acemotors.dto.me.ProfileUpdateRequest;
+import io.github.liperasz.acemotors.entity.Person;
 import io.github.liperasz.acemotors.security.CurrentUser;
 import io.github.liperasz.acemotors.service.AccountService;
 import io.github.liperasz.acemotors.service.PasswordService;
@@ -51,7 +52,8 @@ public class MeController {
     @Operation(summary = "Atualizar nome e e-mail (o e-mail exige a senha atual)")
     @PutMapping
     public ProfileResponse update(@Valid @RequestBody ProfileUpdateRequest request) {
-        return ProfileResponse.from(profileService.update(currentUser.personId(), currentUser.isAdministrator(), request));
+        Person person = profileService.update(currentUser.personId(), currentUser.isAdministrator(), request);
+        return ProfileResponse.from(person);
     }
 
     // Troca de senha -> 204. Todas as sessões terminam: o frontend faz login de novo com a senha nova
