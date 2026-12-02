@@ -27,7 +27,7 @@ Backend Spring Boot do **Ace Motors**, e-commerce fictício de carros de luxo e 
 
 ## 3. Stack e ambiente
 
-- **Java 17**, **Spring Boot 4.1.1** (Spring Framework 7, Spring Security 7.1, Hibernate 7, **Jackson 3**), Maven pelo wrapper `./mvnw`.
+- **Java 17**, **Spring Boot 4.1.3** (Spring Framework 7, Spring Security 7.1, Hibernate 7, **Jackson 3**), Maven pelo wrapper `./mvnw`.
 - Starters **modulares**: `spring-boot-starter-webmvc` (não o `-web`), `-data-jpa`, `-validation`, `-flyway` + `flyway-mysql`, `-security`, `-mail`; `spring-security-oauth2-resource-server` + `-jose` (JWT com Nimbus); `springdoc-openapi-starter-webmvc-ui` **3.1.x** (a linha do Boot 4.1; a 3.2.x é do Boot 4.2); `mysql-connector-j`; `devtools`. Testes: `spring-boot-starter-{data-jpa,validation,webmvc}-test`.
 - **Sem Lombok**: getters e setters explícitos.
 - **MySQL 8.4 via Docker** (`docker-compose.yml`, serviço `mysql`, porta 3306).
