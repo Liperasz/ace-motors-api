@@ -6,8 +6,9 @@ services:
       MYSQL_USER: ${DB_USER}
       MYSQL_PASSWORD: ${DB_PASSWORD}
       MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD}
+    # só nesta máquina: a API em container usa a rede interna do Docker, e o Docker passa por cima do firewall
     ports:
-      - "3306:3306"
+      - "127.0.0.1:3306:3306"
     volumes:
       - mysql_data:/var/lib/mysql
     # a API em container só sobe depois que o banco aceita conexões
