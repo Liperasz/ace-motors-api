@@ -128,7 +128,7 @@ public class ProductService {
         Product product = findById(id);
         productRepository.delete(product);
         productRepository.flush();
-        imageStorageService.delete(product.getImageUrl());
+        imageStorageService.deleteAfterCommit(product.getImageUrl());
     }
 
     // Atualização parcial: muda só o status e registra no histórico
@@ -157,16 +157,18 @@ public class ProductService {
         return historyRepository.findByProductIdOrderByUpdateTimeDesc(id, pageable);
     }
 
-    // Troca a imagem do produto (apaga a antiga da pasta)
+    // Troca a imagem do produto. A antiga só é apagada depois do commit; a nova, se a transação falhar
     @Transactional
     public Product updateImage(Long id, MultipartFile file) {
         Product product = findById(id);
         String oldUrl = product.getImageUrl();
+        String newUrl = imageStorageService.saveWebp(file, "products");
+        imageStorageService.deleteOnRollback(newUrl);
 
-        product.setImageUrl(imageStorageService.saveWebp(file, "products"));
+        product.setImageUrl(newUrl);
         productRepository.save(product);
 
-        imageStorageService.delete(oldUrl);
+        imageStorageService.deleteAfterCommit(oldUrl);
         return product;
     }
 
@@ -179,7 +181,7 @@ public class ProductService {
         product.setImageUrl(null);
         productRepository.save(product);
 
-        imageStorageService.delete(oldUrl);
+        imageStorageService.deleteAfterCommit(oldUrl);
     }
 
     // Pagamento aprovado: baixa das unidades de cada item (produtos com estoque controlado).
