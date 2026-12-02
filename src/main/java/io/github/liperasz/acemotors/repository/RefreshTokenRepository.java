@@ -22,6 +22,8 @@ public interface RefreshTokenRepository extends JpaRepository<RefreshToken, Long
 
     // Rotação numa única instrução: só uma requisição troca o token; as outras com o mesmo token recebem 0
     @Modifying
-    @Query("update RefreshToken t set t.revokedAt = :now, t.rotatedAt = :now where t.jti = :jti and t.revokedAt is null")
+    @Query("""
+            update RefreshToken t set t.revokedAt = :now, t.rotatedAt = :now
+            where t.jti = :jti and t.revokedAt is null""")
     int rotate(String jti, Instant now);
 }
