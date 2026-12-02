@@ -99,6 +99,10 @@ abstract class AccessTestSupport extends AuditTestBase {
         return toResponse(spec.body(form).exchange().returnResult(String.class));
     }
 
+    protected String angularSecret() {
+        return angularSecret;
+    }
+
     protected Response passwordLogin(String email, String password, boolean mobile) {
         MultiValueMap<String, String> form = new LinkedMultiValueMap<>();
         form.add("grant_type", "password");

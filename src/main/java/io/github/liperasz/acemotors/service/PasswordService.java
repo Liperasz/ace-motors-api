@@ -13,6 +13,7 @@ import io.github.liperasz.acemotors.service.exception.BusinessException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -91,6 +92,13 @@ public class PasswordService {
     // para a API não revelar quais e-mails estão cadastrados. Conta bloqueada ou encerrada não recebe o link
     @Transactional
     public void requestRecovery(String email) {
+
+        // Em produção sem e-mail configurado não há como entregar o link com segurança
+        if (!mailService.canSendRecoveryLink()) {
+            throw new BusinessException("password-recovery.unavailable", "E-mail desligado em produção",
+                    HttpStatus.SERVICE_UNAVAILABLE);
+        }
+
         Optional<Person> found = personRepository.findByEmail(PersonService.normalizeEmail(email));
         if (found.isEmpty() || !canLogIn(found.get())) {
             return;

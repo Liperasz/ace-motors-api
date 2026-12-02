@@ -126,7 +126,9 @@ Sobe o MySQL e a API (`http://localhost:8080`). As imagens enviadas ficam em um 
 | `MAIL_FROM_NAME` | | `Ace Motors` | Nome do remetente. |
 | `PASSWORD_RECOVERY_EXPIRATION_MINUTES` | | `30` | Validade do link de recuperação. |
 | `PASSWORD_RECOVERY_MAX_PER_HOUR` | | `5` | Links por conta a cada hora. |
-| `LOGIN_MAX_FAILURES`, `LOGIN_LOCK_MINUTES` | | `5`, `15` | Senhas erradas antes de travar o login, e por quanto tempo. |
+| `LOGIN_MAX_FAILURES`, `LOGIN_LOCK_MINUTES` | | `5`, `15` | Senhas erradas para o mesmo e-mail antes de travar o login; a espera começa em 1 min, dobra a cada bloqueio e vai até `LOGIN_LOCK_MINUTES`. |
+| `LOGIN_IP_MAX_ACCOUNTS` | | `20` | E-mails diferentes com senha errada a partir do mesmo IP antes de travar o IP. |
+| `COUPON_VALIDATION_MAX_PER_MINUTE` | | `20` | Simulações de cupom por cliente por minuto. |
 | `ACCOUNT_DELETION_GRACE_DAYS` | | `30` | Prazo para reativar a conta desativada. |
 | `ACCOUNT_BLOCKED_RETENTION_DAYS` | | `180` | Prazo, desde o último bloqueio, para a conta bloqueada também ser anonimizada (salvo pedido pago ou enviado). |
 | `ACCOUNT_ANONYMIZATION_CRON` | | `0 0 3 * * *` | Quando roda a anonimização das contas vencidas (todo dia às 3h). |

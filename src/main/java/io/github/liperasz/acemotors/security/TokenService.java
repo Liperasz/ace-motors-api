@@ -5,6 +5,8 @@ import io.github.liperasz.acemotors.entity.RefreshToken;
 import io.github.liperasz.acemotors.repository.PersonRepository;
 import io.github.liperasz.acemotors.repository.RefreshTokenRepository;
 import io.github.liperasz.acemotors.service.exception.BusinessException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Profile;
@@ -21,6 +23,7 @@ import org.springframework.security.oauth2.jwt.JwtException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
@@ -31,6 +34,11 @@ import java.util.UUID;
 @Profile("oauth-security")
 @Service
 public class TokenService {
+
+    private static final Logger log = LoggerFactory.getLogger(TokenService.class);
+
+    // Janela em que o mesmo refresh token pode ser reapresentado (abas renovando ao mesmo tempo)
+    private static final Duration ROTATION_TOLERANCE = Duration.ofSeconds(10);
 
     // Quem emitiu o token (claim "iss"): o decoder recusa token de outro emissor
     public static final String ISSUER = "ace-motors-api";
@@ -125,8 +133,10 @@ public class TokenService {
         return new IssuedTokens(sign(access), accessSeconds, scope, sign(refresh), refreshSeconds);
     }
 
-    // Renovação (grant_type=refresh_token): o refresh token usado é revogado e um par novo é emitido.
-    // Se aparecer um refresh token já revogado, alguém copiou o cookie: todas as sessões da pessoa são encerradas.
+    // Renovação (grant_type=refresh_token): o refresh token usado é trocado e um par novo é emitido.
+    // Várias abas renovando ao mesmo tempo apresentam o mesmo token: se ele foi trocado há no máximo
+    // ROTATION_TOLERANCE, a renovação é aceita. Fora disso (ou se o token foi revogado por logout, troca de senha...),
+    // alguém copiou o cookie: todas as sessões da pessoa são encerradas.
     // noRollbackFor: essa revogação precisa ser gravada mesmo com a requisição recusada
     @Transactional(noRollbackFor = BusinessException.class)
     public IssuedTokens refresh(OAuthClientProperties.Client client, String refreshToken) {
@@ -136,16 +146,21 @@ public class TokenService {
             throw invalidRefresh("O refresh token pertence a outra aplicação");
         }
 
+        // A troca é a primeira operação no banco: a leitura abaixo já vê o resultado de uma renovação concorrente
+        Instant now = Instant.now();
+        boolean rotated = refreshTokenRepository.rotate(jwt.getId(), now) == 1;
+
         RefreshToken stored = refreshTokenRepository.findByJti(jwt.getId())
                 .orElseThrow(() -> invalidRefresh("Refresh token não registrado"));
         Long personId = stored.getPerson().getId();
 
-        if (stored.getRevokedAt() != null) {
-            refreshTokenRepository.revokeAllActive(personId, Instant.now());
+        boolean tolerated = !rotated && stored.getRotatedAt() != null
+                && stored.getRotatedAt().plus(ROTATION_TOLERANCE).isAfter(now);
+        if (!rotated && !tolerated) {
+            refreshTokenRepository.revokeAllActive(personId, now);
+            log.warn("Refresh token reutilizado: todas as sessões da pessoa {} foram encerradas", personId);
             throw invalidRefresh("Refresh token já usado ou revogado: todas as sessões foram encerradas");
         }
-
-        stored.setRevokedAt(Instant.now());
 
         // Carrega a pessoa de novo: permissões atualizadas e a garantia de que ela ainda existe
         AppUser user;
