@@ -7,7 +7,7 @@ COPY .mvn .mvn
 COPY mvnw pom.xml ./
 RUN ./mvnw -q dependency:go-offline
 
-# o teste de contexto precisa do MySQL no ar, por isso fica de fora do build da imagem
+# os testes sobem um MySQL próprio (Testcontainers, precisa de Docker), por isso ficam de fora do build da imagem
 COPY src src
 RUN ./mvnw -q package -DskipTests
 
@@ -15,10 +15,16 @@ RUN ./mvnw -q package -DskipTests
 FROM eclipse-temurin:17-jre
 WORKDIR /app
 
-# a imagem vem em UTC; sem isto, pedidos feitos depois das 21h caem no dia seguinte nos filtros e relatórios
+# horário dos logs; o "dia" de cupons, filtros e relatórios vem do BUSINESS_ZONE da aplicação
 ENV TZ=America/Sao_Paulo
 
+# a API roda sem privilégio de root; só a pasta das imagens é dela
+RUN groupadd --system app && useradd --system --gid app --no-create-home app \
+    && mkdir -p /app/uploads && chown app:app /app/uploads
+
 COPY --from=build /app/target/*.jar app.jar
+
+USER app
 
 EXPOSE 8080
 ENTRYPOINT ["java", "-jar", "app.jar"]

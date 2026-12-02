@@ -34,8 +34,9 @@ API REST do **Ace Motors**, um e-commerce de carros de luxo e de tecnologia futu
 - **Catálogo público:** produtos e categorias com busca, filtros (nome, faixa de preço, categoria/tecnologia, status), paginação, ordenação, imagens WebP e média das avaliações.
 - **Conta do cliente:** cadastro, login, perfil, troca e recuperação de senha por e-mail, endereços, telefones, formas de pagamento salvas (só mascaradas), favoritos, desativação da conta com prazo para reativar.
 - **Compra:** carrinho com preço atual, cupons (percentual ou valor fixo, com validade e limite de usos), checkout com preço congelado e cópia do endereço de entrega, histórico e cancelamento de pedidos.
-- **Pagamento simulado:** cartão (validado pelo algoritmo de Luhn) e PIX (com "copia e cola" fictício, confirmado pelo administrador), estorno no cancelamento.
-- **Avaliações:** só de itens comprados e entregues, uma por item, nota de 1 a 5.
+- **Pagamento simulado (não há banco nem operadora de verdade):** cartão salvo do cliente é aprovado; cartão digitado é aprovado só se o número passar no algoritmo de Luhn; PIX gera um "copia e cola" fictício e fica pendente até o administrador confirmar o recebimento. Estorno no cancelamento e na devolução. O pedido tem 1 hora para ser pago.
+- **Pós-venda:** devolução em até 7 dias depois da entrega (aprovada ou recusada pelo administrador) e cancelamento de pedido extraviado, com estorno; estoque opcional por produto.
+- **Avaliações:** só de itens comprados e entregues, uma por item, nota de 1 a 5. No catálogo o autor aparece abreviado (ex: "Ana S."); a moderação guarda quem removeu e por quê.
 - **Administração:** produtos (status, histórico e imagem), categorias, cupons, clientes (consulta e bloqueio), pedidos (fluxo de status com histórico), pagamentos, administradores, moderação de avaliações e relatórios de vendas por dia, produto e categoria.
 
 ## Segurança
@@ -46,18 +47,22 @@ O projeto aplica as medidas usadas em sistemas reais:
 |---|---|
 | Senhas com BCrypt | Nenhuma senha é guardada ou devolvida em texto. |
 | Login OAuth 2 + JWT | `POST /oauth/token` devolve um access token assinado (15 min); a aplicação que pede o token também se identifica (`angular` lê e altera, `mobile` só lê). |
-| Refresh token em cookie HttpOnly | O token de renovação (24 h) não fica ao alcance do JavaScript da página, vale uma única vez (rotação) e é registrado no banco. Reaproveitar um token já usado encerra todas as sessões da pessoa (sinal de roubo). |
-| Logout de verdade | `POST /oauth/revoke` revoga a sessão no banco, não só apaga o cookie. |
-| Permissões por perfil e por ação | 23 permissões no banco (ex: `ROLE_REGISTER_PRODUCT`), conferidas em duas camadas: por URL, antes do controller, e por método, com `@PreAuthorize`. |
+| Refresh token em cookie HttpOnly | O token de renovação (24 h) não fica ao alcance do JavaScript da página, é trocado a cada uso (rotação atômica no banco) e registrado. Reaproveitar um token já usado encerra todas as sessões da pessoa (sinal de roubo); só um token trocado há até 10 s é aceito de novo (várias abas renovando juntas). |
+| Logout de verdade | `POST /oauth/revoke` (com o Basic da aplicação) revoga a sessão no banco, não só apaga o cookie. |
+| Permissões por perfil e por ação | 23 permissões no banco (ex: `ROLE_REGISTER_PRODUCT`), conferidas por URL e pela expressão do `@PreAuthorize` antes de o corpo ser lido (quem não tem a permissão recebe 403, nunca os erros do corpo). Só o super administrador gerencia administradores. |
 | Dados de cada cliente isolados | A área do cliente fica em `/me/...` e usa o usuário do token. Pedido, pagamento ou avaliação de outro cliente respondem como inexistentes (404). |
-| Proteção contra força bruta | Cinco senhas erradas seguidas para o mesmo e-mail e IP travam o login por 15 minutos (429). |
+| Proteção contra força bruta | Cinco senhas erradas para o mesmo e-mail, de qualquer IP, travam o login por 1 minuto, e a espera dobra a cada novo bloqueio até 15 minutos; um IP que erra senhas em muitas contas é travado (429 + `Retry-After`). A simulação de cupom também tem limite. |
 | Recuperação de senha segura | A resposta é sempre a mesma (não revela quem tem conta); o link é de uso único, vale 30 minutos e o banco guarda só o hash do token; no máximo 5 links por conta por hora. |
 | Sessões encerradas nos momentos certos | Troca de senha, redefinição, bloqueio e desativação da conta encerram todas as sessões abertas. |
 | Status da conta sem vazamento | Conta bloqueada ou encerrada só é revelada depois que a senha confere. |
 | LGPD | O cliente desativa a conta e tem 30 dias para voltar atrás; depois disso uma tarefa agendada troca os dados pessoais por dados anônimos, mantendo pedidos e relatórios. |
 | CORS restrito | Só as origens configuradas chamam a API pelo navegador, com credenciais (cookie) liberadas apenas para elas. |
-| Erros padronizados | Todo erro sai como `[{"userMessage", "developerMessage"}]`; erros inesperados não expõem a pilha de execução. |
-| Uploads validados | Imagens só em WebP (conferido pelos bytes do arquivo, não pela extensão), até 5 MB, com nome aleatório. |
+| Erros padronizados | Todo erro sai como `[{"userMessage", "developerMessage"}]`, sem nome de classe, SQL ou pilha; o erro inesperado leva só um código, que também está no log. |
+| Concorrência | Pagar, cancelar e confirmar o mesmo pedido ao mesmo tempo acontecem um depois do outro (trava no pedido); o uso do cupom e a baixa do estoque são conferidos no próprio `UPDATE`. |
+| Produção protegida | Com `APP_ENV=production` a API não sobe com configuração insegura, cria o super administrador por variável e inutiliza a senha pública dos dados de exemplo. |
+| Uploads validados | Imagens só em WebP (conferido pelos bytes do arquivo, não pela extensão), até 5 MB, com nome aleatório; o arquivo antigo só é apagado depois que o banco confirma a troca. |
+
+O cadastro (`POST /auth/register`) responde 409 para um e-mail já usado: a API aceita revelar que o e-mail tem conta, em troca de uma mensagem clara para quem se cadastra (o login e a recuperação de senha não revelam). Depois da anonimização, o endereço de entrega em texto continua no pedido, por obrigação fiscal.
 
 ## Como rodar
 
@@ -114,8 +119,11 @@ Sobe o MySQL e a API (`http://localhost:8080`). As imagens enviadas ficam em um 
 | `JWT_EXPIRATION_MINUTES` | | `15` | Validade do access token. |
 | `JWT_REFRESH_EXPIRATION_HOURS` | | `24` | Validade do refresh token (cookie). |
 | `OAUTH_ANGULAR_SECRET`, `OAUTH_MOBILE_SECRET` | ✅ | | Segredos das aplicações que pedem token (`angular` lê e altera; `mobile` só lê). |
-| `SECURITY_PROFILE` | | `oauth-security` | `oauth-security` (token) ou `basic-security` (e-mail e senha em toda requisição, HTTP Basic). |
-| `COOKIE_SECURE` | | `false` | `true` em produção com HTTPS. |
+| `APP_ENV` | | `development` | `production` liga as conferências de produção (ver "Publicação em produção"). |
+| `ADMIN_EMAIL`, `ADMIN_PASSWORD` | em produção | | Super administrador criado na primeira subida em produção (senha de 12 caracteres a 72 bytes). |
+| `SECURITY_PROFILE` | | `oauth-security` | `oauth-security` (token) ou `basic-security` (e-mail e senha em toda requisição, HTTP Basic; recusado em produção). |
+| `BCRYPT_STRENGTH` | | `12` | Custo do hash das senhas (cada +1 dobra o tempo). |
+| `COOKIE_SECURE` | | `false` | `true` em produção com HTTPS (obrigatório com `APP_ENV=production`). |
 | `COOKIE_SAME_SITE` | | `Strict` | `None` se frontend e API ficarem em domínios diferentes (exige `COOKIE_SECURE=true`). |
 | `CORS_ALLOWED_ORIGINS` | | `http://localhost:4200` | Endereços do frontend, separados por vírgula. |
 | `FORWARD_HEADERS_STRATEGY` | | `none` | `native` atrás de proxy reverso, para usar o IP real do cliente. |
@@ -167,6 +175,8 @@ A senha normal da conta não funciona: o Gmail só aceita envio por SMTP com sen
 | Administrador | `admin@acemotors.com` | `senha12345` |
 | Cliente | `ana@email.com` | `senha12345` |
 | Cliente | `bruno@email.com` | `senha12345` |
+
+Essas contas existem só para desenvolvimento e demonstração: com `APP_ENV=production`, a senha delas é inutilizada na subida.
 
 O banco também nasce com 7 categorias, 8 produtos (um esgotado e um inativo) e os cupons `ACE10` (10%), `MENOS5000` (R$ 5.000) e `BLACK2025` (expirado). Para testar o pagamento com cartão, use um número válido pelo algoritmo de Luhn, como `4111 1111 1111 1111`.
 
@@ -231,7 +241,7 @@ src/main/java/io/github/liperasz/acemotors/
 ├── service/             regras de negócio
 └── util/                validação e máscara de cartão e PIX
 src/main/resources/
-├── db/migration/        migrations do Flyway (V1 a V11)
+├── db/migration/        migrations do Flyway (V1 a V18)
 ├── db/demo/             dados de demonstração (só com DEMO_DATA=true)
 ├── application.properties
 └── messages.properties  mensagens de erro em português
@@ -239,13 +249,15 @@ src/main/resources/
 
 ## Publicação em produção
 
-Antes de publicar em um servidor com domínio próprio:
+Com `APP_ENV=production`, a API confere a configuração ao subir e **não sobe** se algo estiver inseguro:
+`SECURITY_PROFILE=basic-security`, `DEMO_DATA=true`, `COOKIE_SECURE=false` ou `ADMIN_EMAIL`/`ADMIN_PASSWORD` ausentes. Na primeira subida, ela cria o super administrador com esses dados e inutiliza a senha das contas de exemplo, que é pública. Antes de publicar:
 
+- [ ] `APP_ENV=production`, `ADMIN_EMAIL` e `ADMIN_PASSWORD` (de 12 caracteres a 72 bytes);
 - [ ] gerar segredos novos (`JWT_SECRET`, `OAUTH_*_SECRET`, senhas do banco);
-- [ ] servir por **HTTPS** (proxy reverso como Nginx) e usar `COOKIE_SECURE=true` e `FORWARD_HEADERS_STRATEGY=native`;
+- [ ] servir por **HTTPS** com um proxy reverso (Nginx) que **sobrescreve** o `X-Forwarded-For`, e usar `COOKIE_SECURE=true` e `FORWARD_HEADERS_STRATEGY=native` (sem isso, o limite de tentativas por IP não enxerga o IP real);
 - [ ] colocar o domínio do frontend em `CORS_ALLOWED_ORIGINS` e em `FRONTEND_URL`;
 - [ ] `COOKIE_SAME_SITE=None` se o frontend e a API ficarem em domínios diferentes;
-- [ ] configurar o e-mail (`MAIL_ENABLED=true`);
-- [ ] `DEMO_DATA=false`, para o banco não receber dados fictícios;
-- [ ] decidir se o Swagger fica público (`SWAGGER_ENABLED=false` para esconder);
-- [ ] trocar as senhas dos usuários de exemplo (`PUT /me/password`).
+- [ ] configurar o e-mail (`MAIL_ENABLED=true`): em produção, sem e-mail, a recuperação de senha responde 503;
+- [ ] `SWAGGER_ENABLED=false`, salvo se a documentação puder ficar pública;
+- [ ] o MySQL do `docker-compose.yml` só escuta em `127.0.0.1`; não publique a porta 3306;
+- [ ] uma instância só da API: o limite de tentativas e as imagens ficam na memória e no disco dela.
