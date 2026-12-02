@@ -6,8 +6,10 @@ import io.github.liperasz.acemotors.entity.Coupon;
 import io.github.liperasz.acemotors.enums.CouponType;
 import io.github.liperasz.acemotors.repository.CouponRepository;
 import io.github.liperasz.acemotors.repository.filter.CouponFilter;
+import io.github.liperasz.acemotors.security.RequestLimiter;
 import io.github.liperasz.acemotors.service.exception.BusinessException;
 import io.github.liperasz.acemotors.service.exception.ResourceNotFoundException;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
@@ -16,6 +18,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.Duration;
 import java.time.LocalDate;
 import java.time.ZoneId;
 
@@ -26,9 +29,16 @@ public class CouponService {
 
     private final ZoneId businessZone;
 
-    public CouponService (CouponRepository couponRepository, ZoneId businessZone) {
+    private final RequestLimiter requestLimiter;
+
+    private final int validationsPerMinute;
+
+    public CouponService (CouponRepository couponRepository, ZoneId businessZone, RequestLimiter requestLimiter,
+                          @Value("${app.security.coupon-validation.max-per-minute}") int validationsPerMinute) {
         this.couponRepository = couponRepository;
         this.businessZone = businessZone;
+        this.requestLimiter = requestLimiter;
+        this.validationsPerMinute = validationsPerMinute;
     }
 
     public Page<Coupon> filter(CouponFilter filter, Pageable pageable) {
@@ -92,7 +102,11 @@ public class CouponService {
     }
 
     // Simula o cupom em um subtotal, sem usá-lo (para o carrinho mostrar o desconto)
-    public CouponValidationResponse simulate(String code, BigDecimal subtotal) {
+    public CouponValidationResponse simulate(Long clientId, String code, BigDecimal subtotal) {
+        // Limite por cliente: sem ele, a simulação serviria para adivinhar códigos de cupom em sequência
+        requestLimiter.acquire("coupon-validation:" + clientId, validationsPerMinute, Duration.ofMinutes(1),
+                "coupon.too-many-validations");
+
         Coupon coupon = findValidForUse(code);
         BigDecimal discount = calculateDiscount(coupon, subtotal);
 

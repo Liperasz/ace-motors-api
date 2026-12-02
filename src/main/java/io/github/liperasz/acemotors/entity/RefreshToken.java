@@ -29,6 +29,9 @@ public class RefreshToken {
     // Preenchido quando o token é usado (rotação), no logout ou quando a sessão é encerrada
     private Instant revokedAt;
 
+    // Só na rotação: o token foi trocado por um novo (e não revogado por logout ou encerramento das sessões)
+    private Instant rotatedAt;
+
     @CreationTimestamp
     @Column(nullable = false, updatable = false)
     private Instant createdAt;
@@ -83,6 +86,14 @@ public class RefreshToken {
 
     public void setRevokedAt(Instant revokedAt) {
         this.revokedAt = revokedAt;
+    }
+
+    public Instant getRotatedAt() {
+        return rotatedAt;
+    }
+
+    public void setRotatedAt(Instant rotatedAt) {
+        this.rotatedAt = rotatedAt;
     }
 
     public Instant getCreatedAt() {

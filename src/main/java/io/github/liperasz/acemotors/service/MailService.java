@@ -31,17 +31,30 @@ public class MailService {
 
     private final String fromName;
 
+    private final boolean production;
+
     public MailService (ObjectProvider<JavaMailSender> mailSender, @Value("${app.mail.enabled}") boolean enabled,
-                        @Value("${spring.mail.username}") String from, @Value("${app.mail.from-name}") String fromName) {
+                        @Value("${spring.mail.username}") String from, @Value("${app.mail.from-name}") String fromName,
+                        @Value("${app.environment}") String environment) {
         this.mailSender = mailSender;
         this.enabled = enabled;
         this.from = from;
         this.fromName = fromName;
+        this.production = "production".equals(environment);
+    }
+
+    // Em produção o link de recuperação só pode sair por e-mail de verdade (nunca pelo log)
+    public boolean canSendRecoveryLink() {
+        return enabled || !production;
     }
 
     // O log identifica a pessoa pelo id, nunca pelo e-mail (dado pessoal que não pode sobrar depois da anonimização)
     @Async
     public void sendPasswordRecovery(Long personId, String to, String name, String link, long expirationMinutes) {
+        if (!canSendRecoveryLink()) {
+            log.warn("Recuperação de senha da pessoa {} não enviada: e-mail desligado em produção", personId);
+            return;
+        }
         if (!enabled) {
             log.info("[E-mail simulado] Recuperação de senha da pessoa {}: {} (vale {} minutos)", personId, link,
                     expirationMinutes);

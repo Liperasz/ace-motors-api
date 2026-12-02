@@ -13,6 +13,8 @@ import io.github.liperasz.acemotors.repository.filter.ClientFilter;
 import io.github.liperasz.acemotors.security.SessionService;
 import io.github.liperasz.acemotors.service.exception.BusinessException;
 import io.github.liperasz.acemotors.service.exception.ResourceNotFoundException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -23,6 +25,8 @@ import java.util.HashSet;
 
 @Service
 public class ClientService {
+
+    private static final Logger log = LoggerFactory.getLogger(ClientService.class);
 
     private final ClientRepository clientRepository;
 
@@ -134,6 +138,7 @@ public class ClientService {
         // Bloqueado: as sessões abertas terminam (o access token que sobrar vale no máximo 15 minutos)
         if (request.status() == ClientStatus.BLOCKED) {
             sessionService.revokeAll(id);
+            log.info("Cliente {} bloqueado pelo administrador {}", id, adminId);
         }
 
         return clientRepository.save(client);

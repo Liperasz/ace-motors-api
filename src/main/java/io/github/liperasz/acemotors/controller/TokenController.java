@@ -113,12 +113,17 @@ public class TokenController {
     }
 
     // Logout: revoga o refresh token no banco e apaga o cookie. Sempre 204, mesmo sem cookie.
-    // O access token que o frontend tem em memória vale no máximo mais 15 minutos e deve ser descartado
+    // O access token que o frontend tem em memória vale no máximo mais 15 minutos e deve ser descartado.
+    // Exige o Basic da aplicação, como o /oauth/token: o cabeçalho obriga o navegador a fazer o preflight do CORS,
+    // então um site de terceiros não consegue deslogar o usuário (mesmo com o cookie SameSite=None)
     @Operation(summary = "Logout: revoga o refresh token e apaga o cookie")
     @PostMapping("/revoke")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void revoke(@CookieValue(name = RefreshTokenCookie.NAME, required = false) String refreshToken,
+    public void revoke(@RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
+                       @CookieValue(name = RefreshTokenCookie.NAME, required = false) String refreshToken,
                        HttpServletRequest request, HttpServletResponse response) {
+        authenticateClient(authorization);
+
         if (StringUtils.hasText(refreshToken)) {
             tokenService.revoke(refreshToken);
         }

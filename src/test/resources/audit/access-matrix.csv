@@ -6,6 +6,7 @@
 # método;caminho;parâmetros;quem;permissão
 #
 # Autenticação e cadastro
+# Login e logout: sem usuário, mas com o Basic da aplicação (angular/mobile)
 POST;/oauth/token;;PUBLIC;
 POST;/oauth/revoke;;PUBLIC;
 POST;/auth/register;;PUBLIC;

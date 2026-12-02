@@ -63,7 +63,13 @@ class RoleAccessMatrixTest extends AccessTestSupport {
         Response response = send(row, caller.token().apply(row));
         String context = row.key() + " por " + caller.name() + ": " + response.status() + " " + response.body();
         switch (expected) {
-            case ALLOWED -> assertThat(response.status()).as(context).isNotIn(401, 403);
+            case ALLOWED -> {
+                // /oauth/token e /oauth/revoke exigem o Basic da aplicação (não um usuário): 401 só por esse motivo
+                assertThat(response.status()).as(context).isNotEqualTo(403);
+                if (response.status() == 401) {
+                    assertThat(response.body()).as(context).contains("Aplicação não autorizada");
+                }
+            }
             case UNAUTHORIZED -> {
                 assertThat(response.status()).as(context).isEqualTo(401);
                 assertApiError(response);
