@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-Guia do projeto para o agente. Leia inteiro antes de mexer no código. Última revisão: 2026-12-01, depois da auditoria de lógica de negócio e segurança.
+Guia do projeto para o agente. Leia inteiro antes de mexer no código. Última revisão: 2026-12-03.
 
 ## 1. Projeto
 
@@ -18,6 +18,7 @@ Backend Spring Boot do **Ace Motors**, e-commerce fictício de carros de luxo e 
 - **Quem testa é o agente.** O usuário não quer instalar nada nem mexer no Docker: o agente sobe o banco, roda a API, testa e mostra o resultado.
 - No fim de cada passo, entregue: arquivos criados ou alterados; tabela de testes (verificação → esperado × obtido); decisões tomadas e o que o usuário deve revisar.
 - **Nível:** o mais profissional possível, como um produto entregue a um cliente real (segurança de verdade, documentação, configuração por ambiente), mas com código que o usuário consiga entender e explicar ao professor. Sem camadas ou bibliotecas desnecessárias.
+- **Ainda não há produção.** Nenhum banco ou usuário real depende da API: qualquer coisa pode ser alterada (migrations aplicadas, schema, contratos da API, dados de exemplo) sem se preocupar com compatibilidade ou com o que só seria proibido em produção. Prefira corrigir na origem a acrescentar remendos.
 - **Git:**
   - uma branch por passo (`feat/...`, `fix/...`, `refactor/...`, `docs/...`, `chore/...`), a partir da `main`;
   - commits no padrão **Conventional Commits**, em inglês;
@@ -104,7 +105,7 @@ validation/        anotações de Bean Validation próprias (MaxBytes)
 ## 6. Estilo de código
 
 - Comentários curtos, em português, só onde explicam o "porquê" ou a regra de negócio.
-- Comentários, mensagens e documentação falam **só do projeto**: nada de referências externas como apresentação, professor, aulas, checkpoints ou códigos de requisito (RF/RNF). Exceção: migrations já aplicadas não são editadas, nem para corrigir comentário (o Flyway confere a soma de verificação).
+- Comentários, mensagens e documentação falam **só do projeto**: nada de referências externas como apresentação, professor, aulas, checkpoints ou códigos de requisito (RF/RNF).
 - Imports: `jakarta.persistence.*` nas entidades e `org.springframework.web.bind.annotation.*` nos controllers.
 - **Entidades:** campos `private` com uma linha em branco entre eles; construtor vazio `public Xxx () {\n\n    }`; getters/setters explícitos (`boolean` usa `isX()`); auditoria com `Instant` + `@CreationTimestamp`/`@UpdateTimestamp`, datas de calendário com `LocalDate`; `@Enumerated(EnumType.STRING)`; relacionamentos `LAZY`.
 - **Demais classes:** injeção por construtor com campos `private final`; construtor escrito `public XxxService (Deps...) {` (com espaço antes do parêntese); atribuições na ordem dos campos.
@@ -178,7 +179,7 @@ validation/        anotações de Bean Validation próprias (MaxBytes)
 ## 10. Banco e migrations (Flyway)
 
 - V1 schema · V2/V3 ajustes de histórico e cupom · V4 seed · V5 nome único de categoria · V6 seed de tecnologia · V7 seed (hash das senhas) · V8 tabelas de permissão · V9 seed de permissões · V10 `refresh_token` · V11 ciclo de vida do cliente · V12 status de devolução do pedido · V13 estoque do produto · V14 status e super administrador · V15 seed (admin 1 é super) · V16 e-mail diferenciando acento · V17 moderação lógica de avaliações · V18 `rotated_at` do refresh token.
-- **Nunca edite uma migration aplicada.** A próxima é a **V19**. (Uma vez, com autorização do usuário e sem banco em produção, só comentários e o nome da V2 foram editados, recriando o banco local com `docker compose down -v`.) Ao renomear ou apagar uma migration, rode `./mvnw clean`: o `target/` guarda a cópia antiga e o Flyway acusa versão duplicada. Altere a entidade e a migration juntas (`ddl-auto=validate` derruba a API se não baterem).
+- **Migrations aplicadas podem ser editadas** (não há produção): mude a migration original em vez de criar uma corretiva. Depois, recrie o banco local (`docker compose down -v` e subir de novo; o Flyway acusa a soma de verificação diferente) e rode `./mvnw clean` (o `target/` guarda a cópia antiga; ao renomear ou apagar uma migration, ele acusa versão duplicada). A próxima versão nova é a **V19**. Altere a entidade e a migration juntas (`ddl-auto=validate` derruba a API se não baterem).
 - **Dados de exemplo ficam em arquivos `V*__*seed_data.sql`, separados da criação de tabelas**: a limpeza do banco depois dos testes reaplica só esses arquivos, em ordem de versão. Dados de demonstração ficam em `db/demo` (não em `db/migration`); o `spring.flyway.ignore-migration-patterns=*:future,repeatable:missing` deixa a API subir com `DEMO_DATA` desligado depois de ligado.
 - Tabelas e colunas em inglês snake_case. A tabela de pedido é `orders` (entidade `Orders`); as demais ficam no singular. `Person` usa herança `JOINED`: `Client` e `Administrator` compartilham o id, por isso o primeiro cliente tem id 2. Os históricos têm `changedBy` opcional (vazio em mudança automática ou feita pelo próprio cliente).
 
