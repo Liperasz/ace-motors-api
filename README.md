@@ -1,6 +1,6 @@
 # Ace Motors API
 
-API REST do **Ace Motors**, um e-commerce de carros de luxo e de tecnologia futurista (elétricos, autônomos, voadores e flutuantes). Este repositório é o backend: cadastro e login de clientes, catálogo, carrinho, checkout com cupons, pagamento simulado (cartão e PIX), avaliações, área administrativa e relatórios de vendas. O frontend em Angular (`ace-motors-web`) fica em um repositório separado e consome esta API.
+API REST do **Ace Motors**, o e-commerce de uma empresa fictícia de veículos de luxo. A marca Ace não existe, mas poderia existir: os modelos são plausíveis, com tecnologia atual (nada de carros voadores), e incluem carros, motos, patinetes e bicicletas elétricas, helicópteros, jatos executivos e embarcações. Nenhum produto é de marca real, e as imagens são geradas por IA. Este repositório é o backend: cadastro e login de clientes, catálogo, carrinho, checkout com cupons, pagamento simulado (cartão e PIX), avaliações, área administrativa e relatórios de vendas. O frontend em Angular (`ace-motors-web`) fica em um repositório separado e consome esta API.
 
 
 ## Sumário
