@@ -23,28 +23,29 @@ INSERT INTO phone (person_id, number, created_at) VALUES
     (2, '45999998888', NOW(6)),
     (3, '45988887777', NOW(6));
 
--- Catálogo
+-- Catálogo: veículos de luxo da marca Ace (fictícia, mas plausíveis), com preços em reais.
+-- Cada produto tem uma categoria de tipo (Carros...) e uma de propulsão (Elétricos, Combustão, Híbridos)
 INSERT INTO category (id, name, description) VALUES
-    (1, 'Hipercarros', 'Carros de altíssimo desempenho e produção limitada'),
-    (2, 'Elétricos',   'Veículos 100% elétricos'),
-    (3, 'Esportivos',  'Carros esportivos de alta performance'),
-    (4, 'Conceito',    'Protótipos e modelos futuristas');
+    (1, 'Carros',    'Superesportivos, hipercarros e carros de luxo'),
+    (2, 'Elétricos', 'Veículos 100% elétricos'),
+    (3, 'Combustão', 'Veículos com motor a combustão'),
+    (4, 'Híbridos',  'Veículos que combinam motor a combustão e elétrico');
 
 INSERT INTO product (id, name, description, price, image_url, status, created_at, updated_at) VALUES
-    (1, 'Ace Phantom X',   'Hipercarro elétrico de 1.500 cv',          3500000.00, NULL, 'ACTIVE',       NOW(6), NOW(6)),
-    (2, 'Ace Volt S',      'Sedã esportivo elétrico',                   890000.00, NULL, 'ACTIVE',       NOW(6), NOW(6)),
-    (3, 'Ace Thunder V12', 'Esportivo a combustão com motor V12',      1500000.00, NULL, 'ACTIVE',       NOW(6), NOW(6)),
-    (4, 'Ace Nebula',      'Conceito autônomo com cabine panorâmica',  5200000.00, NULL, 'OUT_OF_STOCK', NOW(6), NOW(6)),
-    (5, 'Ace Spark GT',    'Esportivo elétrico de entrada',             450000.00, NULL, 'ACTIVE',       NOW(6), NOW(6)),
-    (6, 'Ace Legacy 1999', 'Edição clássica fora de linha',             780000.00, NULL, 'INACTIVE',     NOW(6), NOW(6));
+    (1, 'Ace Voltage R',    'Hipercarro 100% elétrico com quatro motores e 1.900 cv',          15000000.00, NULL, 'ACTIVE',       NOW(6), NOW(6)),
+    (2, 'Ace Silverline E', 'Sedã esportivo elétrico com tração integral',                      1400000.00, NULL, 'ACTIVE',       NOW(6), NOW(6)),
+    (3, 'Ace Stormbreaker', 'Superesportivo híbrido plug-in com motor V12',                     5500000.00, NULL, 'ACTIVE',       NOW(6), NOW(6)),
+    (4, 'Ace Monarch V16',  'Hipercarro híbrido com motor V16, série limitada a 250 unidades', 25000000.00, NULL, 'OUT_OF_STOCK', NOW(6), NOW(6)),
+    (5, 'Ace Apex RS',      'Esportivo de pista com motor aspirado de 4.0 litros',              2300000.00, NULL, 'ACTIVE',       NOW(6), NOW(6)),
+    (6, 'Ace Heritage V12', 'Gran turismo com motor V12 aspirado de 800 cv, fora de linha',     4200000.00, NULL, 'INACTIVE',     NOW(6), NOW(6));
 
 INSERT INTO product_category (product_id, category_id) VALUES
     (1, 1), (1, 2),
-    (2, 2), (2, 3),
-    (3, 1), (3, 3),
-    (4, 2), (4, 4),
-    (5, 2), (5, 3),
-    (6, 3);
+    (2, 1), (2, 2),
+    (3, 1), (3, 4),
+    (4, 1), (4, 4),
+    (5, 1), (5, 3),
+    (6, 1), (6, 3);
 
 -- Cupons
 INSERT INTO coupon (code, type, value, start_date, expiration_date, max_usage, current_usage, active) VALUES

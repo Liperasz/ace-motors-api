@@ -28,28 +28,29 @@ INSERT INTO phone (person_id, number, created_at) VALUES
     (2, '45999998888', LOCALTIMESTAMP(6)),
     (3, '45988887777', LOCALTIMESTAMP(6));
 
--- Catálogo
+-- Catálogo: veículos de luxo da marca Ace (fictícia, mas plausíveis), com preços em reais.
+-- Cada produto tem uma categoria de tipo (Carros...) e uma de propulsão (Elétricos, Combustão, Híbridos)
 INSERT INTO category (id, name, description) VALUES
-    (1, 'Hipercarros', 'Carros de altíssimo desempenho e produção limitada'),
-    (2, 'Elétricos',   'Veículos 100% elétricos'),
-    (3, 'Esportivos',  'Carros esportivos de alta performance'),
-    (4, 'Conceito',    'Protótipos e modelos futuristas');
+    (1, 'Carros',    'Superesportivos, hipercarros e carros de luxo'),
+    (2, 'Elétricos', 'Veículos 100% elétricos'),
+    (3, 'Combustão', 'Veículos com motor a combustão'),
+    (4, 'Híbridos',  'Veículos que combinam motor a combustão e elétrico');
 
 INSERT INTO product (id, name, description, price, image_url, status, created_at, updated_at) VALUES
-    (1, 'Ace Phantom X',   'Hipercarro elétrico de 1.500 cv',          3500000.00, NULL, 'ACTIVE',       LOCALTIMESTAMP(6), LOCALTIMESTAMP(6)),
-    (2, 'Ace Volt S',      'Sedã esportivo elétrico',                   890000.00, NULL, 'ACTIVE',       LOCALTIMESTAMP(6), LOCALTIMESTAMP(6)),
-    (3, 'Ace Thunder V12', 'Esportivo a combustão com motor V12',      1500000.00, NULL, 'ACTIVE',       LOCALTIMESTAMP(6), LOCALTIMESTAMP(6)),
-    (4, 'Ace Nebula',      'Conceito autônomo com cabine panorâmica',  5200000.00, NULL, 'OUT_OF_STOCK', LOCALTIMESTAMP(6), LOCALTIMESTAMP(6)),
-    (5, 'Ace Spark GT',    'Esportivo elétrico de entrada',             450000.00, NULL, 'ACTIVE',       LOCALTIMESTAMP(6), LOCALTIMESTAMP(6)),
-    (6, 'Ace Legacy 1999', 'Edição clássica fora de linha',             780000.00, NULL, 'INACTIVE',     LOCALTIMESTAMP(6), LOCALTIMESTAMP(6));
+    (1, 'Ace Voltage R',    'Hipercarro 100% elétrico com quatro motores e 1.900 cv',          15000000.00, NULL, 'ACTIVE',       LOCALTIMESTAMP(6), LOCALTIMESTAMP(6)),
+    (2, 'Ace Silverline E', 'Sedã esportivo elétrico com tração integral',                      1400000.00, NULL, 'ACTIVE',       LOCALTIMESTAMP(6), LOCALTIMESTAMP(6)),
+    (3, 'Ace Stormbreaker', 'Superesportivo híbrido plug-in com motor V12',                     5500000.00, NULL, 'ACTIVE',       LOCALTIMESTAMP(6), LOCALTIMESTAMP(6)),
+    (4, 'Ace Monarch V16',  'Hipercarro híbrido com motor V16, série limitada a 250 unidades', 25000000.00, NULL, 'OUT_OF_STOCK', LOCALTIMESTAMP(6), LOCALTIMESTAMP(6)),
+    (5, 'Ace Apex RS',      'Esportivo de pista com motor aspirado de 4.0 litros',              2300000.00, NULL, 'ACTIVE',       LOCALTIMESTAMP(6), LOCALTIMESTAMP(6)),
+    (6, 'Ace Heritage V12', 'Gran turismo com motor V12 aspirado de 800 cv, fora de linha',     4200000.00, NULL, 'INACTIVE',     LOCALTIMESTAMP(6), LOCALTIMESTAMP(6));
 
 INSERT INTO product_category (product_id, category_id) VALUES
     (1, 1), (1, 2),
-    (2, 2), (2, 3),
-    (3, 1), (3, 3),
-    (4, 2), (4, 4),
-    (5, 2), (5, 3),
-    (6, 3);
+    (2, 1), (2, 2),
+    (3, 1), (3, 4),
+    (4, 1), (4, 4),
+    (5, 1), (5, 3),
+    (6, 1), (6, 3);
 
 -- Cupons
 INSERT INTO coupon (code, type, value, start_date, expiration_date, max_usage, current_usage, active) VALUES
@@ -57,28 +58,39 @@ INSERT INTO coupon (code, type, value, start_date, expiration_date, max_usage, c
     ('MENOS5000', 'FIXED_VALUE', 5000.00,  '2026-01-01', '2027-12-31', 20, 0, TRUE),
     ('BLACK2025', 'PERCENTAGE',  15.00,    '2025-11-01', '2025-11-30', 50, 0, TRUE);
 
--- ===== V6__technology_seed_data.sql
+-- ===== V6__vehicle_types_seed_data.sql
 -- ---------------------------------------------------------------------
--- Dados de exemplo: tipos de tecnologia
--- O "tipo de tecnologia" do catálogo é uma categoria; o filtro é o mesmo
--- (?categoryId=). Aqui entram as categorias e os produtos do conceito da
--- Ace Motors que faltavam na V4
+-- Dados de exemplo: os demais tipos de veículo, além dos carros da V4
+-- O "tipo de tecnologia" do catálogo também é uma categoria (Elétricos,
+-- Combustão, Híbridos), filtrada pelo mesmo ?categoryId=
 -- ---------------------------------------------------------------------
 
 INSERT INTO category (id, name, description) VALUES
-    (5, 'Autônomos',  'Veículos que dirigem sozinhos, sem motorista'),
-    (6, 'Voadores',   'Veículos para deslocamento urbano vertical'),
-    (7, 'Flutuantes', 'Veículos que dispensam contato com o chão');
+    (5, 'Motos',            'Superbikes e motocicletas de luxo'),
+    (6, 'Helicópteros',     'Helicópteros executivos e de uso pessoal'),
+    (7, 'Micromobilidade',  'Patinetes e bicicletas elétricas de alto desempenho'),
+    (8, 'Jatos executivos', 'Aviões a jato para viagens executivas'),
+    (9, 'Embarcações',      'Lanchas e iates');
 
 INSERT INTO product (id, name, description, price, image_url, status, created_at, updated_at) VALUES
-    (7, 'Ace Skyline', 'Carro voador elétrico para quatro passageiros', 4800000.00, NULL, 'ACTIVE', LOCALTIMESTAMP(6), LOCALTIMESTAMP(6)),
-    (8, 'Ace Glide',   'Skate flutuante com estabilização automática',   95000.00, NULL, 'ACTIVE', LOCALTIMESTAMP(6), LOCALTIMESTAMP(6));
+    (7,  'Ace Whirlwind H6', 'Helicóptero monomotor para até seis passageiros',           22000000.00, NULL, 'ACTIVE', LOCALTIMESTAMP(6), LOCALTIMESTAMP(6)),
+    (8,  'Ace Zipline S',    'Patinete elétrico de alto desempenho com dois motores',        30000.00, NULL, 'ACTIVE', LOCALTIMESTAMP(6), LOCALTIMESTAMP(6)),
+    (9,  'Ace Razor V4',     'Superbike com motor V4 de 1.100 cc',                          230000.00, NULL, 'ACTIVE', LOCALTIMESTAMP(6), LOCALTIMESTAMP(6)),
+    (10, 'Ace Altitude 300', 'Jato executivo leve para até dez passageiros',              60000000.00, NULL, 'ACTIVE', LOCALTIMESTAMP(6), LOCALTIMESTAMP(6)),
+    (11, 'Ace Wavecrest E8', 'Lancha elétrica com hidrofólios, que navega acima da água',  2200000.00, NULL, 'ACTIVE', LOCALTIMESTAMP(6), LOCALTIMESTAMP(6)),
+    (12, 'Ace Oceanic 80',   'Iate de 80 pés com quatro suítes e flybridge',              45000000.00, NULL, 'ACTIVE', LOCALTIMESTAMP(6), LOCALTIMESTAMP(6)),
+    (13, 'Ace Altitude 600', 'Jato executivo de médio porte para voos intercontinentais', 95000000.00, NULL, 'ACTIVE', LOCALTIMESTAMP(6), LOCALTIMESTAMP(6)),
+    (14, 'Ace Razor E',      'Moto elétrica esportiva com 200 km de autonomia',             180000.00, NULL, 'ACTIVE', LOCALTIMESTAMP(6), LOCALTIMESTAMP(6));
 
--- O Ace Nebula (produto 4) já era descrito como autônomo
 INSERT INTO product_category (product_id, category_id) VALUES
-    (4, 5),
-    (7, 2), (7, 6),
-    (8, 2), (8, 7);
+    (7, 6),  (7, 3),
+    (8, 7),  (8, 2),
+    (9, 5),  (9, 3),
+    (10, 8), (10, 3),
+    (11, 9), (11, 2),
+    (12, 9), (12, 3),
+    (13, 8), (13, 3),
+    (14, 5), (14, 2);
 
 -- ===== V7__password_hash_seed_data.sql
 -- Senhas dos dados de exemplo (V4) passam a ser guardadas com hash BCrypt.
