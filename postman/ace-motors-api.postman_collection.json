@@ -4202,6 +4202,47 @@
           }
         },
         {
+          "name": "Linha do tempo do pedido (histórico de status)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "const history = pm.response.json();",
+                  "pm.test(\"Começa em AWAITING_PAYMENT e chega a PAID\", () => { pm.expect(history[0].newStatus).to.eql(\"AWAITING_PAYMENT\"); pm.expect(history[history.length - 1].newStatus).to.eql(\"PAID\"); });",
+                  "pm.test(\"Sem o administrador que mudou o status\", () => history.forEach(h => pm.expect(h).to.not.have.any.keys(\"changedById\", \"changedByName\")));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{clientToken}}"
+              }
+            ],
+            "url": {
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "me",
+                "orders",
+                "{{orderId}}",
+                "status-history"
+              ],
+              "raw": "{{baseUrl}}/me/orders/{{orderId}}/status-history"
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
           "name": "Histórico dos meus pedidos",
           "event": [
             {

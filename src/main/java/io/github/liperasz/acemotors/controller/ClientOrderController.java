@@ -1,6 +1,7 @@
 package io.github.liperasz.acemotors.controller;
 
 import io.github.liperasz.acemotors.dto.order.CheckoutRequest;
+import io.github.liperasz.acemotors.dto.order.ClientOrderStatusHistoryResponse;
 import io.github.liperasz.acemotors.dto.order.OrderReturnRequest;
 import io.github.liperasz.acemotors.dto.order.OrderResponse;
 import io.github.liperasz.acemotors.dto.order.OrderSummary;
@@ -19,6 +20,7 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
 import java.net.URI;
+import java.util.List;
 
 // Pedidos vistos pelo cliente: checkout, histórico de compras, detalhe e cancelamento
 @Tag(name = "Cliente - Pedidos", description = "Checkout, pedidos e cupons do cliente logado")
@@ -48,6 +50,15 @@ public class ClientOrderController {
     @GetMapping("/{orderId}")
     public OrderResponse findById(@PathVariable Long orderId) {
         return OrderResponse.from(orderService.findByClient(currentUser.personId(), orderId));
+    }
+
+    // Linha do tempo do pedido (feito, pago, enviado...), sem identificar o administrador que mudou o status
+    @Operation(summary = "Histórico de status de um pedido meu")
+    @GetMapping("/{orderId}/status-history")
+    public List<ClientOrderStatusHistoryResponse> findStatusHistory(@PathVariable Long orderId) {
+        return orderService.findStatusHistoryByClient(currentUser.personId(), orderId).stream()
+                .map(ClientOrderStatusHistoryResponse::from)
+                .toList();
     }
 
     // O cliente cancela o próprio pedido, só enquanto ele aguarda pagamento

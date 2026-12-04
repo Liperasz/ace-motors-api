@@ -130,6 +130,7 @@ O `userMessage` vem em português, pronto para a tela; o `developerMessage` ajud
 | `GET` | `/me/orders` | Histórico dos meus pedidos | Cliente | `ROLE_PLACE_ORDER` |
 | `POST` | `/me/orders` | Finalizar a compra (carrinho inteiro ou itens escolhidos) | Cliente | `ROLE_PLACE_ORDER` |
 | `GET` | `/me/orders/{orderId}` | Detalhe de um pedido meu | Cliente | `ROLE_PLACE_ORDER` |
+| `GET` | `/me/orders/{orderId}/status-history` | Histórico de status de um pedido meu | Cliente | `ROLE_PLACE_ORDER` |
 | `POST` | `/me/orders/{orderId}/cancel` | Cancelar pedido aguardando pagamento | Cliente | `ROLE_PLACE_ORDER` |
 | `GET` | `/me/orders/{orderId}/payments` | Tentativas de pagamento de um pedido meu | Cliente | `ROLE_PAY_ORDER` |
 | `POST` | `/me/orders/{orderId}/payments` | Pagar pedido (cartão ou PIX) | Cliente | `ROLE_PAY_ORDER` |

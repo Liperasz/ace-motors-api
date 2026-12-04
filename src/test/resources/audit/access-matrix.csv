@@ -72,6 +72,7 @@ DELETE;/me/cart;;CLIENT;ROLE_MANAGE_CART
 GET;/me/coupons/validate;;CLIENT;ROLE_PLACE_ORDER
 GET;/me/orders;;CLIENT;ROLE_PLACE_ORDER
 GET;/me/orders/{orderId};;CLIENT;ROLE_PLACE_ORDER
+GET;/me/orders/{orderId}/status-history;;CLIENT;ROLE_PLACE_ORDER
 POST;/me/orders;;CLIENT;ROLE_PLACE_ORDER
 POST;/me/orders/{orderId}/cancel;;CLIENT;ROLE_PLACE_ORDER
 POST;/me/orders/{orderId}/return;;CLIENT;ROLE_PLACE_ORDER
