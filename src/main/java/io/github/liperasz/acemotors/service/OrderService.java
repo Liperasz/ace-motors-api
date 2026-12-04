@@ -361,6 +361,12 @@ public class OrderService {
         return historyRepository.findByOrderIdOrderByUpdateTimeDesc(id, pageable);
     }
 
+    // Histórico visto pelo cliente: só dos próprios pedidos (de outro cliente -> 404), em ordem cronológica
+    public List<OrderStatusHistory> findStatusHistoryByClient(Long clientId, Long id) {
+        findByClient(clientId, id);
+        return historyRepository.findByOrderIdOrderByUpdateTimeAscIdAsc(id);
+    }
+
     private Instant paymentDeadlineOf(Orders order) {
         return order.getCreatedAt().plus(paymentDeadlineMinutes, ChronoUnit.MINUTES);
     }

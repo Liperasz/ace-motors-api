@@ -69,6 +69,7 @@ class ObjectOwnershipTest extends AccessTestSupport {
         url(tests, HttpMethod.PUT, "/me/cart/items/" + cartItem, "{\"quantity\":7}");
         url(tests, HttpMethod.DELETE, "/me/cart/items/" + cartItem, null);
         url(tests, HttpMethod.GET, "/me/orders/" + pendingOrder, null);
+        url(tests, HttpMethod.GET, "/me/orders/" + pendingOrder + "/status-history", null);
         url(tests, HttpMethod.POST, "/me/orders/" + pendingOrder + "/cancel", null);
         url(tests, HttpMethod.GET, "/me/orders/" + pendingOrder + "/payments", null);
         url(tests, HttpMethod.POST, "/me/orders/" + pendingOrder + "/payments",
@@ -90,6 +91,7 @@ class ObjectOwnershipTest extends AccessTestSupport {
         // Controles: as mesmas leituras pelo dono respondem 200 (os ids são de recursos que existem)
         for (String uri : List.of("/me/addresses/" + address, "/me/phones/" + phone,
                 "/me/payment-methods/" + paymentMethod, "/me/favorites/" + favorite, "/me/orders/" + pendingOrder,
+                "/me/orders/" + pendingOrder + "/status-history",
                 "/me/orders/" + pendingOrder + "/payments", "/me/payments/" + pixPayment)) {
             tests.add(DynamicTest.dynamicTest("controle: o dono lê GET " + uri, () ->
                     assertThat(call(HttpMethod.GET, uri, owner.accessToken(), null).status()).isEqualTo(200)));

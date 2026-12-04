@@ -217,6 +217,7 @@ Filtros são parâmetros da URL (`GET /products?name=&minPrice=&maxPrice=&catego
 
 ### Devolução e status do pedido
 - Status possíveis: `AWAITING_PAYMENT`, `PAID`, `SHIPPED`, `DELIVERED`, `CANCELLED`, `RETURN_REQUESTED`, `RETURNED`.
+- Linha do tempo do pedido: `GET /me/orders/{id}/status-history` → `[{previousStatus, newStatus, notes, updateTime}]` em ordem cronológica (a primeira etapa é a criação, com `previousStatus` nulo). Não identifica o administrador; pedido de outro cliente → `404`.
 - Cliente: `POST /me/orders/{id}/return {"reason"}` em pedido `DELIVERED`, até 7 dias da entrega → `RETURN_REQUESTED`. Fora disso, `400`.
 - Administrador (`PUT /orders/{id}/status`, `notes` obrigatório): `RETURN_REQUESTED` → `RETURNED` (estorno; o cupom não volta) ou → `DELIVERED` (recusa). Também cancela pedido `SHIPPED` (extravio), com estorno. Repetir o status atual → `400`.
 

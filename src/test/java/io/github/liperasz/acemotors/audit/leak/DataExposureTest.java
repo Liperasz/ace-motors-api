@@ -167,6 +167,29 @@ class DataExposureTest extends LeakTestSupport {
     }
 
     @Test
+    @DisplayName("Histórico do pedido para o cliente: linha do tempo em ordem, sem o administrador que mudou o status")
+    void shouldHideAdministrator_inClientOrderHistory() {
+        String admin = adminToken();
+        Buyer buyer = newBuyer("leak.history");
+        long product = newProduct(admin, new BigDecimal("1000.00"));
+        long order = newOrder(buyer, product);
+        payWithCard(buyer, order);
+        changeOrderStatus(admin, order, "SHIPPED");
+
+        JsonNode history = expectStatus(call(HttpMethod.GET, "/me/orders/" + order + "/status-history",
+                buyer.token(), null), 200, "histórico do cliente").json();
+
+        List<String> statuses = new ArrayList<>();
+        history.forEach(entry -> {
+            statuses.add(entry.path("newStatus").asString());
+            assertThat(entry.has("changedById")).as("id do administrador").isFalse();
+            assertThat(entry.has("changedByName")).as("nome do administrador").isFalse();
+            assertThat(entry.has("updateTime")).as("data da etapa").isTrue();
+        });
+        assertThat(statuses).containsExactly("AWAITING_PAYMENT", "PAID", "SHIPPED");
+    }
+
+    @Test
     @DisplayName("Refresh token só no cookie HttpOnly: nem o login nem a renovação o devolvem no corpo")
     void shouldKeepRefreshTokenOutOfBody_onLoginAndRefresh() {
         Buyer buyer = newBuyer("leak.token");
