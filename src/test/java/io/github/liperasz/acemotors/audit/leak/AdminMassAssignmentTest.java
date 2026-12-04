@@ -203,10 +203,10 @@ class AdminMassAssignmentTest extends LeakTestSupport {
         String uri = "/categories";
         if (method.equals("PUT")) {
             uri += "/" + expectStatus(call(HttpMethod.POST, "/categories", admin,
-                    "{\"name\":\"" + name + " base\"}"), 201, "categoria").id();
+                    "{\"name\":\"" + name + " base\",\"group\":\"TECHNOLOGY\"}"), 201, "categoria").id();
         }
 
-        Response response = call(HttpMethod.valueOf(method), uri, admin, "{\"name\":\"" + name + "\",\"id\":1}");
+        Response response = call(HttpMethod.valueOf(method), uri, admin, "{\"name\":\"" + name + "\",\"group\":\"TECHNOLOGY\",\"id\":1}");
 
         assertRejectedOrIgnored(response, () -> {}, () -> {});
         assertThat(jdbc.queryForMap("SELECT name, description FROM category WHERE id = 1").toString())

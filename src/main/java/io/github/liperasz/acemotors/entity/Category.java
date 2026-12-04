@@ -1,5 +1,6 @@
 package io.github.liperasz.acemotors.entity;
 
+import io.github.liperasz.acemotors.enums.CategoryGroup;
 import jakarta.persistence.*;
 
 import java.util.Set;
@@ -15,6 +16,14 @@ public class Category {
     private String name;
 
     private String description;
+
+    // "group" é palavra reservada no SQL, por isso a coluna se chama category_group
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
+    private CategoryGroup categoryGroup;
+
+    // Ordem de exibição dentro do grupo (ex: a faixa de tipos de veículo da página inicial)
+    private Integer displayOrder;
 
     @ManyToMany(mappedBy = "categories")
     private Set<Product> products;
@@ -45,6 +54,22 @@ public class Category {
 
     public void setDescription(String description) {
         this.description = description;
+    }
+
+    public CategoryGroup getCategoryGroup() {
+        return categoryGroup;
+    }
+
+    public void setCategoryGroup(CategoryGroup categoryGroup) {
+        this.categoryGroup = categoryGroup;
+    }
+
+    public Integer getDisplayOrder() {
+        return displayOrder;
+    }
+
+    public void setDisplayOrder(Integer displayOrder) {
+        this.displayOrder = displayOrder;
     }
 
     public Set<Product> getProducts() {

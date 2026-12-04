@@ -87,9 +87,11 @@ CREATE TABLE password_recovery (
 -- Catálogo
 -- ---------------------------------------------------------------------
 CREATE TABLE category (
-    id          BIGINT       NOT NULL AUTO_INCREMENT,
-    name        VARCHAR(255) NOT NULL,
-    description VARCHAR(255),
+    id             BIGINT       NOT NULL AUTO_INCREMENT,
+    name           VARCHAR(255) NOT NULL,
+    description    VARCHAR(255),
+    category_group VARCHAR(20)  NOT NULL,
+    display_order  INT,
     PRIMARY KEY (id)
 ) ENGINE=InnoDB;
 

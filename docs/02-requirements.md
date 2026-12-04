@@ -159,7 +159,7 @@ Cada regra cita a mensagem de erro (`messages.properties`) que a API devolve qua
 
 | ID | Regra | Erro |
 |---|---|---|
-| RN-20 | O nome da categoria é único, sem diferenciar maiúsculas. O tipo de veículo e a propulsão são categorias; um produto tem várias. | 409 `category.name-in-use` |
+| RN-20 | O nome da categoria é único, sem diferenciar maiúsculas. O tipo de veículo e a propulsão são categorias, separadas pelo grupo (`VEHICLE_TYPE` ou `TECHNOLOGY`); um produto tem várias, e o filtro por várias categorias exige todas. | 409 `category.name-in-use` |
 | RN-21 | O preço do produto tem no máximo 8 dígitos inteiros e 2 decimais. | 400 |
 | RN-22 | Produto `INACTIVE` só aparece para o administrador (na listagem e no detalhe); `OUT_OF_STOCK` aparece para todos. Só produto `ACTIVE` entra no carrinho e no pedido; qualquer um pode ser favoritado. | 404; 400 `product.unavailable` |
 | RN-23 | Toda mudança de status do produto fica no histórico; repetir o status atual é recusado. | 400 `status.unchanged` |

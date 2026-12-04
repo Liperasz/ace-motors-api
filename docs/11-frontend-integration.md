@@ -168,7 +168,7 @@ Listas recebem `?page=0&size=20&sort=campo,asc` (pode repetir `sort`) e responde
 { "content": [ ... ], "page": { "size": 20, "number": 0, "totalElements": 42, "totalPages": 3 } }
 ```
 
-Filtros são parâmetros da URL (`GET /products?name=&minPrice=&maxPrice=&categoryId=&status=ACTIVE`). Datas de filtro no formato `yyyy-MM-dd`, no fuso de Brasília. Sem login (ou como cliente), a listagem nunca traz produtos `INACTIVE`; os `OUT_OF_STOCK` aparecem (mostre "Esgotado"). O administrador vê todos.
+Filtros são parâmetros da URL (`GET /products?name=&minPrice=&maxPrice=&categoryId=&status=ACTIVE`). O `categoryId` pode se repetir e o produto precisa ter **todas** as categorias: `?categoryId=5&categoryId=2` = motos elétricas. As categorias têm `group` (`VEHICLE_TYPE` ou `TECHNOLOGY`) e `displayOrder`: `GET /categories?group=VEHICLE_TYPE&sort=displayOrder` monta a faixa de tipos de veículo e `?group=TECHNOLOGY` o filtro de tecnologia. Datas de filtro no formato `yyyy-MM-dd`, no fuso de Brasília. Sem login (ou como cliente), a listagem nunca traz produtos `INACTIVE`; os `OUT_OF_STOCK` aparecem (mostre "Esgotado"). O administrador vê todos.
 
 `size` vai até 2000; `page` ou `sort` absurdos dão `400`. As avaliações de um produto só ordenam por `id`, `rating` e `createdAt`.
 

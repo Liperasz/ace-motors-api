@@ -25,11 +25,11 @@ INSERT INTO phone (person_id, number, created_at) VALUES
 
 -- Catálogo: veículos de luxo da marca Ace (fictícia, mas plausíveis), com preços em reais.
 -- Cada produto tem uma categoria de tipo (Carros...) e uma de propulsão (Elétricos, Combustão, Híbridos)
-INSERT INTO category (id, name, description) VALUES
-    (1, 'Carros',    'Superesportivos, hipercarros e carros de luxo'),
-    (2, 'Elétricos', 'Veículos 100% elétricos'),
-    (3, 'Combustão', 'Veículos com motor a combustão'),
-    (4, 'Híbridos',  'Veículos que combinam motor a combustão e elétrico');
+INSERT INTO category (id, name, description, category_group, display_order) VALUES
+    (1, 'Carros',    'Superesportivos, hipercarros e carros de luxo',      'VEHICLE_TYPE', 1),
+    (2, 'Elétricos', 'Veículos 100% elétricos',                            'TECHNOLOGY',   1),
+    (3, 'Combustão', 'Veículos com motor a combustão',                     'TECHNOLOGY',   3),
+    (4, 'Híbridos',  'Veículos que combinam motor a combustão e elétrico', 'TECHNOLOGY',   2);
 
 INSERT INTO product (id, name, description, price, image_url, status, created_at, updated_at) VALUES
     (1, 'Ace Voltage R',    'Hipercarro 100% elétrico com quatro motores e 1.900 cv',          15000000.00, NULL, 'ACTIVE',       NOW(6), NOW(6)),

@@ -146,7 +146,7 @@ class ErrorDetailsTest extends LeakTestSupport {
     private Response foreignKeyViolation() {
         String admin = adminToken();
         long categoryId = expectStatus(call(HttpMethod.POST, "/categories", admin,
-                "{\"name\":\"FK " + UUID.randomUUID().toString().substring(0, 8) + "\"}"), 201, "categoria").id();
+                "{\"name\":\"FK " + UUID.randomUUID().toString().substring(0, 8) + "\",\"group\":\"TECHNOLOGY\"}"), 201, "categoria").id();
         expectStatus(call(HttpMethod.POST, "/products", admin, "{\"name\":\"Produto FK\",\"price\":"
                 + new BigDecimal("10.00") + ",\"categoryIds\":[" + categoryId + "]}"), 201, "produto");
         return call(HttpMethod.DELETE, "/categories/" + categoryId, admin, null);

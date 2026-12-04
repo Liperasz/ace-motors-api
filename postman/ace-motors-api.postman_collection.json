@@ -738,6 +738,52 @@
           }
         },
         {
+          "name": "Filtrar por tipo e tecnologia (Motos + Elétricos)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Traz a moto elétrica do seed (14)\", () => pm.expect(pm.response.json().content.map(p => p.id)).to.include(14));",
+                  "pm.test(\"Não traz a moto a combustão (9)\", () => pm.expect(pm.response.json().content.map(p => p.id)).to.not.include(9));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "products"
+              ],
+              "raw": "{{baseUrl}}/products?summary=&categoryId=5&categoryId=2",
+              "query": [
+                {
+                  "key": "summary",
+                  "value": ""
+                },
+                {
+                  "key": "categoryId",
+                  "value": "5"
+                },
+                {
+                  "key": "categoryId",
+                  "value": "2"
+                }
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
           "name": "Listar produtos (resumo)",
           "event": [
             {
@@ -974,6 +1020,47 @@
           }
         },
         {
+          "name": "Listar os tipos de veículo (faixa da página inicial)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Só tipos de veículo\", () => pm.response.json().content.forEach(c => pm.expect(c.group).to.eql(\"VEHICLE_TYPE\")));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "categories"
+              ],
+              "raw": "{{baseUrl}}/categories?group=VEHICLE_TYPE&sort=displayOrder",
+              "query": [
+                {
+                  "key": "group",
+                  "value": "VEHICLE_TYPE"
+                },
+                {
+                  "key": "sort",
+                  "value": "displayOrder"
+                }
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
           "name": "Buscar categoria",
           "event": [
             {
@@ -1092,7 +1179,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"Categoria Teste {{run}}\",\n  \"description\": \"Criada pela coleção de testes\"\n}"
+              "raw": "{\n  \"name\": \"Categoria Teste {{run}}\",\n  \"description\": \"Criada pela coleção de testes\",\n  \"group\": \"TECHNOLOGY\",\n  \"displayOrder\": 9\n}"
             }
           }
         },
@@ -1140,7 +1227,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"categoria teste {{run}}\"\n}"
+              "raw": "{\n  \"name\": \"categoria teste {{run}}\",\n  \"group\": \"TECHNOLOGY\",\n  \"displayOrder\": 9\n}"
             },
             "description": "O nome é único sem diferenciar maiúsculas."
           }
@@ -1186,7 +1273,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"Categoria Teste {{run}} editada\",\n  \"description\": \"Descrição editada\"\n}"
+              "raw": "{\n  \"name\": \"Categoria Teste {{run}} editada\",\n  \"description\": \"Descrição editada\",\n  \"group\": \"TECHNOLOGY\",\n  \"displayOrder\": 9\n}"
             }
           }
         },

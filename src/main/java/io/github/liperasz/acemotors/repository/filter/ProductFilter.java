@@ -3,6 +3,7 @@ package io.github.liperasz.acemotors.repository.filter;
 import io.github.liperasz.acemotors.enums.ProductStatus;
 
 import java.math.BigDecimal;
+import java.util.List;
 
 // Parâmetros opcionais da pesquisa de produtos (vêm da URL: /products?name=&minPrice=...)
 public class ProductFilter {
@@ -13,7 +14,8 @@ public class ProductFilter {
 
     private BigDecimal maxPrice;
 
-    private Long categoryId;
+    // Repetido na URL (?categoryId=5&categoryId=2): o produto precisa ter todas as categorias
+    private List<Long> categoryId;
 
     private ProductStatus status;
 
@@ -49,11 +51,11 @@ public class ProductFilter {
         this.maxPrice = maxPrice;
     }
 
-    public Long getCategoryId() {
+    public List<Long> getCategoryId() {
         return categoryId;
     }
 
-    public void setCategoryId(Long categoryId) {
+    public void setCategoryId(List<Long> categoryId) {
         this.categoryId = categoryId;
     }
 

@@ -2,6 +2,7 @@ package io.github.liperasz.acemotors.service;
 
 import io.github.liperasz.acemotors.dto.category.CategoryRequest;
 import io.github.liperasz.acemotors.entity.Category;
+import io.github.liperasz.acemotors.enums.CategoryGroup;
 import io.github.liperasz.acemotors.repository.CategoryRepository;
 import io.github.liperasz.acemotors.service.exception.BusinessException;
 import io.github.liperasz.acemotors.service.exception.ResourceNotFoundException;
@@ -20,8 +21,12 @@ public class CategoryService {
         this.categoryRepository = categoryRepository;
     }
 
-    public Page<Category> findAll(String name, Pageable pageable) {
-        return categoryRepository.findByNameContainingIgnoreCase(name, pageable);
+    // group nulo = todas as categorias
+    public Page<Category> findAll(String name, CategoryGroup group, Pageable pageable) {
+        if (group == null) {
+            return categoryRepository.findByNameContainingIgnoreCase(name, pageable);
+        }
+        return categoryRepository.findByNameContainingIgnoreCaseAndCategoryGroup(name, group, pageable);
     }
 
     // Busca pelo id ou lança 404
@@ -73,5 +78,7 @@ public class CategoryService {
     private void copyToEntity(CategoryRequest request, Category category) {
         category.setName(request.name());
         category.setDescription(request.description());
+        category.setCategoryGroup(request.group());
+        category.setDisplayOrder(request.displayOrder());
     }
 }

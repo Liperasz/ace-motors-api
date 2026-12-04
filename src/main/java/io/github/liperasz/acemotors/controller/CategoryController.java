@@ -3,6 +3,7 @@ package io.github.liperasz.acemotors.controller;
 import io.github.liperasz.acemotors.dto.category.CategoryRequest;
 import io.github.liperasz.acemotors.dto.category.CategoryResponse;
 import io.github.liperasz.acemotors.entity.Category;
+import io.github.liperasz.acemotors.enums.CategoryGroup;
 import io.github.liperasz.acemotors.event.ResourceCreatedEvent;
 import io.github.liperasz.acemotors.service.CategoryService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -31,11 +32,12 @@ public class CategoryController {
         this.publisher = publisher;
     }
 
-    // GET /categories?name=&page=0&size=10&sort=name
-    @Operation(summary = "Listar categorias")
+    // GET /categories?name=&group=VEHICLE_TYPE&page=0&size=10&sort=displayOrder
+    @Operation(summary = "Listar categorias (todas ou de um grupo)")
     @GetMapping
-    public Page<CategoryResponse> findAll(@RequestParam(defaultValue = "") String name, Pageable pageable) {
-        return categoryService.findAll(name, pageable).map(CategoryResponse::from);
+    public Page<CategoryResponse> findAll(@RequestParam(defaultValue = "") String name,
+                                          @RequestParam(required = false) CategoryGroup group, Pageable pageable) {
+        return categoryService.findAll(name, group, pageable).map(CategoryResponse::from);
     }
 
     @Operation(summary = "Buscar categoria")

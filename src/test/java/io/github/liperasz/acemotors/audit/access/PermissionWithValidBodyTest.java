@@ -88,7 +88,7 @@ class PermissionWithValidBodyTest extends AccessTestSupport {
                     "{\"name\":\"Produto " + unique + "\",\"description\":\"d\",\"price\":1000.00,\"categoryIds\":[1]}";
             case "PUT /products/{id}/status" -> "{\"status\":\"INACTIVE\",\"notes\":\"auditoria\"}";
             case "POST /categories", "PUT /categories/{id}" ->
-                    "{\"name\":\"Categoria " + unique + "\",\"description\":\"d\"}";
+                    "{\"name\":\"Categoria " + unique + "\",\"description\":\"d\",\"group\":\"TECHNOLOGY\"}";
             case "POST /me/addresses", "PUT /me/addresses/{id}" -> address;
             case "POST /me/phones", "PUT /me/phones/{id}" -> "{\"number\":\"45999990000\"}";
             case "POST /me/payment-methods" ->

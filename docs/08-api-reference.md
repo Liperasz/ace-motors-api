@@ -15,7 +15,7 @@ O contrato completo (corpos, respostas, parâmetros e exemplos) é gerado pelo p
 | Exclusão | `204 No Content`. |
 | Mudança de status | `PUT /{recurso}/{id}/status` com `status` e `notes`; grava o histórico com o administrador do token. |
 | Paginação | `?page=0&size=20&sort=campo,asc` (pode repetir `sort`). Resposta: `{"content": [...], "page": {"size", "number", "totalElements", "totalPages"}}`. |
-| Filtros | Parâmetros da URL, específicos de cada listagem (ex.: `GET /products?name=&minPrice=&maxPrice=&categoryId=&status=`). |
+| Filtros | Parâmetros da URL, específicos de cada listagem (ex.: `GET /products?name=&minPrice=&maxPrice=&categoryId=&status=`; `categoryId` pode se repetir e o produto precisa ter todas). |
 
 ### Erros
 
@@ -68,7 +68,7 @@ O `userMessage` vem em português, pronto para a tela; o `developerMessage` ajud
 
 | Método | Caminho | Descrição | Quem | Permissão |
 |---|---|---|---|---|
-| `GET` | `/categories` | Listar categorias | Público | — |
+| `GET` | `/categories` | Listar categorias (todas ou de um grupo: `?group=VEHICLE_TYPE`) | Público | — |
 | `POST` | `/categories` | Cadastrar categoria | Administrador | `ROLE_REGISTER_CATEGORY` |
 | `GET` | `/categories/{id}` | Buscar categoria | Público | — |
 | `PUT` | `/categories/{id}` | Atualizar categoria | Administrador | `ROLE_REGISTER_CATEGORY` |

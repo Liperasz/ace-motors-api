@@ -103,6 +103,8 @@ erDiagram
     category {
         bigint id PK
         varchar name UK
+        enum category_group
+        int display_order
     }
     product {
         bigint id PK
@@ -396,6 +398,8 @@ Categorias do catálogo: tipos de veículo e tipos de propulsão.
 | `id` | bigint | sim | PK | Identificador. |
 | `name` | varchar(255) | sim | UK | Nome, único sem diferenciar maiúsculas. |
 | `description` | varchar(255) | não |  | Descrição. |
+| `category_group` | enum | sim |  | `VEHICLE_TYPE` (Carros, Motos...) ou `TECHNOLOGY` (Elétricos, Combustão, Híbridos). |
+| `display_order` | int | não |  | Ordem de exibição dentro do grupo (ex.: a faixa de tipos de veículo da página inicial). |
 
 #### `product`
 
