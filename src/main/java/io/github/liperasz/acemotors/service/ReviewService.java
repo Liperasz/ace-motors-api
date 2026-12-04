@@ -4,6 +4,7 @@ import io.github.liperasz.acemotors.dto.review.ProductRating;
 import io.github.liperasz.acemotors.dto.review.ReviewRequest;
 import io.github.liperasz.acemotors.entity.OrderItem;
 import io.github.liperasz.acemotors.entity.Review;
+import io.github.liperasz.acemotors.enums.ClientStatus;
 import io.github.liperasz.acemotors.enums.OrderStatus;
 import io.github.liperasz.acemotors.repository.OrderItemRepository;
 import io.github.liperasz.acemotors.repository.ReviewRepository;
@@ -78,6 +79,17 @@ public class ReviewService {
 
     public ProductRating ratingOf(Long productId) {
         return ratingsOf(List.of(productId)).get(productId);
+    }
+
+    // O que a página do produto precisa para mostrar "Avaliar": as mesmas condições do create (pedido entregue
+    // do próprio cliente, item sem avaliação, conta ativa). Conta não ativa não avalia, então a lista vem vazia
+    public List<OrderItem> findReviewable(Long clientId, Long productId) {
+
+        if (clientService.findById(clientId).getStatus() != ClientStatus.ACTIVE) {
+            return List.of();
+        }
+
+        return orderItemRepository.findReviewable(clientId, productId, OrderStatus.DELIVERED);
     }
 
     // Só avalia: item de pedido ENTREGUE, de cliente ativo, uma única vez

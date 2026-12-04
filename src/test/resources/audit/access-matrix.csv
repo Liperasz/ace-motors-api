@@ -82,6 +82,7 @@ POST;/me/orders/{orderId}/payments;;CLIENT;ROLE_PAY_ORDER
 GET;/me/orders/{orderId}/payments;;CLIENT;ROLE_PAY_ORDER
 GET;/me/payments/{id};;CLIENT;ROLE_PAY_ORDER
 POST;/me/payments/{id}/cancel;;CLIENT;ROLE_PAY_ORDER
+GET;/me/order-items/reviewable;;CLIENT;ROLE_REVIEW_PRODUCT
 POST;/me/order-items/{orderItemId}/review;;CLIENT;ROLE_REVIEW_PRODUCT
 PUT;/me/reviews/{id};;CLIENT;ROLE_REVIEW_PRODUCT
 DELETE;/me/reviews/{id};;CLIENT;ROLE_REVIEW_PRODUCT

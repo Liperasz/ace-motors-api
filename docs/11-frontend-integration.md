@@ -47,6 +47,7 @@ Novidades:
 - **Filtro combinado:** `GET /products?categoryId=5&categoryId=2` (o produto precisa ter todas).
 - **Ficha técnica:** `longDescription` e `specs` no produto; `GET /categories/{id}/spec-template` para o formulário.
 - **Linha do tempo do pedido:** `GET /me/orders/{id}/status-history`.
+- **Itens avaliáveis:** `GET /me/order-items/reviewable?productId=` (no lugar de abrir cada pedido entregue para achar o que avaliar).
 - **Relatório em PDF:** `GET /reports/sales/pdf?from=&to=` (os mesmos `from`/`to` dos relatórios em JSON, não `start`/`end`).
 - **CORS:** o JavaScript lê `Retry-After` (contagem regressiva do login travado) e `Content-Disposition` (nome do PDF), além do `Location`.
 
@@ -254,4 +255,5 @@ Cada produto tem uma **galeria** de até 12 imagens; a primeira (posição 0) é
 
 ### Avaliação
 - Só para itens de pedido `DELIVERED`, uma por item. Cada item do pedido traz `reviewId` (nulo se ainda não avaliado) para decidir entre "Avaliar" e "Editar".
+- Na página do veículo, `GET /me/order-items/reviewable?productId={id}` devolve numa chamada só os itens que o cliente logado ainda pode avaliar (`[{orderItemId, orderId, orderCreatedAt, productId, productName, quantity}]`, mais recentes primeiro): lista vazia = não mostre "Avaliar". Sem `productId`, traz todos os pendentes. Segue as mesmas regras da avaliação (pedido entregue, item sem avaliação, conta ativa).
 - No catálogo, o autor aparece como "Ana S." e sem id. Avaliação removida pela moderação some do catálogo e da média; o cliente não consegue avaliar o mesmo item de novo (`409`).

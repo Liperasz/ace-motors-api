@@ -5750,6 +5750,44 @@
       "description": "Avaliação só de item entregue (uma por item), leitura pública com o autor abreviado, moderação lógica e devolução em até 7 dias.",
       "item": [
         {
+          "name": "Itens que ainda posso avaliar",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"O item entregue está na lista\", () => pm.expect(pm.response.json().map(i => i.orderItemId)).to.include(Number(pm.collectionVariables.get(\"orderItemId\"))));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{clientToken}}"
+              }
+            ],
+            "url": {
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "me",
+                "order-items",
+                "reviewable"
+              ],
+              "raw": "{{baseUrl}}/me/order-items/reviewable"
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
           "name": "Avaliar item entregue",
           "event": [
             {
@@ -5794,6 +5832,44 @@
             "body": {
               "mode": "raw",
               "raw": "{\n  \"rating\": 5,\n  \"comment\": \"Acabamento impecável.\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Item avaliado sai da lista",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"O item avaliado não aparece mais\", () => pm.expect(pm.response.json().map(i => i.orderItemId)).to.not.include(Number(pm.collectionVariables.get(\"orderItemId\"))));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{clientToken}}"
+              }
+            ],
+            "url": {
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "me",
+                "order-items",
+                "reviewable"
+              ],
+              "raw": "{{baseUrl}}/me/order-items/reviewable"
+            },
+            "auth": {
+              "type": "noauth"
             }
           }
         },
