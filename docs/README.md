@@ -11,6 +11,8 @@ O documento acompanha o código: quando uma regra muda, o capítulo corresponden
 | 1 | [Visão geral](01-overview.md) | Contexto, problema, objetivos, escopo, atores e visão da solução |
 | 2 | [Requisitos](02-requirements.md) | Requisitos funcionais, não funcionais e regras de negócio |
 | 3 | [Casos de uso](03-use-cases.md) | Diagrama de casos de uso e descrição dos principais fluxos |
+| 4 | [Modelagem de dados](04-data-model.md) | Diagramas entidade-relacionamento, decisões de modelagem e dicionário de dados |
+| 5 | [Diagramas de estados](05-state-diagrams.md) | Ciclo de vida do pedido, do pagamento, da conta do cliente, do produto e do administrador |
 
 Os diagramas estão escritos em [Mermaid](https://mermaid.js.org/): o GitHub e o IntelliJ os desenham a partir do texto.
 
