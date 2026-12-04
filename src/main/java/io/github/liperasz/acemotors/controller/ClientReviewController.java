@@ -2,6 +2,7 @@ package io.github.liperasz.acemotors.controller;
 
 import io.github.liperasz.acemotors.dto.review.ReviewRequest;
 import io.github.liperasz.acemotors.dto.review.ReviewResponse;
+import io.github.liperasz.acemotors.dto.review.ReviewableItemResponse;
 import io.github.liperasz.acemotors.entity.Review;
 import io.github.liperasz.acemotors.security.CurrentUser;
 import io.github.liperasz.acemotors.service.ReviewService;
@@ -15,6 +16,7 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
 import java.net.URI;
+import java.util.List;
 
 // Avaliações feitas pelo cliente logado: só de itens que ele mesmo comprou
 @Tag(name = "Cliente - Avaliações", description = "Avaliações de itens comprados e entregues")
@@ -30,6 +32,16 @@ public class ClientReviewController {
     public ClientReviewController (ReviewService reviewService, CurrentUser currentUser) {
         this.reviewService = reviewService;
         this.currentUser = currentUser;
+    }
+
+    // Itens entregues e ainda sem avaliação, para a página do produto decidir se mostra "Avaliar".
+    // GET /me/order-items/reviewable?productId= (sem productId: todos os pendentes do cliente)
+    @Operation(summary = "Itens que eu ainda posso avaliar")
+    @GetMapping("/order-items/reviewable")
+    public List<ReviewableItemResponse> findReviewable(@RequestParam(required = false) Long productId) {
+        return reviewService.findReviewable(currentUser.personId(), productId).stream()
+                .map(ReviewableItemResponse::from)
+                .toList();
     }
 
     // Avaliar um item de pedido entregue -> 201 + Location: /reviews/{id} (a avaliação é pública)

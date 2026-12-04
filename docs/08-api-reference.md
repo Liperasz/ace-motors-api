@@ -128,6 +128,7 @@ O `userMessage` vem em português, pronto para a tela; o `developerMessage` ajud
 
 | Método | Caminho | Descrição | Quem | Permissão |
 |---|---|---|---|---|
+| `GET` | `/me/order-items/reviewable` | Itens que eu ainda posso avaliar (`?productId=` opcional) | Cliente | `ROLE_REVIEW_PRODUCT` |
 | `POST` | `/me/order-items/{orderItemId}/review` | Avaliar item de pedido entregue | Cliente | `ROLE_REVIEW_PRODUCT` |
 | `GET` | `/me/orders` | Histórico dos meus pedidos | Cliente | `ROLE_PLACE_ORDER` |
 | `POST` | `/me/orders` | Finalizar a compra (carrinho inteiro ou itens escolhidos) | Cliente | `ROLE_PLACE_ORDER` |
