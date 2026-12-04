@@ -9,13 +9,15 @@ API REST do **Ace Motors**, o e-commerce da Ace, uma marca fictícia de veículo
 2. [Funcionalidades](#funcionalidades)
 3. [Segurança](#segurança)
 4. [Como rodar](#como-rodar)
-5. [Configuração do `.env`](#configuração-do-env)
-6. [E-mail de recuperação de senha com Gmail](#e-mail-de-recuperação-de-senha-com-gmail)
-7. [Usuários e dados de exemplo](#usuários-e-dados-de-exemplo)
-8. [Documentação da API](#documentação-da-api)
-9. [Integração com o frontend](#integração-com-o-frontend)
-10. [Estrutura do projeto](#estrutura-do-projeto)
-11. [Publicação em produção](#publicação-em-produção)
+5. [Banco de dados](#banco-de-dados)
+6. [Configuração do `.env`](#configuração-do-env)
+7. [E-mail de recuperação de senha com Gmail](#e-mail-de-recuperação-de-senha-com-gmail)
+8. [Usuários e dados de exemplo](#usuários-e-dados-de-exemplo)
+9. [Documentação da API](#documentação-da-api)
+10. [Testes](#testes)
+11. [Integração com o frontend](#integração-com-o-frontend)
+12. [Estrutura do projeto](#estrutura-do-projeto)
+13. [Publicação em produção](#publicação-em-produção)
 
 ## Tecnologias
 
@@ -28,6 +30,7 @@ API REST do **Ace Motors**, o e-commerce da Ace, uma marca fictícia de veículo
 | Documentação | OpenAPI 3 + Swagger UI (springdoc) |
 | E-mail | Spring Mail (SMTP, ex: Gmail) |
 | Build e execução | Maven Wrapper, Docker e Docker Compose |
+| Testes | JUnit 5, Testcontainers (MySQL 8.4 descartável), coleção do Postman executada pelo Newman |
 
 ## Funcionalidades
 
@@ -40,6 +43,25 @@ API REST do **Ace Motors**, o e-commerce da Ace, uma marca fictícia de veículo
 - **Administração:** produtos (status, histórico e imagem), categorias, cupons, clientes (consulta e bloqueio), pedidos (fluxo de status com histórico), pagamentos, administradores, moderação de avaliações e relatórios de vendas por dia, produto e categoria.
 
 ## Segurança
+
+### Método de autenticação
+
+A autenticação padrão é **OAuth 2 com token JWT** (profile `oauth-security`):
+
+1. **Login:** `POST /oauth/token` com o Basic da aplicação que pede o token (`Authorization: Basic base64(angular:<OAUTH_ANGULAR_SECRET>)`) e o formulário `grant_type=password&username=<e-mail>&password=<senha>`. A resposta traz o `access_token` (JWT assinado com HS256, válido por 15 minutos).
+2. **Demais requisições:** cabeçalho `Authorization: Bearer <access_token>`.
+3. **Renovação:** `POST /oauth/token` com `grant_type=refresh_token`; o refresh token vai sozinho no cookie HttpOnly `refreshToken`.
+4. **Logout:** `POST /oauth/revoke`.
+
+```bash
+curl -u "angular:<OAUTH_ANGULAR_SECRET>" -d grant_type=password \
+     -d username=ana@email.com -d password=senha12345 http://localhost:8080/oauth/token
+curl -H "Authorization: Bearer <access_token>" http://localhost:8080/me
+```
+
+Também existe o profile `basic-security` (**HTTP Basic**: e-mail e senha do usuário em toda requisição, sem token), com as mesmas regras de acesso. Para usá-lo, coloque `SECURITY_PROFILE=basic-security` no `.env` e chame, por exemplo, `curl -u ana@email.com:senha12345 http://localhost:8080/me`. Ele serve para desenvolvimento e é recusado com `APP_ENV=production`.
+
+### Medidas de segurança
 
 O projeto aplica as medidas usadas em sistemas reais:
 
@@ -93,7 +115,7 @@ docker compose up -d          # sobe só o MySQL (porta 3306)
 ./mvnw spring-boot:run        # sobe a API em http://localhost:8080
 ```
 
-Na primeira execução o Flyway cria as tabelas e os dados de exemplo.
+Na primeira execução o Flyway cria as tabelas e os dados de exemplo (veja [Banco de dados](#banco-de-dados)).
 
 ### 2b. Tudo em containers (servidor)
 
@@ -107,6 +129,64 @@ Sobe o MySQL e a API (`http://localhost:8080`). As imagens enviadas ficam em um 
 
 - `http://localhost:8080/swagger-ui.html`: documentação interativa;
 - `http://localhost:8080/products`: catálogo público, sem login.
+
+## Banco de dados
+
+O banco é um **MySQL 8.4**. Quem cria as tabelas é a própria API, pelo **Flyway**: não é preciso rodar nenhum script à mão.
+
+### Configurar
+
+1. No `.env`, defina `DB_NAME`, `DB_USER`, `DB_PASSWORD` e `DB_ROOT_PASSWORD` (ver [Configuração do `.env`](#configuração-do-env)).
+2. `docker compose up -d` sobe o MySQL (serviço `mysql`) e cria o banco e o usuário com esses valores. Os dados ficam no volume `mysql_data`, e a porta 3306 só aceita conexões desta máquina (`127.0.0.1`).
+3. Ao subir, a API aplica as migrations que faltam, em ordem de versão, e registra cada uma na tabela `flyway_schema_history`. Depois o Hibernate só confere se as entidades batem com as tabelas (`ddl-auto=validate`); ele nunca altera o schema.
+
+### Migrations
+
+Ficam em `src/main/resources/db/migration/`. As de criação e alteração de tabelas são separadas das de dados de exemplo (`V*__*seed_data.sql`):
+
+| Versão | O quê |
+|---|---|
+| V1 | Schema inicial: pessoas (cliente e administrador), endereços, telefones, categorias, produtos, carrinho, favoritos, cupons, pedidos, pagamentos, avaliações e históricos |
+| V2, V3 | Ajustes nos históricos de status e nas datas do cupom |
+| V4, V6, V7 | Dados de exemplo: usuários, categorias, produtos e cupons |
+| V5 | Nome de categoria único |
+| V8, V9 | Tabelas de permissões e as 23 permissões de administrador e de cliente |
+| V10, V18 | Refresh tokens e a rotação deles |
+| V11 | Ciclo de vida da conta do cliente (desativação, bloqueio e anonimização) |
+| V12 | Status de devolução do pedido |
+| V13 | Estoque opcional do produto |
+| V14, V15 | Status do administrador e super administrador |
+| V16 | E-mail diferenciando acento |
+| V17 | Moderação de avaliações |
+
+Os dados de demonstração (`DEMO_DATA=true`) ficam à parte, em `src/main/resources/db/demo/` (ver [Dados de demonstração](#dados-de-demonstração)).
+
+### Acessar pelo terminal
+
+```bash
+docker compose exec mysql sh -c 'mysql --default-character-set=utf8mb4 -u"$MYSQL_USER" -p"$MYSQL_PASSWORD" "$MYSQL_DATABASE"'
+```
+
+Um cliente gráfico (DBeaver, MySQL Workbench, o banco de dados do IntelliJ) conecta em `127.0.0.1:3306` com o `DB_USER` e o `DB_PASSWORD` do `.env`.
+
+### Recriar do zero
+
+```bash
+docker compose down -v    # apaga o container e o volume com os dados
+docker compose up -d      # banco vazio; a API recria tudo na próxima subida
+```
+
+### Sem Docker (MySQL instalado na máquina)
+
+Crie o banco e o usuário como root e aponte o `.env` para ele (`DB_HOST=localhost`, `DB_PORT=3306`):
+
+```sql
+CREATE DATABASE ace_motors CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
+CREATE USER 'ace'@'localhost' IDENTIFIED BY '<senha>';
+GRANT ALL PRIVILEGES ON ace_motors.* TO 'ace'@'localhost';
+```
+
+Use o mesmo nome, usuário e senha em `DB_NAME`, `DB_USER` e `DB_PASSWORD`. A API cria as tabelas na primeira subida, como no Docker.
 
 ## Configuração do `.env`
 
@@ -178,7 +258,7 @@ A senha normal da conta não funciona: o Gmail só aceita envio por SMTP com sen
 
 Essas contas existem só para desenvolvimento e demonstração: com `APP_ENV=production`, a senha delas é inutilizada na subida.
 
-O banco também nasce com 7 categorias, 8 produtos (um esgotado e um inativo) e os cupons `ACE10` (10%), `MENOS5000` (R$ 5.000) e `BLACK2025` (expirado). Para testar o pagamento com cartão, use um número válido pelo algoritmo de Luhn, como `4111 1111 1111 1111`.
+O banco também nasce com 9 categorias (6 tipos de veículo e 3 de propulsão), 14 produtos (um esgotado e um inativo) e os cupons `ACE10` (10%), `MENOS5000` (R$ 5.000) e `BLACK2025` (expirado). Para testar o pagamento com cartão, use um número válido pelo algoritmo de Luhn, como `4111 1111 1111 1111`.
 
 ### Dados de demonstração
 
@@ -211,6 +291,37 @@ Resumo das áreas:
 | Cliente | `/me/addresses`, `/me/phones`, `/me/payment-methods`, `/me/favorites`, `/me/cart`, `/me/orders`, `/me/payments`, `/me/reviews`, `/me/coupons/validate` |
 | Administrador | `/products` e `/categories` (escrita), `/clients`, `/orders`, `/payments`, `/coupons`, `/administrators`, `/reports/sales/*`, `DELETE /reviews/{id}` |
 
+## Testes
+
+### Suíte automatizada
+
+```bash
+./mvnw clean test
+```
+
+São cerca de 1600 testes de integração (uns 5 minutos). Cada um sobe a API numa porta aleatória contra um MySQL 8.4 descartável (Testcontainers), cria os próprios dados e confere as regras de negócio, a matriz de acesso de todos os endpoints, concorrência, vazamento de dados e limites. Só precisam do Docker: não usam o banco do compose nem o `.env`.
+
+### Coleção do Postman
+
+A pasta `postman/` tem a coleção de testes de **todos os endpoints** (175 requisições em 15 pastas, da autenticação aos relatórios). Cada requisição confere o status HTTP e, quando faz sentido, o corpo da resposta, no caminho normal e nos erros (validação, regra de negócio, 401, 403, 404).
+
+| Arquivo | O quê |
+|---|---|
+| `ace-motors-api.postman_collection.json` | A coleção |
+| `ace-motors-api.postman_environment.json` | Ambiente: `baseUrl` e os segredos das aplicações (vazios no arquivo) |
+| `run-newman.sh` | Roda a coleção pela linha de comando |
+| `sample-product.webp` | Imagem usada no teste de upload |
+
+**Pela linha de comando**, com a API rodando em `localhost:8080`:
+
+```bash
+postman/run-newman.sh
+```
+
+O script roda o [Newman](https://github.com/postmanlabs/newman) (executor de coleções do Postman) dentro de um container Docker, então não é preciso instalar o Node nem o Newman. Os segredos `OAUTH_ANGULAR_SECRET` e `OAUTH_MOBILE_SECRET` são lidos do `.env`. Opções extras vão direto para o Newman (ex: `--folder "06 - Pedidos e pagamentos (cliente)"`).
+
+**No Postman:** importe os dois arquivos JSON, preencha `angularSecret` e `mobileSecret` no ambiente e rode a coleção inteira pelo *Runner*. As pastas rodam em sequência: os ids criados (cliente, produto, pedido) passam de uma requisição para a outra por variáveis da coleção. A coleção cria os próprios dados, com um sufixo único por execução, então pode ser rodada várias vezes no mesmo banco.
+
 ## Integração com o frontend
 
 - **Login:** `POST /oauth/token` com `Authorization: Basic base64(angular:<segredo>)` e o formulário `grant_type=password&username=<e-mail>&password=<senha>`. A resposta traz o `access_token` (guarde em memória, não no `localStorage`) e grava o refresh token em um cookie HttpOnly.
@@ -235,7 +346,7 @@ src/main/java/io/github/liperasz/acemotors/
 ├── enums/               status e tipos
 ├── event/               evento que monta o cabeçalho Location
 ├── exceptionhandler/    tradução de exceções para o formato de erro da API
-├── job/                 tarefas agendadas (anonimização de contas)
+├── job/                 tarefas agendadas (anonimização de contas e pedidos com prazo vencido)
 ├── repository/          Spring Data JPA, filtros com Criteria API e relatórios
 ├── security/            usuário logado, tokens, cookie, sessões e limite de tentativas
 ├── service/             regras de negócio
@@ -245,6 +356,8 @@ src/main/resources/
 ├── db/demo/             dados de demonstração (só com DEMO_DATA=true)
 ├── application.properties
 └── messages.properties  mensagens de erro em português
+src/test/                testes automatizados (JUnit + Testcontainers)
+postman/                 coleção de testes dos endpoints (Postman/Newman)
 ```
 
 ## Publicação em produção
