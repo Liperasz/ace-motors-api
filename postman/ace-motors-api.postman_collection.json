@@ -1527,7 +1527,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"Qualquer\",\n  \"extra\": true\n}"
+              "raw": "{\n  \"name\": \"Qualquer\",\n  \"extra\": true,\n  \"group\": \"TECHNOLOGY\"\n}"
             }
           }
         },
@@ -8180,7 +8180,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"Descartável {{run}}\"\n}"
+              "raw": "{\n  \"name\": \"Descartável {{run}}\",\n  \"group\": \"TECHNOLOGY\"\n}"
             }
           }
         },
