@@ -35,8 +35,6 @@ public class Product {
     @Column(nullable = false)
     private BigDecimal price;
 
-    private String imageUrl;
-
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private ProductStatus status;
@@ -67,6 +65,12 @@ public class Product {
     @OrderColumn(name = "position")
     @BatchSize(size = 50)
     private List<ProductSpec> specs = new ArrayList<>();
+
+    // Galeria em ordem de exibição; a imagem da posição 0 é a capa
+    @OneToMany(mappedBy = "product", cascade = CascadeType.ALL, orphanRemoval = true)
+    @OrderBy("position")
+    @BatchSize(size = 50)
+    private List<ProductImage> images = new ArrayList<>();
 
     public Product () {
 
@@ -110,14 +114,6 @@ public class Product {
 
     public void setPrice(BigDecimal price) {
         this.price = price;
-    }
-
-    public String getImageUrl() {
-        return imageUrl;
-    }
-
-    public void setImageUrl(String imageUrl) {
-        this.imageUrl = imageUrl;
     }
 
     public Integer getStockQuantity() {
@@ -166,5 +162,18 @@ public class Product {
 
     public void setSpecs(List<ProductSpec> specs) {
         this.specs = specs;
+    }
+
+    public List<ProductImage> getImages() {
+        return images;
+    }
+
+    public void setImages(List<ProductImage> images) {
+        this.images = images;
+    }
+
+    // URL da capa (primeira imagem da galeria), ou null se o produto ainda não tem imagens
+    public String getCoverImageUrl() {
+        return images.isEmpty() ? null : images.get(0).getUrl();
     }
 }

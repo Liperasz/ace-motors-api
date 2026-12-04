@@ -85,7 +85,7 @@ class RoleAccessMatrixTest extends AccessTestSupport {
         String uri = row.path().replaceAll("\\{[^}]+}", MISSING_ID)
                 + (row.params().isEmpty() ? "" : "?" + row.params() + "=true");
         HttpMethod method = HttpMethod.valueOf(row.method());
-        if (uri.endsWith("/image") && method == HttpMethod.POST) {
+        if (uri.endsWith("/images") && method == HttpMethod.POST) {
             return upload(uri, token);
         }
         boolean hasBody = method == HttpMethod.POST || method == HttpMethod.PUT;

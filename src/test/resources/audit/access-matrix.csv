@@ -24,8 +24,9 @@ GET;/products/{productId}/reviews;;PUBLIC;
 POST;/products;;ADMIN;ROLE_REGISTER_PRODUCT
 PUT;/products/{id};;ADMIN;ROLE_REGISTER_PRODUCT
 PUT;/products/{id}/status;;ADMIN;ROLE_REGISTER_PRODUCT
-POST;/products/{id}/image;;ADMIN;ROLE_REGISTER_PRODUCT
-DELETE;/products/{id}/image;;ADMIN;ROLE_REGISTER_PRODUCT
+POST;/products/{id}/images;;ADMIN;ROLE_REGISTER_PRODUCT
+PUT;/products/{id}/images/order;;ADMIN;ROLE_REGISTER_PRODUCT
+DELETE;/products/{id}/images/{imageId};;ADMIN;ROLE_REGISTER_PRODUCT
 DELETE;/products/{id};;ADMIN;ROLE_REMOVE_PRODUCT
 GET;/categories;;PUBLIC;
 GET;/categories/{id};;PUBLIC;

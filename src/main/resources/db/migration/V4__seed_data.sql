@@ -31,13 +31,13 @@ INSERT INTO category (id, name, description, category_group, display_order) VALU
     (3, 'Combustão', 'Veículos com motor a combustão',                     'TECHNOLOGY',   3),
     (4, 'Híbridos',  'Veículos que combinam motor a combustão e elétrico', 'TECHNOLOGY',   2);
 
-INSERT INTO product (id, name, description, price, image_url, status, created_at, updated_at) VALUES
-    (1, 'Ace Voltage R',    'Hipercarro 100% elétrico com quatro motores e 2.150 cv',          15000000.00, NULL, 'ACTIVE',       NOW(6), NOW(6)),
-    (2, 'Ace Silverline E', 'Sedã esportivo elétrico com tração integral',                      1400000.00, NULL, 'ACTIVE',       NOW(6), NOW(6)),
-    (3, 'Ace Stormbreaker', 'Superesportivo híbrido plug-in com motor V12',                     5500000.00, NULL, 'ACTIVE',       NOW(6), NOW(6)),
-    (4, 'Ace Monarch V16',  'Hipercarro híbrido com motor V16, série limitada a 250 unidades', 25000000.00, NULL, 'OUT_OF_STOCK', NOW(6), NOW(6)),
-    (5, 'Ace Apex RS',      'Esportivo de pista com motor aspirado de 4.0 litros',              2300000.00, NULL, 'ACTIVE',       NOW(6), NOW(6)),
-    (6, 'Ace Heritage V12', 'Gran turismo com motor V12 aspirado de 830 cv, fora de linha',     4200000.00, NULL, 'INACTIVE',     NOW(6), NOW(6));
+INSERT INTO product (id, name, description, price, status, created_at, updated_at) VALUES
+    (1, 'Ace Voltage R',    'Hipercarro 100% elétrico com quatro motores e 2.150 cv',          15000000.00, 'ACTIVE',       NOW(6), NOW(6)),
+    (2, 'Ace Silverline E', 'Sedã esportivo elétrico com tração integral',                      1400000.00, 'ACTIVE',       NOW(6), NOW(6)),
+    (3, 'Ace Stormbreaker', 'Superesportivo híbrido plug-in com motor V12',                     5500000.00, 'ACTIVE',       NOW(6), NOW(6)),
+    (4, 'Ace Monarch V16',  'Hipercarro híbrido com motor V16, série limitada a 250 unidades', 25000000.00, 'OUT_OF_STOCK', NOW(6), NOW(6)),
+    (5, 'Ace Apex RS',      'Esportivo de pista com motor aspirado de 4.0 litros',              2300000.00, 'ACTIVE',       NOW(6), NOW(6)),
+    (6, 'Ace Heritage V12', 'Gran turismo com motor V12 aspirado de 830 cv, fora de linha',     4200000.00, 'INACTIVE',     NOW(6), NOW(6));
 
 INSERT INTO product_category (product_id, category_id) VALUES
     (1, 1), (1, 2),

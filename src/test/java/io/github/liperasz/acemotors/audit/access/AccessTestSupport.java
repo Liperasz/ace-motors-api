@@ -66,7 +66,7 @@ abstract class AccessTestSupport extends AuditTestBase {
         return toResponse(spec.exchange().returnResult(String.class));
     }
 
-    // Envio de arquivo (multipart, campo file): a rota de imagem só aceita esse formato
+    // Envio de arquivo (multipart, campo file): a rota da galeria só aceita esse formato
     protected Response upload(String uri, String bearer) {
         MultiValueMap<String, Object> form = new LinkedMultiValueMap<>();
         form.add("file", new ByteArrayResource("RIFF0000WEBPVP8 ".getBytes(StandardCharsets.US_ASCII)) {

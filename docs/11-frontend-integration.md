@@ -174,8 +174,12 @@ Filtros são parâmetros da URL (`GET /products?name=&minPrice=&maxPrice=&catego
 
 ## 6. Imagens de produto
 
-- **Envio (admin):** `POST /products/{id}/image`, `multipart/form-data`, campo `file`, só **WebP** até 5 MB. `DELETE /products/{id}/image` remove.
-- **Exibição:** o produto traz `imageUrl` (ex: `/uploads/products/<uuid>.webp`); monte `${api}${imageUrl}` no `<img>`. É um arquivo estático e público.
+Cada produto tem uma **galeria** de até 12 imagens; a primeira (posição 0) é a capa.
+
+- **Exibição:** o detalhe (`GET /products/{id}`) traz `images: [{id, url, altText, position}]` em ordem; a listagem resumida (`?summary`), os favoritos e o carrinho trazem só `coverImageUrl` (nulo se o produto ainda não tem imagens). Monte `${api}${url}` no `<img>` (ex: `/uploads/products/<uuid>.webp`); é um arquivo estático, público e com cache de 30 dias. Use o `altText` no `alt`.
+- **Envio (admin):** `POST /products/{id}/images`, `multipart/form-data`, campo `file` (só **WebP** até 5 MB) e `altText` opcional (até 150) → `201` com a imagem, no fim da galeria. A 13ª → `400`.
+- **Remover:** `DELETE /products/{id}/images/{imageId}` → `204`; as posições se fecham.
+- **Reordenar:** `PUT /products/{id}/images/order {"imageIds": [..]}` com **todos** os ids, na ordem nova (o primeiro vira a capa) → `204`; lista incompleta ou repetida → `400`.
 
 ## 7. Fluxos de tela que dependem de regras da API
 

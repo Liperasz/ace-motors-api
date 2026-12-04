@@ -12,11 +12,11 @@
 -- Gerado por script a partir de uma semente fixa; para mudar os dados, edite o arquivo diretamente.
 -- =====================================================================================================
 
-INSERT IGNORE INTO product (id, name, description, price, image_url, status, created_at, updated_at) VALUES
-    (15, 'Ace Majesty', 'Cupê de luxo 100% elétrico com quatro lugares', '5000000.00', NULL, 'ACTIVE', NOW(6) - INTERVAL 216000 MINUTE, NOW(6) - INTERVAL 216000 MINUTE),
-    (16, 'Ace Razor RR', 'Superbike de 1.000 cc com asas aerodinâmicas de carbono', '260000.00', NULL, 'ACTIVE', NOW(6) - INTERVAL 216000 MINUTE, NOW(6) - INTERVAL 216000 MINUTE),
-    (17, 'Ace Summit E', 'Bicicleta elétrica de trilha com quadro de carbono', '90000.00', NULL, 'ACTIVE', NOW(6) - INTERVAL 216000 MINUTE, NOW(6) - INTERVAL 216000 MINUTE),
-    (18, 'Ace Whirlwind H4', 'Helicóptero de quatro lugares para uso pessoal', '4000000.00', NULL, 'ACTIVE', NOW(6) - INTERVAL 216000 MINUTE, NOW(6) - INTERVAL 216000 MINUTE);
+INSERT IGNORE INTO product (id, name, description, price, status, created_at, updated_at) VALUES
+    (15, 'Ace Majesty', 'Cupê de luxo 100% elétrico com quatro lugares', '5000000.00', 'ACTIVE', NOW(6) - INTERVAL 216000 MINUTE, NOW(6) - INTERVAL 216000 MINUTE),
+    (16, 'Ace Razor RR', 'Superbike de 1.000 cc com asas aerodinâmicas de carbono', '260000.00', 'ACTIVE', NOW(6) - INTERVAL 216000 MINUTE, NOW(6) - INTERVAL 216000 MINUTE),
+    (17, 'Ace Summit E', 'Bicicleta elétrica de trilha com quadro de carbono', '90000.00', 'ACTIVE', NOW(6) - INTERVAL 216000 MINUTE, NOW(6) - INTERVAL 216000 MINUTE),
+    (18, 'Ace Whirlwind H4', 'Helicóptero de quatro lugares para uso pessoal', '4000000.00', 'ACTIVE', NOW(6) - INTERVAL 216000 MINUTE, NOW(6) - INTERVAL 216000 MINUTE);
 
 INSERT IGNORE INTO product_category (product_id, category_id) VALUES
     (15, 1),

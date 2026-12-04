@@ -7,10 +7,12 @@ import io.github.liperasz.acemotors.entity.Category;
 import io.github.liperasz.acemotors.entity.OrderItem;
 import io.github.liperasz.acemotors.entity.Orders;
 import io.github.liperasz.acemotors.entity.Product;
+import io.github.liperasz.acemotors.entity.ProductImage;
 import io.github.liperasz.acemotors.entity.ProductSpec;
 import io.github.liperasz.acemotors.entity.ProductStatusHistory;
 import io.github.liperasz.acemotors.enums.ProductStatus;
 import io.github.liperasz.acemotors.repository.CategoryRepository;
+import io.github.liperasz.acemotors.repository.ProductImageRepository;
 import io.github.liperasz.acemotors.repository.ProductRepository;
 import io.github.liperasz.acemotors.repository.ProductStatusHistoryRepository;
 import io.github.liperasz.acemotors.repository.filter.ProductFilter;
@@ -21,13 +23,19 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.StringUtils;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 
 @Service
 public class ProductService {
+
+    // Tamanho máximo da galeria de cada produto
+    private static final int MAX_IMAGES = 12;
 
     private final ProductRepository productRepository;
 
@@ -39,14 +47,18 @@ public class ProductService {
 
     private final ImageStorageService imageStorageService;
 
+    private final ProductImageRepository imageRepository;
+
     public ProductService (ProductRepository productRepository, CategoryRepository categoryRepository,
                            ProductStatusHistoryRepository historyRepository,
-                           AdministratorService administratorService, ImageStorageService imageStorageService) {
+                           AdministratorService administratorService, ImageStorageService imageStorageService,
+                           ProductImageRepository imageRepository) {
         this.productRepository = productRepository;
         this.categoryRepository = categoryRepository;
         this.historyRepository = historyRepository;
         this.administratorService = administratorService;
         this.imageStorageService = imageStorageService;
+        this.imageRepository = imageRepository;
     }
 
     // Catálogo: produto INACTIVE (fora de linha) só aparece para o administrador; OUT_OF_STOCK aparece para todos
@@ -80,13 +92,16 @@ public class ProductService {
         }
     }
 
-    // Ordenar pelas categorias faria um join que repete o produto, uma vez para cada categoria dele
+    // Ordenar por uma lista do produto (categorias, imagens, ficha) faria um join que repete o produto
     private void validateSort(Pageable pageable) {
-        boolean sortsByCategory = pageable.getSort().stream()
-                .anyMatch(order -> order.getProperty().startsWith("categories"));
+        boolean sortsByCollection = pageable.getSort().stream()
+                .map(order -> order.getProperty())
+                .anyMatch(property -> property.startsWith("categories") || property.startsWith("images")
+                        || property.startsWith("specs"));
 
-        if (sortsByCategory) {
-            throw new BusinessException("parameter.invalid", "Não é possível ordenar produtos por categoria");
+        if (sortsByCollection) {
+            throw new BusinessException("parameter.invalid",
+                    "Não é possível ordenar produtos por categoria, imagem ou especificação");
         }
     }
 
@@ -127,9 +142,11 @@ public class ProductService {
     @Transactional
     public void delete(Long id) {
         Product product = findById(id);
+        List<String> imageUrls = product.getImages().stream().map(ProductImage::getUrl).toList();
+
         productRepository.delete(product);
         productRepository.flush();
-        imageStorageService.deleteAfterCommit(product.getImageUrl());
+        imageUrls.forEach(imageStorageService::deleteAfterCommit);
     }
 
     // Atualização parcial: muda só o status e registra no histórico
@@ -158,31 +175,77 @@ public class ProductService {
         return historyRepository.findByProductIdOrderByUpdateTimeDesc(id, pageable);
     }
 
-    // Troca a imagem do produto. A antiga só é apagada depois do commit; a nova, se a transação falhar
+    // Acrescenta uma imagem no fim da galeria. O produto fica travado até o commit, então dois envios ao mesmo
+    // tempo não pegam a mesma posição nem passam juntos do limite. Se a transação falhar, o arquivo novo é apagado
     @Transactional
-    public Product updateImage(Long id, MultipartFile file) {
-        Product product = findById(id);
-        String oldUrl = product.getImageUrl();
-        String newUrl = imageStorageService.saveWebp(file, "products");
-        imageStorageService.deleteOnRollback(newUrl);
+    public ProductImage addImage(Long id, MultipartFile file, String altText) {
+        Product product = findByIdForUpdate(id);
 
-        product.setImageUrl(newUrl);
-        productRepository.save(product);
+        if (product.getImages().size() >= MAX_IMAGES) {
+            throw new BusinessException("product.image-limit",
+                    "Produto " + id + " já tem " + MAX_IMAGES + " imagens");
+        }
 
-        imageStorageService.deleteAfterCommit(oldUrl);
-        return product;
+        String url = imageStorageService.saveWebp(file, "products");
+        imageStorageService.deleteOnRollback(url);
+
+        ProductImage image = new ProductImage();
+        image.setProduct(product);
+        image.setUrl(url);
+        image.setAltText(StringUtils.hasText(altText) ? altText.trim() : null);
+        image.setPosition(product.getImages().size());
+        product.getImages().add(image);
+
+        return imageRepository.save(image);
     }
 
-    // Deixa o produto sem imagem (apaga o arquivo da pasta)
+    // Tira a imagem da galeria e fecha o buraco nas posições; o arquivo só é apagado depois do commit
     @Transactional
-    public void removeImage(Long id) {
-        Product product = findById(id);
-        String oldUrl = product.getImageUrl();
+    public void removeImage(Long id, Long imageId) {
+        Product product = findByIdForUpdate(id);
+        ProductImage image = findImage(product, imageId);
 
-        product.setImageUrl(null);
-        productRepository.save(product);
+        product.getImages().remove(image);
+        renumber(product.getImages());
 
-        imageStorageService.deleteAfterCommit(oldUrl);
+        imageStorageService.deleteAfterCommit(image.getUrl());
+    }
+
+    // Nova ordem da galeria: a lista precisa ter todas as imagens do produto, cada uma uma vez
+    @Transactional
+    public void reorderImages(Long id, List<Long> imageIds) {
+        Product product = findByIdForUpdate(id);
+        Map<Long, ProductImage> images = new HashMap<>();
+        product.getImages().forEach(image -> images.put(image.getId(), image));
+
+        if (imageIds.size() != images.size() || !images.keySet().equals(new HashSet<>(imageIds))) {
+            throw new BusinessException("product.image-order-invalid",
+                    "Esperados os ids " + images.keySet() + " sem repetição; recebidos " + imageIds);
+        }
+
+        // Só as posições mudam; a lista do produto volta ordenada (@OrderBy) na próxima leitura
+        renumber(imageIds.stream().map(images::get).toList());
+    }
+
+    // Imagem de outro produto responde como se não existisse
+    private ProductImage findImage(Product product, Long imageId) {
+        return product.getImages().stream()
+                .filter(image -> image.getId().equals(imageId))
+                .findFirst()
+                .orElseThrow(() -> new ResourceNotFoundException("Imagem", imageId));
+    }
+
+    private void renumber(List<ProductImage> images) {
+
+        for (int position = 0; position < images.size(); position++) {
+            images.get(position).setPosition(position);
+        }
+    }
+
+    // Trava o produto (SELECT ... FOR UPDATE) como primeira leitura da transação
+    private Product findByIdForUpdate(Long id) {
+        return productRepository.findByIdForUpdate(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Produto", id));
     }
 
     // Pagamento aprovado: baixa das unidades de cada item (produtos com estoque controlado).

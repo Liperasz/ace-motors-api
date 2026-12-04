@@ -16,8 +16,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 // "status muda só por PUT /{id}/status" e "a imagem só entra pelo upload validado" (CLAUDE.md)
 class AdminMassAssignmentTest extends LeakTestSupport {
 
+    // Quantas imagens a galeria do produto p tem: só o upload validado acrescenta imagens
+    private static final String IMAGE_COUNT = "(SELECT COUNT(*) FROM product_image i WHERE i.product_id = p.id) AS images";
+
     @ParameterizedTest(name = "{0}")
     @ValueSource(strings = {"\"id\":1", "\"status\":\"INACTIVE\"", "\"imageUrl\":\"https://evil.example/x.webp\"",
+            "\"images\":[{\"url\":\"https://evil.example/x.webp\",\"position\":0}]",
             "\"averageRating\":5", "\"reviewCount\":1000"})
     @DisplayName("Produto novo nasce ACTIVE, sem imagem, sem nota e com id gerado")
     void shouldIgnoreDerivedFields_whenCreatingProduct(String field) {
@@ -30,16 +34,17 @@ class AdminMassAssignmentTest extends LeakTestSupport {
 
         assertRejectedOrIgnored(response,
                 () -> assertThat(count("SELECT COUNT(*) FROM product WHERE name = ?", name)).as("nada criado").isZero(),
-                () -> assertThat(jdbc.queryForMap("SELECT id <> 1 AS new_id, status, image_url FROM product "
-                        + "WHERE name = ?", name).toString())
-                        .isEqualTo("{new_id=1, status=ACTIVE, image_url=null}"));
+                () -> assertThat(jdbc.queryForMap("SELECT id <> 1 AS new_id, status, " + IMAGE_COUNT
+                        + " FROM product p WHERE name = ?", name).toString())
+                        .isEqualTo("{new_id=1, status=ACTIVE, images=0}"));
         assertThat(productRow(1L)).as("produto 1 intacto").isEqualTo(productOneBefore);
         assertThat(count("SELECT COUNT(*) FROM review r JOIN order_item i ON i.id = r.order_item_id "
                 + "JOIN product p ON p.id = i.product_id WHERE p.name = ?", name)).as("avaliações forjadas").isZero();
     }
 
     @ParameterizedTest(name = "{0}")
-    @ValueSource(strings = {"\"status\":\"INACTIVE\"", "\"imageUrl\":\"https://evil.example/x.webp\"", "\"id\":1"})
+    @ValueSource(strings = {"\"status\":\"INACTIVE\"", "\"imageUrl\":\"https://evil.example/x.webp\"",
+            "\"images\":[{\"url\":\"https://evil.example/x.webp\",\"position\":0}]", "\"id\":1"})
     @DisplayName("I-16: o PUT do produto não muda status (sem histórico), imagem ou outro produto")
     void shouldNotBypassStatusHistory_whenUpdatingProduct(String field) {
         String admin = adminToken();
@@ -50,8 +55,8 @@ class AdminMassAssignmentTest extends LeakTestSupport {
                 withField(productJson("MA editado " + product, new BigDecimal("21.00")), field));
 
         assertRejectedOrIgnored(response, () -> {}, () -> {});
-        assertThat(jdbc.queryForMap("SELECT status, image_url FROM product WHERE id = ?", product).toString())
-                .isEqualTo("{status=ACTIVE, image_url=null}");
+        assertThat(jdbc.queryForMap("SELECT status, " + IMAGE_COUNT + " FROM product p WHERE id = ?", product)
+                .toString()).isEqualTo("{status=ACTIVE, images=0}");
         assertThat(count("SELECT COUNT(*) FROM product_status_history WHERE product_id = ?", product))
                 .as("histórico de status").isZero();
         assertThat(productRow(1L)).as("produto 1 intacto").isEqualTo(productOneBefore);
@@ -225,7 +230,8 @@ class AdminMassAssignmentTest extends LeakTestSupport {
     }
 
     private String productRow(long id) {
-        return jdbc.queryForMap("SELECT name, price, status, image_url FROM product WHERE id = ?", id).toString();
+        return jdbc.queryForMap("SELECT name, price, status, " + IMAGE_COUNT + " FROM product p WHERE id = ?", id)
+                .toString();
     }
 
     private String couponRow(long id) {
