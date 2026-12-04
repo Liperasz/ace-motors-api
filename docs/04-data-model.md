@@ -1,6 +1,6 @@
 # 4. Modelagem de dados
 
-O banco é um **MySQL 8.4** com **26 tabelas**, criadas e alteradas só pelas migrations do Flyway (`src/main/resources/db/migration/`, V1 a V18). As entidades JPA (`entity/`) espelham essas tabelas, e a API não sobe se as duas divergirem (`spring.jpa.hibernate.ddl-auto=validate`).
+O banco é um **MySQL 8.4** com **29 tabelas**, criadas e alteradas só pelas migrations do Flyway (`src/main/resources/db/migration/`, V1 a V21). As entidades JPA (`entity/`) espelham essas tabelas, e a API não sobe se as duas divergirem (`spring.jpa.hibernate.ddl-auto=validate`).
 
 ## 4.1 Diagramas entidade-relacionamento
 
@@ -93,6 +93,7 @@ erDiagram
     product ||--o{ product_category : "pertence a"
     category ||--o{ product_category : "agrupa"
     product ||--o{ product_spec : "tem na ficha"
+    product ||--o{ product_image : "tem na galeria"
     category ||--o{ category_spec_template : "sugere rótulos"
     product ||--o{ product_status_history : "muda de status"
     administrator |o--o{ product_status_history : "registra"
@@ -114,7 +115,13 @@ erDiagram
         decimal price
         enum status
         int stock_quantity
-        varchar image_url
+        varchar long_description
+    }
+    product_image {
+        bigint id PK
+        bigint product_id FK
+        varchar url
+        int position
     }
     product_category {
         bigint product_id PK, FK
@@ -425,7 +432,6 @@ Veículos à venda.
 | `description` | varchar(255) | não |  | Descrição curta (uma frase). |
 | `long_description` | varchar(5000) | não |  | Texto editorial da página do veículo. |
 | `price` | decimal(12,2) | sim |  | Preço atual (até 8 dígitos inteiros). |
-| `image_url` | varchar(255) | não |  | URL da imagem WebP (`/uploads/products/<uuid>.webp`); o arquivo fica em disco. |
 | `status` | enum | sim |  | `ACTIVE`, `INACTIVE` (fora do catálogo público) ou `OUT_OF_STOCK`. |
 | `created_at` | datetime | sim |  | Quando o registro foi criado (UTC). |
 | `updated_at` | datetime | sim |  | Última alteração (UTC). |
@@ -439,6 +445,19 @@ Ligação muitos-para-muitos entre produto e categoria.
 |---|---|---|---|---|
 | `product_id` | bigint | sim | PK, FK → `product` | Produto. |
 | `category_id` | bigint | sim | PK, FK → `category` | Categoria. |
+
+#### `product_image`
+
+Galeria de imagens do produto (exterior, interior, detalhes), até 12 por produto. Os arquivos WebP ficam em disco (`uploads/products/<uuid>.webp`); a tabela guarda só a URL.
+
+| Coluna | Tipo | Obrigatória | Chave | Descrição |
+|---|---|---|---|---|
+| `id` | bigint | sim | PK | Identificador. |
+| `product_id` | bigint | sim | FK → `product` | Produto. |
+| `url` | varchar(255) | sim |  | URL pública da imagem (`/uploads/products/<uuid>.webp`). |
+| `alt_text` | varchar(150) | não |  | Texto alternativo, para leitores de tela. |
+| `position` | int | sim |  | Ordem na galeria, sem buracos (0, 1, 2...); a 0 é a capa. |
+| `created_at` | datetime | sim |  | Quando a imagem foi enviada (UTC). |
 
 #### `product_spec`
 

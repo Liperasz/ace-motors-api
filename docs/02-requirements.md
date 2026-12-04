@@ -38,7 +38,7 @@ A coluna **Quem** usa os perfis do [capítulo 1](01-overview.md#15-atores): V (v
 | RF-16 | Cadastrar, alterar e excluir categorias. | A | `POST`/`PUT`/`DELETE /categories` |
 | RF-17 | Cadastrar, alterar e excluir produtos, com estoque opcional. | A | `POST`/`PUT`/`DELETE /products` |
 | RF-18 | Mudar o status do produto (ativo, inativo, esgotado), registrando o histórico. | A | `PUT /products/{id}/status`, `GET /products/{id}/status-history` |
-| RF-19 | Enviar, trocar e remover a imagem do produto; servir a imagem por URL. | A (envio), V (leitura) | `POST`/`DELETE /products/{id}/image`, `GET /uploads/**` |
+| RF-19 | Manter a galeria de imagens do produto (acrescentar, remover e reordenar; a primeira é a capa) e servir as imagens por URL. | A (envio), V (leitura) | `POST /products/{id}/images`, `DELETE /products/{id}/images/{imageId}`, `PUT /products/{id}/images/order`, `GET /uploads/**` |
 
 ### Compra
 
@@ -83,7 +83,7 @@ A coluna **Quem** usa os perfis do [capítulo 1](01-overview.md#15-atores): V (v
 |---|---|---|
 | RNF-01 | Backend como API REST, separado do frontend, comunicando-se por HTTP/JSON. | Repositório próprio; CORS liberado só para as origens configuradas. |
 | RNF-02 | Java 17 e Spring Boot. | Spring Boot 4.1 (Spring Framework 7, Security 7, Hibernate 7, Jackson 3). |
-| RNF-03 | Banco relacional MySQL com schema versionado. | MySQL 8.4; migrations do Flyway V1 a V18; o Hibernate só valida (`ddl-auto=validate`). |
+| RNF-03 | Banco relacional MySQL com schema versionado. | MySQL 8.4; migrations do Flyway V1 a V21; o Hibernate só valida (`ddl-auto=validate`). |
 | RNF-04 | Configuração por ambiente, sem segredos no código. | Variáveis de ambiente lidas do `.env` (fora do git); modelo comentado no `.env.example`. |
 | RNF-05 | Desenvolvimento com o banco em container. | `docker compose up -d` sobe só o MySQL. |
 | RNF-06 | Entrega conteinerizada. | `Dockerfile` (imagem multi-stage, usuário sem privilégios) e `docker compose --profile full`. |
@@ -165,7 +165,7 @@ Cada regra cita a mensagem de erro (`messages.properties`) que a API devolve qua
 | RN-23 | Toda mudança de status do produto fica no histórico; repetir o status atual é recusado. | 400 `status.unchanged` |
 | RN-24 | Estoque é opcional: vazio significa sem controle (status manual). Com estoque, o checkout recusa quantidade maior que a disponível; a baixa acontece no pagamento aprovado e, se outro pedido levou as unidades antes, o pagamento é recusado sem cobrança. Estoque zerado leva o produto a `OUT_OF_STOCK`. | 400 `product.insufficient-stock`; 409 `product.out-of-stock` |
 | RN-25 | Cancelar um pedido pago ou enviado, ou aprovar uma devolução, devolve as unidades ao estoque (e o produto esgotado volta a `ACTIVE`). | |
-| RN-26 | A imagem do produto é só WebP (conferido pelos bytes do arquivo), até 5 MB. A imagem antiga só é apagada depois que o banco confirma a troca. | 400 `image.invalid`; 413 `image.too-large` |
+| RN-26 | Cada imagem da galeria é só WebP (conferido pelos bytes do arquivo), até 5 MB, e o produto tem no máximo 12. O arquivo removido só é apagado depois que o banco confirma, e o novo é apagado se a gravação falhar. A reordenação precisa trazer todas as imagens do produto, uma vez cada. | 400 `image.invalid`, `product.image-limit`, `product.image-order-invalid`; 413 `image.too-large` |
 | RN-27 | Produto, categoria ou cupom referenciados por outros registros (ex.: produto já vendido, categoria com produtos, cupom usado em pedido) não são excluídos: o certo é mudar o status ou desativar. Endereço usado em pedido só é desativado. Não existe exclusão definitiva de cliente, só a desativação e a anonimização. | 400 `resource.operation-not-allowed` |
 
 ### Carrinho e cupom

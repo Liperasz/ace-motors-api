@@ -148,7 +148,7 @@ Ficam em `src/main/resources/db/migration/`. As de criação e alteração de ta
 
 | Versão | O quê |
 |---|---|
-| V1 | Schema inicial: pessoas (cliente e administrador), endereços, telefones, categorias, produtos, carrinho, favoritos, cupons, pedidos, pagamentos, avaliações e históricos |
+| V1 | Schema inicial: pessoas (cliente e administrador), endereços, telefones, categorias (com o grupo: tipo de veículo ou tecnologia), produtos, carrinho, favoritos, cupons, pedidos, pagamentos, avaliações e históricos |
 | V2, V3 | Ajustes nos históricos de status e nas datas do cupom |
 | V4, V6, V7 | Dados de exemplo: usuários, categorias, produtos e cupons |
 | V5 | Nome de categoria único |
@@ -160,6 +160,8 @@ Ficam em `src/main/resources/db/migration/`. As de criação e alteração de ta
 | V14, V15 | Status do administrador e super administrador |
 | V16 | E-mail diferenciando acento |
 | V17 | Moderação de avaliações |
+| V19, V20 | Ficha técnica (especificações e descrição longa) dos produtos e modelo de especificações das categorias |
+| V21 | Galeria de imagens do produto |
 
 Os dados de demonstração (`DEMO_DATA=true`) ficam à parte, em `src/main/resources/db/demo/` (ver [Dados de demonstração](#dados-de-demonstração)).
 
@@ -273,7 +275,7 @@ Para ver o sistema funcionando com tudo preenchido, coloque `DEMO_DATA=true` no 
 
 As datas são relativas ao dia em que o banco é criado, então os **relatórios do mês** sempre aparecem preenchidos. A cliente **Ana** também ganha histórico de compras, favoritos e um pedido aguardando a confirmação do PIX, e é a melhor conta para demonstrar a área do cliente.
 
-Os dados de demonstração ficam separados das migrations (`src/main/resources/db/demo`) e nunca entram num banco com `DEMO_DATA=false`. As imagens dos produtos são enviadas pelo administrador (`POST /products/{id}/image`, também pelo Swagger).
+Os dados de demonstração ficam separados das migrations (`src/main/resources/db/demo`) e nunca entram num banco com `DEMO_DATA=false`. As imagens dos produtos são enviadas pelo administrador, uma galeria por produto (`POST /products/{id}/images`, também pelo Swagger).
 
 ## Documentação da API
 
@@ -335,7 +337,7 @@ O guia completo, com os fluxos de cada tela, está em [`docs/11-frontend-integra
 - **Logout:** `POST /oauth/revoke`.
 - **Erros:** sempre uma lista `[{"userMessage", "developerMessage"}]`; mostre o `userMessage`. 401 = sem login ou token vencido; 403 = sem permissão; 429 = muitas tentativas (veja o `Retry-After`).
 - **Paginação:** `?page=0&size=20&sort=campo,asc`; a resposta traz `content` e `page` (`size`, `number`, `totalElements`, `totalPages`).
-- **Imagens:** o produto traz `imageUrl` (ex: `/uploads/products/<uuid>.webp`); o envio é `multipart/form-data`, campo `file`, só WebP.
+- **Imagens:** o produto traz a galeria em `images` e a listagem só a capa em `coverImageUrl` (ex: `/uploads/products/<uuid>.webp`); o envio é `multipart/form-data`, campo `file`, só WebP.
 - **Recuperação de senha:** o e-mail leva para `<FRONTEND_URL>/reset-password?token=...`; essa tela envia `POST /auth/password-reset` com o token e a senha nova.
 
 ## Estrutura do projeto
@@ -356,7 +358,7 @@ src/main/java/io/github/liperasz/acemotors/
 ├── service/             regras de negócio
 └── util/                validação e máscara de cartão e PIX
 src/main/resources/
-├── db/migration/        migrations do Flyway (V1 a V18)
+├── db/migration/        migrations do Flyway (V1 a V21)
 ├── db/demo/             dados de demonstração (só com DEMO_DATA=true)
 ├── application.properties
 └── messages.properties  mensagens de erro em português

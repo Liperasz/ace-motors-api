@@ -1828,16 +1828,19 @@
           }
         },
         {
-          "name": "Enviar imagem do produto (WebP)",
+          "name": "Acrescentar imagem à galeria (WebP)",
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
-                  "pm.test(\"imageUrl em /uploads/products\", () => pm.expect(pm.response.json().imageUrl).to.match(/^\\/uploads\\/products\\/.+\\.webp$/));",
-                  "pm.collectionVariables.set(\"imagePath\", pm.response.json().imageUrl.substring(1));"
+                  "pm.test(\"Status 201\", () => pm.response.to.have.status(201));",
+                  "pm.test(\"Cabeçalho Location presente\", () => pm.response.to.have.header(\"Location\"));",
+                  "pm.test(\"url em /uploads/products\", () => pm.expect(pm.response.json().url).to.match(/^\\/uploads\\/products\\/.+\\.webp$/));",
+                  "pm.test(\"Primeira imagem = capa (posição 0)\", () => pm.expect(pm.response.json().position).to.eql(0));",
+                  "pm.collectionVariables.set(\"imageId\", pm.response.json().id);",
+                  "pm.collectionVariables.set(\"imagePath\", pm.response.json().url.substring(1));"
                 ]
               }
             }
@@ -1857,9 +1860,64 @@
               "path": [
                 "products",
                 "{{productId}}",
-                "image"
+                "images"
               ],
-              "raw": "{{baseUrl}}/products/{{productId}}/image"
+              "raw": "{{baseUrl}}/products/{{productId}}/images"
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": "sample-product.webp"
+                },
+                {
+                  "key": "altText",
+                  "type": "text",
+                  "value": "Vista frontal"
+                }
+              ]
+            },
+            "description": "`multipart/form-data`, campo `file` (só WebP, conferido pelos bytes, até 5 MB) e `altText` opcional. A imagem entra no fim da galeria (no máximo 12). O arquivo `sample-product.webp` fica ao lado da coleção."
+          }
+        },
+        {
+          "name": "Acrescentar segunda imagem",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 201\", () => pm.response.to.have.status(201));",
+                  "pm.test(\"Vai para a posição 1\", () => pm.expect(pm.response.json().position).to.eql(1));",
+                  "pm.collectionVariables.set(\"image2Id\", pm.response.json().id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": {
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "products",
+                "{{productId}}",
+                "images"
+              ],
+              "raw": "{{baseUrl}}/products/{{productId}}/images"
             },
             "auth": {
               "type": "noauth"
@@ -1873,8 +1931,7 @@
                   "src": "sample-product.webp"
                 }
               ]
-            },
-            "description": "`multipart/form-data`, campo `file`. Só WebP (conferido pelos bytes), até 5 MB. O arquivo `sample-product.webp` fica ao lado da coleção."
+            }
           }
         },
         {
@@ -1909,7 +1966,136 @@
           }
         },
         {
-          "name": "Remover a imagem do produto",
+          "name": "Reordenar a galeria (a segunda vira capa)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 204\", () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "products",
+                "{{productId}}",
+                "images",
+                "order"
+              ],
+              "raw": "{{baseUrl}}/products/{{productId}}/images/order"
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"imageIds\": [{{image2Id}}, {{imageId}}]\n}"
+            }
+          }
+        },
+        {
+          "name": "Reordenar sem todas as imagens → 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 400\", () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "products",
+                "{{productId}}",
+                "images",
+                "order"
+              ],
+              "raw": "{{baseUrl}}/products/{{productId}}/images/order"
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"imageIds\": [{{imageId}}]\n}"
+            }
+          }
+        },
+        {
+          "name": "Galeria na nova ordem",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"A capa é a segunda imagem enviada\", () => pm.expect(pm.response.json().images[0].id).to.eql(pm.collectionVariables.get(\"image2Id\")));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": {
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "products",
+                "{{productId}}"
+              ],
+              "raw": "{{baseUrl}}/products/{{productId}}"
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "Remover imagem da galeria",
           "event": [
             {
               "listen": "test",
@@ -1936,9 +2122,10 @@
               "path": [
                 "products",
                 "{{productId}}",
-                "image"
+                "images",
+                "{{imageId}}"
               ],
-              "raw": "{{baseUrl}}/products/{{productId}}/image"
+              "raw": "{{baseUrl}}/products/{{productId}}/images/{{imageId}}"
             },
             "auth": {
               "type": "noauth"

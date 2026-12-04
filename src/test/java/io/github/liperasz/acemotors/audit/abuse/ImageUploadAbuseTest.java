@@ -20,15 +20,17 @@ import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.SoftAssertions.assertSoftly;
 
-// Upload da imagem do produto (README/Swagger): só WebP, conferido pelos bytes RIFF....WEBP; até 5 MB
-// (acima → 413); salvo como uploads/products/<uuid>.webp; o banco guarda só a URL.
-// R-23: se a transação falhar, o produto continua apontando para uma imagem que existe e nada fica órfão
+// Galeria do produto (README/Swagger): só WebP, conferido pelos bytes RIFF....WEBP; até 5 MB (acima → 413);
+// salvo como uploads/products/<uuid>.webp; o banco guarda só a URL; no máximo 12 imagens; a posição 0 é a capa.
+// R-23: se a transação falhar, as imagens que já estavam continuam existindo e nada fica órfão
 class ImageUploadAbuseTest extends AbuseTestSupport {
 
     private static final int FIVE_MB = 5 * 1024 * 1024;
@@ -51,7 +53,7 @@ class ImageUploadAbuseTest extends AbuseTestSupport {
         Response response = upload(admin, productId, png, "carro.webp");
 
         assertError(response, 400, "image.invalid");
-        assertThat(imageUrl(productId)).as("URL no banco").isNull();
+        assertThat(imageUrls(productId)).as("URLs no banco").isEmpty();
         assertThat(storedFiles()).as("arquivos na pasta").containsExactlyInAnyOrderElementsOf(before);
     }
 
@@ -63,8 +65,8 @@ class ImageUploadAbuseTest extends AbuseTestSupport {
 
         Response response = upload(admin, productId, webpBytes(FIVE_MB), "limite.webp");
 
-        assertThat(response.status()).as("status; corpo: %s", response.body()).isEqualTo(200);
-        String url = imageUrl(productId);
+        assertThat(response.status()).as("status; corpo: %s", response.body()).isEqualTo(201);
+        String url = imageUrls(productId).get(0);
         assertThat(url).matches(UUID_WEBP);
         assertThat(fileOf(url)).as("arquivo salvo com o tamanho enviado").hasSize(FIVE_MB);
     }
@@ -79,7 +81,7 @@ class ImageUploadAbuseTest extends AbuseTestSupport {
         Response response = upload(admin, productId, webpBytes(FIVE_MB + 1), "grande.webp");
 
         assertThat(response.status()).as("status; corpo: %s", response.body()).isEqualTo(413);
-        assertThat(imageUrl(productId)).as("URL no banco").isNull();
+        assertThat(imageUrls(productId)).as("URLs no banco").isEmpty();
         assertThat(storedFiles()).as("arquivos na pasta").containsExactlyInAnyOrderElementsOf(before);
     }
 
@@ -93,8 +95,9 @@ class ImageUploadAbuseTest extends AbuseTestSupport {
         for (String name : List.of("../../" + evil, "..\\..\\" + evil, "/tmp/" + evil)) {
             Response response = upload(admin, productId, webpBytes(1024), name);
 
-            assertThat(response.status()).as("upload com nome %s; corpo: %s", name, response.body()).isEqualTo(200);
-            assertThat(imageUrl(productId)).as("URL gravada para o nome %s", name).matches(UUID_WEBP);
+            assertThat(response.status()).as("upload com nome %s; corpo: %s", name, response.body()).isEqualTo(201);
+            assertThat(response.json().path("url").asString()).as("URL gravada para o nome %s", name)
+                    .matches(UUID_WEBP);
         }
         try (Stream<Path> files = Files.walk(Path.of("target"))) {
             assertThat(files.filter(path -> path.getFileName().toString().equals(evil)))
@@ -106,18 +109,19 @@ class ImageUploadAbuseTest extends AbuseTestSupport {
     }
 
     @Test
-    @DisplayName("R-23: se a gravação no banco falhar, a imagem antiga continua existindo e a nova não fica órfã")
+    @DisplayName("R-23: se a gravação no banco falhar, as imagens antigas continuam e a nova não fica órfã")
     void shouldKeepOldImageAndLeaveNoOrphan_whenTransactionFails() throws SQLException {
         String admin = adminToken();
         long productId = newProduct(admin);
-        assertThat(upload(admin, productId, webpBytes(2048), "antiga.webp").status()).isEqualTo(200);
-        String oldUrl = imageUrl(productId);
+        assertThat(upload(admin, productId, webpBytes(2048), "antiga.webp").status()).isEqualTo(201);
+        String oldUrl = imageUrls(productId).get(0);
         List<Path> before = storedFiles();
 
-        String trigger = "audit_fail_product_" + productId;
-        // Falha forçada só para este produto: qualquer UPDATE da linha é recusado pelo banco
-        rootSql("CREATE TRIGGER " + trigger + " BEFORE UPDATE ON product FOR EACH ROW BEGIN "
-                + "IF NEW.id = " + productId + " THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'forced'; END IF; END");
+        String trigger = "audit_fail_product_image_" + productId;
+        // Falha forçada só para este produto: o banco recusa a nova linha da galeria
+        rootSql("CREATE TRIGGER " + trigger + " BEFORE INSERT ON product_image FOR EACH ROW BEGIN "
+                + "IF NEW.product_id = " + productId + " THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'forced'; "
+                + "END IF; END");
         Response response;
         try {
             response = upload(admin, productId, webpBytes(4096), "nova.webp");
@@ -125,8 +129,8 @@ class ImageUploadAbuseTest extends AbuseTestSupport {
             rootSql("DROP TRIGGER IF EXISTS " + trigger);
         }
 
-        assertThat(response.status()).as("a troca deveria falhar; corpo: %s", response.body()).isNotEqualTo(200);
-        assertThat(imageUrl(productId)).as("URL no banco").isEqualTo(oldUrl);
+        assertThat(response.status()).as("o envio deveria falhar; corpo: %s", response.body()).isNotEqualTo(201);
+        assertThat(imageUrls(productId)).as("URLs no banco").containsExactly(oldUrl);
         // As duas metades da regra são conferidas e relatadas juntas
         assertSoftly(soft -> {
             soft.assertThat(fileOf(oldUrl)).as("a imagem antiga ainda existe").exists();
@@ -135,11 +139,82 @@ class ImageUploadAbuseTest extends AbuseTestSupport {
         });
     }
 
+    @Test
+    @DisplayName("Galeria: 12 imagens no máximo; a 13ª → 400 e nada é salvo")
+    void shouldRejectImage_whenGalleryIsFull() {
+        String admin = adminToken();
+        long productId = newProduct(admin);
+        for (int i = 0; i < 12; i++) {
+            assertThat(upload(admin, productId, webpBytes(256), "foto" + i + ".webp").status()).isEqualTo(201);
+        }
+        List<Path> before = storedFiles();
+
+        Response response = upload(admin, productId, webpBytes(256), "foto12.webp");
+
+        assertError(response, 400, "product.image-limit");
+        assertThat(imageUrls(productId)).hasSize(12);
+        assertThat(storedFiles()).as("arquivos na pasta").containsExactlyInAnyOrderElementsOf(before);
+    }
+
+    @Test
+    @DisplayName("Galeria: reordenar troca a capa do catálogo; lista incompleta, repetida ou com id alheio → 400")
+    void shouldReorderGallery_andRejectInvalidOrder() {
+        String admin = adminToken();
+        long productId = newProduct(admin);
+        long first = upload(admin, productId, webpBytes(256), "a.webp").id();
+        long second = upload(admin, productId, webpBytes(256), "b.webp").id();
+        long third = upload(admin, productId, webpBytes(256), "c.webp").id();
+        long otherProductImage = upload(admin, newProduct(admin), webpBytes(256), "d.webp").id();
+
+        for (String ids : List.of("[" + first + "," + second + "]", "[" + first + "," + first + "," + second + "]",
+                "[" + first + "," + second + "," + otherProductImage + "]")) {
+            assertError(call(HttpMethod.PUT, "/products/" + productId + "/images/order", admin,
+                    "{\"imageIds\":" + ids + "}"), 400, "product.image-order-invalid");
+        }
+
+        Response reordered = call(HttpMethod.PUT, "/products/" + productId + "/images/order", admin,
+                "{\"imageIds\":[" + third + "," + first + "," + second + "]}");
+        assertThat(reordered.status()).as("reordenar; corpo: %s", reordered.body()).isEqualTo(204);
+
+        Response product = call(HttpMethod.GET, "/products/" + productId, null, null);
+        List<Long> ids = new ArrayList<>();
+        product.json().path("images").forEach(image -> ids.add(image.path("id").asLong()));
+        assertThat(ids).containsExactly(third, first, second);
+
+        Response summary = call(HttpMethod.GET, "/products?summary&name=" + productName(productId), null, null);
+        assertThat(summary.json().path("content").get(0).path("coverImageUrl").asString())
+                .as("capa no catálogo").isEqualTo(imageUrls(productId).get(0));
+        assertThat(summary.json().path("page").path("totalElements").asLong()).as("sem repetir o produto").isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("Galeria: remover fecha o buraco nas posições e apaga o arquivo; imagem de outro produto → 404")
+    void shouldRemoveImage_andRenumber() {
+        String admin = adminToken();
+        long productId = newProduct(admin);
+        long first = upload(admin, productId, webpBytes(256), "a.webp").id();
+        upload(admin, productId, webpBytes(256), "b.webp");
+        long otherProduct = newProduct(admin);
+        long otherImage = upload(admin, otherProduct, webpBytes(256), "c.webp").id();
+        Path firstFile = fileOf(imageUrls(productId).get(0));
+
+        assertError(call(HttpMethod.DELETE, "/products/" + productId + "/images/" + otherImage, admin, null),
+                404, "resource.not-found");
+        assertThat(imageUrls(otherProduct)).as("imagem do outro produto continua").hasSize(1);
+
+        Response removed = call(HttpMethod.DELETE, "/products/" + productId + "/images/" + first, admin, null);
+
+        assertThat(removed.status()).as("remoção; corpo: %s", removed.body()).isEqualTo(204);
+        assertThat(jdbc.queryForList("SELECT position FROM product_image WHERE product_id = ?", Integer.class,
+                productId)).as("posições").containsExactly(0);
+        assertThat(firstFile).as("arquivo apagado").doesNotExist();
+    }
+
     // Apoio
 
     private long newProduct(String admin) {
         Response response = call(HttpMethod.POST, "/products", admin,
-                "{\"name\":\"Produto upload\",\"price\":1000.00,\"categoryIds\":[1]}");
+                "{\"name\":\"Upload " + UUID.randomUUID() + "\",\"price\":1000.00,\"categoryIds\":[1]}");
         assertThat(response.status()).as("produto: %s", response.body()).isEqualTo(201);
         return response.id();
     }
@@ -150,7 +225,7 @@ class ImageUploadAbuseTest extends AbuseTestSupport {
         partHeaders.setContentDispositionFormData("file", fileName);
         MultiValueMap<String, Object> form = new LinkedMultiValueMap<>();
         form.add("file", new HttpEntity<>(bytes, partHeaders));
-        return toResponse(client.post().uri("/products/" + productId + "/image")
+        return toResponse(client.post().uri("/products/" + productId + "/images")
                 .headers(headers -> headers.setBearerAuth(admin))
                 .contentType(MediaType.MULTIPART_FORM_DATA)
                 .body(form)
@@ -158,8 +233,14 @@ class ImageUploadAbuseTest extends AbuseTestSupport {
                 .returnResult(String.class));
     }
 
-    private String imageUrl(long productId) {
-        return jdbc.queryForObject("SELECT image_url FROM product WHERE id = ?", String.class, productId);
+    // URLs da galeria, na ordem de exibição (a primeira é a capa)
+    private List<String> imageUrls(long productId) {
+        return jdbc.queryForList("SELECT url FROM product_image WHERE product_id = ? ORDER BY position",
+                String.class, productId);
+    }
+
+    private String productName(long productId) {
+        return jdbc.queryForObject("SELECT name FROM product WHERE id = ?", String.class, productId);
     }
 
     private static Path fileOf(String url) {

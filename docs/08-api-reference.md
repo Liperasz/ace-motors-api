@@ -79,8 +79,9 @@ O `userMessage` vem em português, pronto para a tela; o `developerMessage` ajud
 | `GET` | `/products/{id}` | Buscar produto | Público | — |
 | `PUT` | `/products/{id}` | Atualizar produto | Administrador | `ROLE_REGISTER_PRODUCT` |
 | `DELETE` | `/products/{id}` | Excluir produto | Administrador | `ROLE_REMOVE_PRODUCT` |
-| `POST` | `/products/{id}/image` | Enviar ou trocar a imagem (WebP) | Administrador | `ROLE_REGISTER_PRODUCT` |
-| `DELETE` | `/products/{id}/image` | Remover a imagem | Administrador | `ROLE_REGISTER_PRODUCT` |
+| `POST` | `/products/{id}/images` | Acrescentar imagem à galeria (WebP) | Administrador | `ROLE_REGISTER_PRODUCT` |
+| `PUT` | `/products/{id}/images/order` | Reordenar a galeria | Administrador | `ROLE_REGISTER_PRODUCT` |
+| `DELETE` | `/products/{id}/images/{imageId}` | Remover imagem da galeria | Administrador | `ROLE_REGISTER_PRODUCT` |
 | `PUT` | `/products/{id}/status` | Mudar o status do produto | Administrador | `ROLE_REGISTER_PRODUCT` |
 | `GET` | `/products/{id}/status-history` | Histórico de status do produto | Administrador | `ROLE_REGISTER_PRODUCT` |
 | `GET` | `/products/{productId}/reviews` | Avaliações de um produto, com a média | Público | — |

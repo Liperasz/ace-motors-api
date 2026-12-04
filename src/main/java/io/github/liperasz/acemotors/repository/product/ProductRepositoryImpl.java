@@ -2,6 +2,7 @@ package io.github.liperasz.acemotors.repository.product;
 
 import io.github.liperasz.acemotors.dto.product.ProductSummary;
 import io.github.liperasz.acemotors.entity.Product;
+import io.github.liperasz.acemotors.entity.ProductImage;
 import io.github.liperasz.acemotors.enums.ProductStatus;
 import io.github.liperasz.acemotors.repository.filter.ProductFilter;
 import jakarta.persistence.EntityManager;
@@ -45,10 +46,14 @@ public class ProductRepositoryImpl implements ProductRepositoryQuery {
         CriteriaQuery<ProductSummary> criteria = builder.createQuery(ProductSummary.class);
         Root<Product> root = criteria.from(Product.class);
 
+        // Capa: só a imagem da posição 0 (left join, para o produto sem imagens continuar na lista)
+        Join<Product, ProductImage> cover = root.join("images", JoinType.LEFT);
+        cover.on(builder.equal(cover.get("position"), 0));
+
         // Monta o ProductSummary direto na consulta (select só das colunas necessárias)
         criteria.select(builder.construct(ProductSummary.class,
                 root.get("id"), root.get("name"), root.get("price"),
-                root.get("imageUrl"), root.get("status")));
+                cover.get("url"), root.get("status")));
         criteria.where(createRestrictions(filter, builder, root));
         criteria.orderBy(QueryUtils.toOrders(pageable.getSort(), root, builder));
 

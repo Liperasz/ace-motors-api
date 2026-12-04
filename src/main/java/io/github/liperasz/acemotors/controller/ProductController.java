@@ -3,6 +3,7 @@ package io.github.liperasz.acemotors.controller;
 import io.github.liperasz.acemotors.dto.product.*;
 import io.github.liperasz.acemotors.dto.review.ProductRating;
 import io.github.liperasz.acemotors.entity.Product;
+import io.github.liperasz.acemotors.entity.ProductImage;
 import io.github.liperasz.acemotors.event.ResourceCreatedEvent;
 import io.github.liperasz.acemotors.repository.filter.ProductFilter;
 import io.github.liperasz.acemotors.security.CurrentUser;
@@ -12,6 +13,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Size;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -113,20 +115,33 @@ public class ProductController {
         return productService.findStatusHistory(id, pageable).map(ProductStatusHistoryResponse::from);
     }
 
-    // Upload da imagem (multipart/form-data, campo "file", só WebP)
+    // Acrescenta uma imagem à galeria (multipart/form-data, campo "file", só WebP; "altText" opcional)
     @PreAuthorize("hasAuthority('ROLE_REGISTER_PRODUCT')")
-    @Operation(summary = "Enviar ou trocar a imagem (WebP)")
-    @PostMapping(path = "/{id}/image", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    public ProductResponse updateImage(@PathVariable Long id, @RequestParam MultipartFile file) {
-        return toResponse(productService.updateImage(id, file));
+    @Operation(summary = "Acrescentar imagem à galeria (WebP)")
+    @PostMapping(path = "/{id}/images", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<ProductImageResponse> addImage(@PathVariable Long id, @RequestParam MultipartFile file,
+                                                         @RequestParam(required = false) @Size(max = 150) String altText,
+                                                         HttpServletResponse response) {
+        ProductImage image = productService.addImage(id, file, altText);
+        publisher.publishEvent(new ResourceCreatedEvent(this, response, image.getId()));
+        return ResponseEntity.status(HttpStatus.CREATED).body(ProductImageResponse.from(image));
     }
 
     @PreAuthorize("hasAuthority('ROLE_REGISTER_PRODUCT')")
-    @Operation(summary = "Remover a imagem")
-    @DeleteMapping("/{id}/image")
+    @Operation(summary = "Remover imagem da galeria")
+    @DeleteMapping("/{id}/images/{imageId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void removeImage(@PathVariable Long id) {
-        productService.removeImage(id);
+    public void removeImage(@PathVariable Long id, @PathVariable Long imageId) {
+        productService.removeImage(id, imageId);
+    }
+
+    // A primeira imagem da lista vira a capa
+    @PreAuthorize("hasAuthority('ROLE_REGISTER_PRODUCT')")
+    @Operation(summary = "Reordenar a galeria")
+    @PutMapping("/{id}/images/order")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void reorderImages(@PathVariable Long id, @Valid @RequestBody ProductImageOrderRequest request) {
+        productService.reorderImages(id, request.imageIds());
     }
 
     // Produto com a média e a quantidade das avaliações

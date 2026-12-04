@@ -16,7 +16,7 @@ public record ProductResponse(
         String description,
         String longDescription,
         BigDecimal price,
-        String imageUrl,
+        List<ProductImageResponse> images,
         ProductStatus status,
         Integer stockQuantity,
         List<CategoryResponse> categories,
@@ -34,9 +34,10 @@ public record ProductResponse(
                 .toList();
 
         List<ProductSpecResponse> specs = product.getSpecs().stream().map(ProductSpecResponse::from).toList();
+        List<ProductImageResponse> images = product.getImages().stream().map(ProductImageResponse::from).toList();
 
         return new ProductResponse(product.getId(), product.getName(), product.getDescription(),
-                product.getLongDescription(), product.getPrice(), product.getImageUrl(), product.getStatus(),
+                product.getLongDescription(), product.getPrice(), images, product.getStatus(),
                 product.getStockQuantity(), categories, specs, rating.average(), rating.count(),
                 product.getCreatedAt(), product.getUpdatedAt());
     }

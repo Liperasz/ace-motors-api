@@ -10,7 +10,7 @@ public record CartItemResponse(
         Long id,
         Long productId,
         String productName,
-        String imageUrl,
+        String coverImageUrl,
         ProductStatus productStatus,
         BigDecimal unitPrice,
         Integer quantity,
@@ -22,7 +22,7 @@ public record CartItemResponse(
         // Preço atual do produto: no carrinho ele ainda pode mudar (só congela ao virar pedido)
         BigDecimal subtotal = product.getPrice().multiply(BigDecimal.valueOf(item.getQuantity()));
 
-        return new CartItemResponse(item.getId(), product.getId(), product.getName(), product.getImageUrl(),
+        return new CartItemResponse(item.getId(), product.getId(), product.getName(), product.getCoverImageUrl(),
                 product.getStatus(), product.getPrice(), item.getQuantity(), subtotal);
     }
 }

@@ -100,7 +100,6 @@ CREATE TABLE product (
     name        VARCHAR(255)   NOT NULL,
     description VARCHAR(255),
     price       DECIMAL(12, 2) NOT NULL,
-    image_url   VARCHAR(255),
     status      ENUM('ACTIVE', 'INACTIVE', 'OUT_OF_STOCK') NOT NULL,
     created_at  DATETIME(6)    NOT NULL,
     updated_at  DATETIME(6)    NOT NULL,
