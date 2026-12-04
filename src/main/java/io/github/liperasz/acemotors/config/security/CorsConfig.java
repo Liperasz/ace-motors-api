@@ -29,8 +29,10 @@ public class CorsConfig {
         configuration.setAllowedOrigins(origins);
         configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "OPTIONS"));
         configuration.setAllowedHeaders(List.of(HttpHeaders.AUTHORIZATION, HttpHeaders.CONTENT_TYPE, HttpHeaders.ACCEPT));
-        // O frontend precisa ler o Location para saber a URL do recurso criado
-        configuration.setExposedHeaders(List.of(HttpHeaders.LOCATION));
+        // O navegador esconde do JavaScript os cabeçalhos não expostos. O frontend lê o Location (URL do recurso
+        // criado), o Retry-After (quanto falta para tentar o login de novo) e o Content-Disposition (nome do PDF)
+        configuration.setExposedHeaders(List.of(HttpHeaders.LOCATION, HttpHeaders.RETRY_AFTER,
+                HttpHeaders.CONTENT_DISPOSITION));
         configuration.setAllowCredentials(true);
         // O navegador guarda a resposta do preflight por 1 hora, em vez de perguntar antes de cada requisição
         configuration.setMaxAge(3600L);

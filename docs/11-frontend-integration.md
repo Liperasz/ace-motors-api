@@ -37,6 +37,7 @@ Novidades:
 |---|---|
 | URL da API | `http://localhost:8080` (sem prefixo `/api`) |
 | Origem liberada no CORS | `http://localhost:4200` (`CORS_ALLOWED_ORIGINS` no `.env` da API; várias separadas por vírgula) |
+| Cabeçalhos legíveis pelo JavaScript | `Location`, `Retry-After` e `Content-Disposition` (expostos no CORS) |
 | Aplicação OAuth do frontend | `client_id = angular`, segredo = `OAUTH_ANGULAR_SECRET` do `.env` da API |
 | Usuários de exemplo | `admin@acemotors.com`, `ana@email.com`, `bruno@email.com` (senha `senha12345`) |
 | Tela de redefinição de senha | `<FRONTEND_URL>/reset-password?token=...` (o link do e-mail aponta para ela) |
