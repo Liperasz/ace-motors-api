@@ -1,14 +1,15 @@
 # CLAUDE.md
 
-Guia do projeto para o agente. Leia inteiro antes de mexer no código. Última revisão: 2026-12-03.
+Guia do projeto para o agente. Leia inteiro antes de mexer no código. Última revisão: 2026-12-04.
 
 ## 1. Projeto
 
 Backend Spring Boot do **Ace Motors**, e-commerce fictício de veículos de luxo da marca própria **Ace**: carros, motos, micromobilidade (patinetes e bicicletas elétricas), helicópteros, jatos executivos e embarcações. Os modelos não existem, mas são plausíveis (nada futurista), nunca de marcas reais (nada de BMW, Ferrari...: sempre "Ace <modelo>", com o modelo em inglês e criativo, como Ace Voltage R ou Ace Whirlwind H6; nunca em português), e as imagens dos produtos são geradas por IA. Trabalho final da disciplina de Desenvolvimento de Sistemas (UTFPR). Este repositório é **só a API REST**; o frontend Angular (`ace-motors-web`) fica em outro repositório.
 
 - Os três checkpoints da disciplina estão entregues: 1 (modelagem, Flyway), 2 (funcionalidades) e 3 (segurança). Hoje o trabalho é manutenção, ajustes pedidos pelo usuário e a integração com o frontend.
-- **Fora do repositório**, na pasta de cima (`projeto-final/`, sem git):
-  - `../docs/`: documentos de domínio em português, a fonte da verdade dos requisitos. `00` conceito, `01`–`03` requisitos (RF/RNF), `04` modelagem, `05` inventário das funcionalidades, `06` problemas e decisões, `07` registro da última execução da antiga checklist (478 verificações, todas passando), `08` guia de integração do frontend;
+- **Documento de análise** em `docs/` (português, a fonte da verdade dos requisitos): `01` visão geral, `02` requisitos (`RF-xx`, `RNF-xx`) e regras de negócio (`RN-xx`), `03` casos de uso, `04` modelagem e dicionário de dados, `05` diagramas de estados, `06` arquitetura, `07` segurança e permissões, `08` catálogo da API, `09` testes, `10` decisões e glossário, `11` guia de integração do frontend. Diagramas em Mermaid. **Mudou uma regra, um endpoint, uma tabela ou uma permissão: atualize o capítulo correspondente no mesmo commit.** O dicionário de dados (cap. 4) e o catálogo de endpoints (cap. 8) devem continuar batendo com o `information_schema` e com a `access-matrix.csv`.
+- **Coleção do Postman** em `postman/` (todos os endpoints; `postman/run-newman.sh` roda pelo Newman no Docker, com a API no ar). Endpoint novo: acrescente a requisição na pasta da área e rode a coleção.
+- **Fora do repositório**, na pasta de cima (`projeto-final/`, sem git): `docs/03-requisitos-web.md` (requisitos e paleta de cores do frontend, ainda não levados para o repositório web), `ideia.md` e `proposta-inicial.pdf`.
 - Projeto de referência do professor (Algamoney, Java 8 / Spring Boot 2): https://github.com/giuvane/tds-api. Serve para entender o **conceito** de cada aula, nunca para copiar: as versões são muito antigas.
 
 ## 2. Como trabalhar com o usuário
@@ -194,5 +195,5 @@ validation/        anotações de Bean Validation próprias (MaxBytes)
 
 ## 12. Pendências
 
-- Integração com o frontend: o guia está em `../docs/08-guia-de-integracao-frontend.md`; a seção 0 lista o que a auditoria mudou e o frontend precisa acompanhar.
-- Auditoria de 2026-12-01: regras R-01 a R-26 e achados S-01 a S-06 corrigidos (resumo em `../docs/06-problemas-e-pendencias.md`, seção 8). Limitações aceitas para uma instância só: limite de login e imagens ficam na memória e no disco da instância; o schema PostgreSQL de teste não acompanha as migrations V12+.
+- Integração com o frontend: o guia está em `docs/11-frontend-integration.md`; a seção 0 lista o que a API mudou e o frontend precisa acompanhar.
+- Auditoria de 2026-12-01: regras R-01 a R-26 e achados S-01 a S-06 corrigidos (resumo em `docs/10-decisions-and-glossary.md`, seção 10.3). Limitações aceitas para uma instância só: limite de login e imagens ficam na memória e no disco da instância; o schema PostgreSQL de teste não acompanha as migrations V12+.

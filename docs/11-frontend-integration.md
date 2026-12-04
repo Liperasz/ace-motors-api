@@ -1,0 +1,224 @@
+# 11. Guia de integração do frontend
+
+O que uma aplicação cliente (o frontend Angular `ace-motors-web` ou um app) precisa saber para conversar com a API, além do contrato de cada endpoint. O contrato completo (rotas, corpos, respostas e erros) é gerado pelo próprio código:
+
+- **Swagger UI:** `http://localhost:8080/swagger-ui.html` (dá para testar tudo pelo navegador; o botão *Authorize* faz o login);
+- **OpenAPI (JSON):** `http://localhost:8080/v3/api-docs` (serve para gerar os serviços e modelos TypeScript com ferramentas como o `openapi-generator`).
+
+A lista de endpoints com quem pode chamá-los está no [catálogo da API](08-api-reference.md).
+
+## 0. Mudanças que o frontend precisa acompanhar
+
+Mudanças da API (2026-12-01) que **quebram** o que o frontend fazia antes e que o `ace-motors-web` ainda precisa aplicar:
+
+| Antes | Agora |
+|---|---|
+| Botão "Já paguei" do PIX chamava `POST /me/payments/{id}/confirm` | Essa rota não existe mais (404). Quem confirma o PIX é o administrador: `POST /payments/{id}/confirm`. O cliente vê o PIX `PENDING` até lá e pode cancelá-lo |
+| `PUT /me` trocava o e-mail só com `name` e `email` | Para trocar o e-mail é preciso `currentPassword`; a troca encerra todas as sessões (faça logout). Trocar só o nome continua igual |
+| `POST /oauth/revoke` sem cabeçalho | O logout também exige `Authorization: Basic base64("angular:<segredo>")` |
+| Avaliação pública com `clientId` e nome completo | `GET /reviews/{id}` e `GET /products/{id}/reviews` não têm `clientId` nem `orderItemId`, e `clientName` sai como "Ana S." (o administrador logado vê o nome completo) |
+| `DELETE /reviews/{id}` sem corpo | A moderação exige o corpo `{"reason"}` |
+| `DELETE /administrators/{id}` excluía | Agora **desativa** (e `POST /administrators/{id}/reactivate` reativa); só o super administrador gerencia administradores |
+| `GET /products` trazia produtos `INACTIVE` para todos | Para quem não é administrador, `INACTIVE` não aparece (nem com `status=INACTIVE`) e o detalhe dá 404 |
+| Senha de até 100 caracteres | Mínimo de 8 caracteres e máximo de 72 **bytes** (letra acentuada conta 2) |
+
+Novidades:
+
+- **Prazo de pagamento:** o pedido tem 1 hora para ser pago; depois disso pagar dá `400` e o pedido é cancelado sozinho.
+- **Conferência de preço:** `POST /me/orders` aceita `expectedTotal` (o total mostrado na tela); se o preço mudou → `409` e nada é gravado.
+- **Devolução:** `POST /me/orders/{id}/return {"reason"}` até 7 dias depois da entrega → `RETURN_REQUESTED`; o administrador aprova (`RETURNED`, com estorno) ou recusa (volta a `DELIVERED`). O admin também pode cancelar um pedido `SHIPPED` (extravio).
+- **Estoque opcional:** produto pode ter `stockQuantity`; quantidade acima do estoque → `400`; outro pedido levou a última unidade antes do pagamento → `409`.
+- **Limites:** login travado por e-mail com espera crescente (`429` + `Retry-After`, a primeira de 60 s); simulação de cupom limitada por cliente (`429`).
+- **Erros:** `developerMessage` não traz mais detalhes internos; o `500` traz só um código para procurar no log.
+
+## 1. Ambiente
+
+| Item | Valor em desenvolvimento |
+|---|---|
+| URL da API | `http://localhost:8080` (sem prefixo `/api`) |
+| Origem liberada no CORS | `http://localhost:4200` (`CORS_ALLOWED_ORIGINS` no `.env` da API; várias separadas por vírgula) |
+| Aplicação OAuth do frontend | `client_id = angular`, segredo = `OAUTH_ANGULAR_SECRET` do `.env` da API |
+| Usuários de exemplo | `admin@acemotors.com`, `ana@email.com`, `bruno@email.com` (senha `senha12345`) |
+| Tela de redefinição de senha | `<FRONTEND_URL>/reset-password?token=...` (o link do e-mail aponta para ela) |
+
+Todas as datas saem em ISO 8601: instantes em UTC (`2026-11-30T21:58:08.688Z`) e datas de calendário como `2026-12-25`. Valores monetários são números com 2 casas (`890000.00`).
+
+## 2. Login, renovação e logout
+
+A API usa OAuth 2 (*password flow*) com JWT:
+
+- o **access token** (15 minutos) vem no corpo da resposta e vai no cabeçalho `Authorization: Bearer <token>` de cada requisição;
+- o **refresh token** (24 horas) vem num **cookie HttpOnly** (`refreshToken`, `Path=/oauth`). O JavaScript não consegue ler esse cookie, e isso é proposital: o navegador o manda sozinho para `/oauth/token` e `/oauth/revoke`.
+
+### 2.1 Login
+
+```http
+POST /oauth/token
+Authorization: Basic base64("angular:<segredo>")
+Content-Type: application/x-www-form-urlencoded
+
+grant_type=password&username=ana@email.com&password=senha12345
+```
+
+Resposta `200`:
+
+```json
+{ "access_token": "eyJ...", "token_type": "bearer", "expires_in": 900, "scope": "read write" }
+```
+
+E o cabeçalho `Set-Cookie: refreshToken=...; Path=/oauth; HttpOnly; SameSite=Strict`.
+
+**Importante:** as chamadas a `/oauth/token` e `/oauth/revoke` precisam de `withCredentials: true`, senão o navegador não grava nem envia o cookie.
+
+```ts
+login(email: string, password: string) {
+  const body = new HttpParams()
+    .set('grant_type', 'password')
+    .set('username', email)
+    .set('password', password);
+
+  return this.http.post<TokenResponse>(`${api}/oauth/token`, body, {
+    headers: { Authorization: 'Basic ' + btoa(`angular:${environment.clientSecret}`) },
+    withCredentials: true,
+  });
+}
+```
+
+Guarde o `access_token` **em memória** (um *service*), não no `localStorage`: um script injetado na página não conseguiria lê-lo.
+
+Depois do login, chame `GET /me` para saber quem é o usuário (`userType`: `CLIENT` ou `ADMINISTRATOR`) e qual área mostrar. O token também tem essas informações (`person_id`, `name`, `user_type`, `authorities`), se preferir decodificá-lo.
+
+### 2.2 Renovação (quando o access token vence)
+
+```http
+POST /oauth/token
+Authorization: Basic base64("angular:<segredo>")
+Content-Type: application/x-www-form-urlencoded
+
+grant_type=refresh_token
+```
+
+(com `withCredentials: true`; o refresh token vai no cookie). A resposta é igual à do login, com um access token novo e um **cookie novo**: cada refresh token só vale uma vez. Várias abas renovando ao mesmo tempo funcionam (o mesmo token é aceito por até 10 segundos depois de trocado); fora disso, um refresh token já usado faz a API encerrar todas as sessões da pessoa (sinal de cookie roubado).
+
+Também é a forma de "continuar logado" ao recarregar a página: ao abrir o app, tente a renovação; se der `200`, o usuário já está logado.
+
+Um *interceptor* resolve tudo:
+
+1. adiciona `Authorization: Bearer <token>` em toda requisição para a API (menos `/oauth/*`);
+2. se a resposta for **401**, tenta **uma** renovação e repete a requisição original;
+3. se a renovação falhar (`400`), limpa o estado e manda para a tela de login.
+
+### 2.3 Logout
+
+```http
+POST /oauth/revoke      (withCredentials: true)
+Authorization: Basic base64("angular:<segredo>")
+```
+
+Sempre `204` (ou `401` sem o Basic da aplicação). Revoga o refresh token e apaga o cookie. Descarte o access token da memória.
+
+### 2.4 Quando a sessão termina sozinha
+
+Trocar a senha, trocar o e-mail, redefinir a senha, ser bloqueado ou desativar a conta encerra **todas** as sessões. O access token que estiver em memória ainda funciona por até 15 minutos, mas a renovação seguinte falha: trate como logout.
+
+## 3. Quem pode o quê
+
+| Área | Rotas | Quem |
+|---|---|---|
+| Pública | `POST /oauth/*`, `POST /auth/register`, `POST /auth/password-recovery`, `POST /auth/password-reset`, `GET /products/**`, `GET /categories/**`, `GET /reviews/{id}`, `GET /uploads/**` | qualquer um |
+| Minha conta | `GET`/`PUT /me`, `PUT /me/password` | cliente ou administrador |
+| Área do cliente | `/me/...` (endereços, telefones, formas de pagamento, favoritos, carrinho, pedidos, pagamentos, avaliações, cupom) | cliente |
+| Administração | `/clients`, `/orders`, `/payments`, `/coupons`, `/administrators`, `/reports`, escrita em `/products` e `/categories`, `DELETE /reviews/{id}` | administrador |
+| Gerenciar administradores | `POST`/`PUT`/`DELETE /administrators/**` | só o super administrador (`GET /administrators/{id}` traz `superAdmin` e `status`) |
+
+- O cliente **nunca** manda o próprio id: tudo em `/me/...` usa o usuário do token. Recurso de outro cliente responde `404`.
+- **401** = sem login ou token vencido/inválido (tente renovar). **403** = logado, mas sem permissão (não adianta renovar); vem antes de o corpo ser validado.
+- A aplicação `mobile` só tem escopo `read`: consegue `GET`, e o resto dá `403`.
+
+## 4. Erros
+
+Todo erro vem como **lista**:
+
+```json
+[ { "userMessage": "Nome é obrigatório(a)", "developerMessage": "Campo inválido: name" } ]
+```
+
+- mostre `userMessage` ao usuário (já vem em português); `developerMessage` é para o console;
+- erro de validação (`400`) traz **um item por campo** inválido;
+- `409` = conflito (e-mail já cadastrado, nome de categoria repetido, item já avaliado, preço mudou no checkout, estoque esgotado no pagamento, disputa pelo mesmo registro: tente de novo).
+
+| Status | Quando |
+|---|---|
+| 400 | JSON inválido, campo inválido, regra de negócio (cupom expirado, cliente inativo, transição de status inválida...) |
+| 401 | sem login / token vencido; login com aplicação não autorizada |
+| 403 | sem permissão |
+| 404 | id inexistente ou recurso de outro cliente |
+| 409 | conflito |
+| 413 | arquivo de imagem acima de 5 MB |
+| 429 | muitas tentativas (login ou simulação de cupom); o cabeçalho `Retry-After` diz quantos segundos esperar |
+| 500 | erro inesperado (mensagem genérica e um código; o detalhe fica só no log da API) |
+| 503 | recuperação de senha indisponível (produção sem e-mail configurado) |
+
+## 5. Paginação e filtros
+
+Listas recebem `?page=0&size=20&sort=campo,asc` (pode repetir `sort`) e respondem:
+
+```json
+{ "content": [ ... ], "page": { "size": 20, "number": 0, "totalElements": 42, "totalPages": 3 } }
+```
+
+Filtros são parâmetros da URL (`GET /products?name=&minPrice=&maxPrice=&categoryId=&status=ACTIVE`). Datas de filtro no formato `yyyy-MM-dd`, no fuso de Brasília. Sem login (ou como cliente), a listagem nunca traz produtos `INACTIVE`; os `OUT_OF_STOCK` aparecem (mostre "Esgotado"). O administrador vê todos.
+
+`size` vai até 2000; `page` ou `sort` absurdos dão `400`. As avaliações de um produto só ordenam por `id`, `rating` e `createdAt`.
+
+## 6. Imagens de produto
+
+- **Envio (admin):** `POST /products/{id}/image`, `multipart/form-data`, campo `file`, só **WebP** até 5 MB. `DELETE /products/{id}/image` remove.
+- **Exibição:** o produto traz `imageUrl` (ex: `/uploads/products/<uuid>.webp`); monte `${api}${imageUrl}` no `<img>`. É um arquivo estático e público.
+
+## 7. Fluxos de tela que dependem de regras da API
+
+### Cadastro e conta
+- `POST /auth/register` → `201`; depois faça o login normalmente. E-mail já usado → `409`.
+- Senha: mínimo de 8 caracteres e no máximo 72 bytes (o erro vem por campo).
+- `PUT /me {"name", "email", "currentPassword"?}`: trocar o e-mail exige `currentPassword` (`400` sem ela ou com ela errada) e encerra as sessões: depois do `200`, faça logout e peça login com o e-mail novo. O e-mail antigo recebe um aviso.
+- `joao@` e `joão@` são contas diferentes; maiúsculas não importam.
+
+### Esqueci a senha
+1. Tela "Esqueci a senha" → `POST /auth/password-recovery {"email"}` → **sempre `204`** (mostre "Se o e-mail estiver cadastrado, você receberá um link").
+2. O e-mail leva para `<FRONTEND_URL>/reset-password?token=...`. A tela lê o `token` da URL e pede a senha nova.
+3. `POST /auth/password-reset {"token", "newPassword"}` → `204` → mande para o login. `400` = link inválido, vencido (30 minutos) ou já usado.
+
+### Desativar a conta (cliente)
+- `DELETE /me` → `204` (faça logout). `400` se houver pedido pago ou a caminho.
+- Durante 30 dias o login continua funcionando: `GET /me` traz `status: "INACTIVE"` e `deactivatedAt`. Mostre um aviso com o botão **Reativar** (`POST /me/reactivate`). Nesse período, compras dão `400`.
+- Depois do prazo, o login é recusado ("Conta encerrada").
+
+### Conta bloqueada
+- O login responde `400` "Conta bloqueada. Entre em contato com o atendimento".
+
+### Login com senhas erradas
+- 5 senhas erradas para o mesmo e-mail → `429` com `Retry-After` (60 s na primeira vez, dobrando a cada novo bloqueio). Mostre quanto tempo falta.
+
+### Carrinho e checkout
+- `POST /me/cart/items` responde `201` quando cria o item e `200` quando só soma a quantidade (máximo 99).
+- O carrinho mostra o preço **atual**; o pedido congela o preço no checkout.
+- `GET /me/coupons/validate?code=&subtotal=` simula o desconto sem usar o cupom (no máximo 20 por minuto; `subtotal` com até 2 casas).
+- `POST /me/orders {"addressId", "couponCode"?, "cartItemIds"?, "expectedTotal"?}` → `201` com `Location: /me/orders/{id}`. Mande em `expectedTotal` o total que o cliente confirmou: se o preço mudou, `409` com a mensagem para revisar o carrinho, e nada é gravado.
+- Produto com estoque: quantidade acima do estoque → `400`.
+
+### Pagamento (simulado)
+- Cartão: número válido (algoritmo de Luhn, ex: `4111 1111 1111 1111`) → `APPROVED` e o pedido vira `PAID`; inválido → `DECLINED` (ainda `201`: a tentativa fica registrada).
+- PIX: `PENDING` com um "copia e cola" fictício em `transactionCode`. Não há botão "Já paguei": o pedido fica aguardando até o administrador confirmar o recebimento (`POST /payments/{id}/confirm`, na área administrativa). O cliente pode cancelar o PIX (`POST /me/payments/{id}/cancel`) e pagar de outro jeito.
+- Prazo: o pedido tem **1 hora** para ser pago. Depois disso, pagar ou confirmar dá `400` e o pedido é cancelado sozinho (o cupom volta). Mostre o prazo na tela do pedido (`createdAt` + 1 h).
+- Outro pedido levou a última unidade antes do pagamento → `409`, nenhuma cobrança.
+- Cupom que cobre o valor inteiro: o pedido já nasce `PAID`.
+
+### Devolução e status do pedido
+- Status possíveis: `AWAITING_PAYMENT`, `PAID`, `SHIPPED`, `DELIVERED`, `CANCELLED`, `RETURN_REQUESTED`, `RETURNED`.
+- Cliente: `POST /me/orders/{id}/return {"reason"}` em pedido `DELIVERED`, até 7 dias da entrega → `RETURN_REQUESTED`. Fora disso, `400`.
+- Administrador (`PUT /orders/{id}/status`, `notes` obrigatório): `RETURN_REQUESTED` → `RETURNED` (estorno; o cupom não volta) ou → `DELIVERED` (recusa). Também cancela pedido `SHIPPED` (extravio), com estorno. Repetir o status atual → `400`.
+
+### Avaliação
+- Só para itens de pedido `DELIVERED`, uma por item. Cada item do pedido traz `reviewId` (nulo se ainda não avaliado) para decidir entre "Avaliar" e "Editar".
+- No catálogo, o autor aparece como "Ana S." e sem id. Avaliação removida pela moderação some do catálogo e da média; o cliente não consegue avaliar o mesmo item de novo (`409`).

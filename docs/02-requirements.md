@@ -175,7 +175,7 @@ Cada regra cita a mensagem de erro (`messages.properties`) que a API devolve qua
 | RN-28 | O carrinho é criado no primeiro acesso. Adicionar um produto que já está no carrinho soma a quantidade; cada item vai de 1 a 99 unidades. O carrinho mostra sempre o preço **atual**. | 400 `cart.quantity-limit` |
 | RN-29 | O código do cupom tem de 3 a 30 letras, números, `_` ou `-`, é guardado em maiúsculas e não muda depois de usado. | 409 `coupon.code-in-use`; 400 `coupon.code-locked` |
 | RN-30 | O cupom é percentual (até 100%) ou de valor fixo. A expiração não pode ser anterior ao início, e o limite de usos não pode ficar abaixo dos usos já feitos. | 400 `coupon.invalid-percentage`, `coupon.invalid-period`, `coupon.max-usage-below-current` |
-| RN-31 | Para valer, o cupom precisa estar ativo, dentro da validade (no fuso da loja) e com usos sobrando. O desconto fixo nunca passa do subtotal. Não há limite de usos por cliente nem valor mínimo. | 400 `coupon.inactive`, `coupon.not-started`, `coupon.expired`, `coupon.usage-exhausted` |
+| RN-31 | Para valer, o cupom precisa estar ativo, dentro da validade (no fuso da loja) e com usos sobrando. O desconto percentual é arredondado para centavos (metade para cima) e o desconto fixo nunca passa do subtotal. Não há limite de usos por cliente nem valor mínimo. | 400 `coupon.inactive`, `coupon.not-started`, `coupon.expired`, `coupon.usage-exhausted` |
 
 ### Pedido
 
@@ -218,3 +218,36 @@ Cada regra cita a mensagem de erro (`messages.properties`) que a API devolve qua
 | RN-51 | A venda conta no dia em que o pedido passou a `PAID`. O estorno (pedido pago cancelado ou devolvido) entra **negativo** no dia do estorno, sem mudar o período da venda. | |
 | RN-52 | O período padrão vai do dia 1 do mês até hoje, no máximo 366 dias, no fuso da loja. | 400 `report.invalid-period`, `report.period-too-long` |
 | RN-53 | Por dia: pedidos e total com desconto, líquidos de estornos. Por produto e por categoria: itens vendidos e valor sem desconto; um produto com várias categorias conta em cada uma. | |
+
+## 2.4 Correspondência com os códigos dos testes
+
+Os nomes dos testes automatizados (`@DisplayName`) citam as regras pelos códigos `R-xx`, definidos durante a auditoria de lógica e segurança. A tabela liga cada código às regras e requisitos deste capítulo.
+
+| Código nos testes | Assunto | Regras e requisitos |
+|---|---|---|
+| R-01 | Administrador desativado em vez de excluído | RN-18 |
+| R-02 | Ninguém desativa a si mesmo; último super administrador | RN-19 |
+| R-03 | Prazo de pagamento de 60 minutos | RN-37, RF-28 |
+| R-04 | PIX confirmado pelo administrador, cancelado pelo cliente | RN-45, RF-26, RF-37 |
+| R-05 | Pagamentos e cancelamentos simultâneos sem cobrança dupla | RN-43 a RN-45, RNF-19 |
+| R-06 | Estoque opcional, baixa no pagamento | RN-24, RN-25 |
+| R-07 | Conferência do total no checkout | RN-34 |
+| R-08 | Devolução e cancelamento de pedido enviado (extravio) | RN-38, RN-41 |
+| R-09 | Teto do valor do pedido | RN-35 |
+| R-11 | Troca de e-mail exige a senha e encerra as sessões | RN-03 |
+| R-12 | Anonimização de conta bloqueada há mais de 180 dias | RN-09 |
+| R-13 | Avaliação pública sem identificar o comprador | RN-48 |
+| R-14 | Moderação lógica de avaliações | RN-49 |
+| R-16 | Comentário apagado na anonimização | RN-10 |
+| R-17 | Bloqueio progressivo do login por e-mail e por IP | RN-13, RN-14 |
+| R-18 | Recuperação de senha em produção sem e-mail | RN-05 |
+| R-19 | Rotação do refresh token com tolerância para abas simultâneas | RN-15 |
+| R-20 | Produto inativo escondido do catálogo público | RN-22 |
+| R-21 | Venda no dia do pagamento e estorno negativo | RN-51 |
+| R-22 | Período máximo dos relatórios | RN-52 |
+| R-23 | Troca de imagem segura (arquivo segue a transação) | RN-26 |
+| R-24 | Instantes em UTC e dia de negócio no fuso da loja | RNF-24 |
+| R-25 | Testes contra MySQL 8.4 real | RNF-23 |
+| R-26 | Arredondamento do desconto percentual e limite do fixo | RN-31 |
+
+Os códigos R-10 e R-15 não têm testes: foram pontos analisados na auditoria que não mudaram o comportamento da API.
