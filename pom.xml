@@ -30,6 +30,8 @@
         <java.version>17</java.version>
         <!-- linha 3.1.x do springdoc: a que acompanha o Spring Boot 4.1 -->
         <springdoc.version>3.1.1</springdoc.version>
+        <!-- relatório de vendas em PDF -->
+        <jasperreports.version>7.0.3</jasperreports.version>
         <!-- tags de teste fora da execução padrão (-Dtest.excludedGroups= roda tudo) -->
         <test.excludedGroups>postgres</test.excludedGroups>
     </properties>
@@ -55,6 +57,28 @@
             <groupId>org.springdoc</groupId>
             <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
             <version>${springdoc.version}</version>
+        </dependency>
+        <!-- Relatório de vendas em PDF: o modelo .jrxml é compilado (jdt), preenchido e exportado (pdf);
+             as fontes DejaVu deixam o PDF igual em qualquer máquina, com acentos -->
+        <dependency>
+            <groupId>net.sf.jasperreports</groupId>
+            <artifactId>jasperreports</artifactId>
+            <version>${jasperreports.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>net.sf.jasperreports</groupId>
+            <artifactId>jasperreports-jdt</artifactId>
+            <version>${jasperreports.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>net.sf.jasperreports</groupId>
+            <artifactId>jasperreports-pdf</artifactId>
+            <version>${jasperreports.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>net.sf.jasperreports</groupId>
+            <artifactId>jasperreports-fonts</artifactId>
+            <version>${jasperreports.version}</version>
         </dependency>
         <!-- Envio de e-mail (recuperação de senha) -->
         <dependency>

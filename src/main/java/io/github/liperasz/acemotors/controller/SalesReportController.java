@@ -3,10 +3,15 @@ package io.github.liperasz.acemotors.controller;
 import io.github.liperasz.acemotors.dto.report.SalesByCategory;
 import io.github.liperasz.acemotors.dto.report.SalesByDay;
 import io.github.liperasz.acemotors.dto.report.SalesByProduct;
+import io.github.liperasz.acemotors.dto.report.SalesReportFile;
 import io.github.liperasz.acemotors.service.SalesReportService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -43,6 +48,21 @@ public class SalesReportController {
             @RequestParam(required = false) @DateTimeFormat(pattern = "yyyy-MM-dd") LocalDate from,
             @RequestParam(required = false) @DateTimeFormat(pattern = "yyyy-MM-dd") LocalDate to) {
         return reportService.byProduct(from, to);
+    }
+
+    // Download do relatório formatado: totais do período, vendas por categoria e por produto
+    @Operation(summary = "Relatório de vendas em PDF")
+    @GetMapping("/pdf")
+    public ResponseEntity<byte[]> pdf(
+            @RequestParam(required = false) @DateTimeFormat(pattern = "yyyy-MM-dd") LocalDate from,
+            @RequestParam(required = false) @DateTimeFormat(pattern = "yyyy-MM-dd") LocalDate to) {
+        SalesReportFile file = reportService.pdf(from, to);
+
+        return ResponseEntity.ok()
+                .contentType(MediaType.APPLICATION_PDF)
+                .header(HttpHeaders.CONTENT_DISPOSITION,
+                        ContentDisposition.attachment().filename(file.fileName()).build().toString())
+                .body(file.content());
     }
 
     @Operation(summary = "Vendas por categoria")

@@ -72,7 +72,7 @@ A coluna **Quem** usa os perfis do [capítulo 1](01-overview.md#15-atores): V (v
 | RF-35 | Listar pedidos com filtros (cliente, status, período) e consultar detalhe e histórico. | A | `GET /orders/**` |
 | RF-36 | Conduzir o pedido pelo fluxo de status (enviar, entregar, cancelar, aprovar ou recusar devolução). | A | `PUT /orders/{id}/status` |
 | RF-37 | Consultar pagamentos e o histórico de cada um; confirmar o recebimento de um PIX. | A | `/payments/**`, `GET /orders/{id}/payments` |
-| RF-38 | Ver relatórios de vendas por dia, por produto e por categoria, num período. | A | `/reports/sales/*` |
+| RF-38 | Ver relatórios de vendas por dia, por produto e por categoria, num período, e baixá-los num PDF formatado. | A | `/reports/sales/*` |
 | RF-39 | Cadastrar, listar, alterar, desativar e reativar administradores. | S (escrita), A (leitura) | `/administrators` |
 
 ## 2.2 Requisitos não funcionais

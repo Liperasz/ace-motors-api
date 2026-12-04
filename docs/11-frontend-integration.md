@@ -229,6 +229,10 @@ Cada produto tem uma **galeria** de até 12 imagens; a primeira (posição 0) é
 - Cliente: `POST /me/orders/{id}/return {"reason"}` em pedido `DELIVERED`, até 7 dias da entrega → `RETURN_REQUESTED`. Fora disso, `400`.
 - Administrador (`PUT /orders/{id}/status`, `notes` obrigatório): `RETURN_REQUESTED` → `RETURNED` (estorno; o cupom não volta) ou → `DELIVERED` (recusa). Também cancela pedido `SHIPPED` (extravio), com estorno. Repetir o status atual → `400`.
 
+### Relatórios (administrador)
+- `GET /reports/sales/by-day`, `/by-product` e `/by-category` (JSON) e `GET /reports/sales/pdf` (o mesmo período num PDF formatado: totais, vendas por categoria e por produto), todos com `from`/`to` opcionais (`yyyy-MM-dd`; padrão do dia 1 do mês até hoje; no máximo 366 dias).
+- O PDF vem como anexo: baixe com `responseType: 'blob'` e leia o nome do arquivo no `Content-Disposition` (`attachment; filename="sales-<from>-<to>.pdf"`, exposto no CORS). Se der erro, a resposta é JSON (`[{userMessage, developerMessage}]`) mesmo assim: converta o blob para texto para mostrar a mensagem.
+
 ### Avaliação
 - Só para itens de pedido `DELIVERED`, uma por item. Cada item do pedido traz `reviewId` (nulo se ainda não avaliado) para decidir entre "Avaliar" e "Editar".
 - No catálogo, o autor aparece como "Ana S." e sem id. Avaliação removida pela moderação some do catálogo e da média; o cliente não consegue avaliar o mesmo item de novo (`409`).

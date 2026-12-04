@@ -7163,6 +7163,56 @@
           }
         },
         {
+          "name": "Relatório de vendas em PDF",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Content-Type application/pdf\", () => pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/pdf\"));",
+                  "pm.test(\"Baixado como anexo sales-<from>-<to>.pdf\", () => pm.expect(pm.response.headers.get(\"Content-Disposition\")).to.match(/^attachment; filename=\"sales-\\d{4}-\\d{2}-\\d{2}-\\d{4}-\\d{2}-\\d{2}\\.pdf\"$/));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": {
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "reports",
+                "sales",
+                "pdf"
+              ],
+              "raw": "{{baseUrl}}/reports/sales/pdf?from={{today}}&to={{today}}",
+              "query": [
+                {
+                  "key": "from",
+                  "value": "{{today}}"
+                },
+                {
+                  "key": "to",
+                  "value": "{{today}}"
+                }
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Mesmas regras de período dos relatórios em JSON (`from`/`to` opcionais, padrão do dia 1 do mês até hoje, no máximo 366 dias). No Postman, use *Send and Download* para salvar o arquivo."
+          }
+        },
+        {
           "name": "Período maior que 366 dias → 400",
           "event": [
             {
@@ -7208,6 +7258,54 @@
                 }
               ],
               "raw": "{{baseUrl}}/reports/sales/by-day?from=2020-01-01&to={{today}}"
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "PDF com período longo → 400 em JSON",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Erro em JSON\", () => pm.expect(pm.response.json()[0]).to.have.property(\"userMessage\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": {
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "reports",
+                "sales",
+                "pdf"
+              ],
+              "raw": "{{baseUrl}}/reports/sales/pdf?from=2020-01-01&to={{today}}",
+              "query": [
+                {
+                  "key": "from",
+                  "value": "2020-01-01"
+                },
+                {
+                  "key": "to",
+                  "value": "{{today}}"
+                }
+              ]
             },
             "auth": {
               "type": "noauth"
