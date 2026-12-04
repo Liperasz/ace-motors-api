@@ -187,6 +187,7 @@ flowchart LR
 | Segurança | Spring Security + OAuth2 Resource Server + Nimbus JOSE | JWT HS256. |
 | Banco | MySQL 8.4 + Flyway | `flyway-mysql`. |
 | Documentação | springdoc-openapi 3.1 | Swagger UI em `/swagger-ui.html`. |
+| Relatório em PDF | JasperReports 7.0 | Modelo `src/main/resources/reports/sales.jrxml`, compilado na primeira chamada; fontes DejaVu embutidas. |
 | Testes | JUnit 5, Testcontainers, Spring Boot Test | MySQL 8.4 descartável por execução. |
 | Build | Maven Wrapper | Sem instalar o Maven. |
 | Sem | Lombok, MapStruct | Getters, setters e conversões explícitos, fáceis de ler e explicar. |

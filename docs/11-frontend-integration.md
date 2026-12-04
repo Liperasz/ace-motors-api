@@ -31,6 +31,25 @@ Novidades:
 - **Limites:** login travado por e-mail com espera crescente (`429` + `Retry-After`, a primeira de 60 s); simulação de cupom limitada por cliente (`429`).
 - **Erros:** `developerMessage` não traz mais detalhes internos; o `500` traz só um código para procurar no log.
 
+### 0.1 Pedidos do frontend atendidos (2026-12-04)
+
+Os pedidos de `ace-motors-web/docs/backend-changes/` (01 a 06) já estão na API. O que **quebra**:
+
+| Antes | Agora |
+|---|---|
+| Produto com `imageUrl` (uma imagem) | Detalhe com `images: [{id, url, altText, position}]`; resumo (`?summary`), favoritos e carrinho com `coverImageUrl` |
+| `POST`/`DELETE /products/{id}/image` | `POST /products/{id}/images` (acrescenta), `DELETE /products/{id}/images/{imageId}` e `PUT /products/{id}/images/order` (ver seção 6) |
+| `POST`/`PUT /categories` com `name` e `description` | `group` (`VEHICLE_TYPE` ou `TECHNOLOGY`) é obrigatório; `displayOrder` e `specTemplate` opcionais |
+
+Novidades:
+
+- **Categorias:** `group` e `displayOrder` na resposta; `GET /categories?group=VEHICLE_TYPE&sort=displayOrder`.
+- **Filtro combinado:** `GET /products?categoryId=5&categoryId=2` (o produto precisa ter todas).
+- **Ficha técnica:** `longDescription` e `specs` no produto; `GET /categories/{id}/spec-template` para o formulário.
+- **Linha do tempo do pedido:** `GET /me/orders/{id}/status-history`.
+- **Relatório em PDF:** `GET /reports/sales/pdf?from=&to=` (os mesmos `from`/`to` dos relatórios em JSON, não `start`/`end`).
+- **CORS:** o JavaScript lê `Retry-After` (contagem regressiva do login travado) e `Content-Disposition` (nome do PDF), além do `Location`.
+
 ## 1. Ambiente
 
 | Item | Valor em desenvolvimento |
