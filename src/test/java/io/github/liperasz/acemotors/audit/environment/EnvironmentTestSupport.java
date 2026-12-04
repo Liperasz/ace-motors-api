@@ -120,7 +120,7 @@ abstract class EnvironmentTestSupport extends AuditTestBase {
     // Catálogo, cupom e compra
 
     protected Response createCategory(String admin, String name) {
-        return call(HttpMethod.POST, "/categories", admin, "{\"name\":\"" + name + "\"}");
+        return call(HttpMethod.POST, "/categories", admin, "{\"name\":\"" + name + "\",\"group\":\"TECHNOLOGY\"}");
     }
 
     protected long newProduct(String admin, BigDecimal price) {

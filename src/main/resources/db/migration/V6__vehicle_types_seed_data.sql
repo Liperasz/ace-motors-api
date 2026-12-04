@@ -1,15 +1,15 @@
 -- ---------------------------------------------------------------------
 -- Dados de exemplo: os demais tipos de veículo, além dos carros da V4
 -- O "tipo de tecnologia" do catálogo também é uma categoria (Elétricos,
--- Combustão, Híbridos), filtrada pelo mesmo ?categoryId=
+-- Combustão, Híbridos, do grupo TECHNOLOGY), filtrada pelo mesmo ?categoryId=
 -- ---------------------------------------------------------------------
 
-INSERT INTO category (id, name, description) VALUES
-    (5, 'Motos',            'Superbikes e motocicletas de luxo'),
-    (6, 'Helicópteros',     'Helicópteros executivos e de uso pessoal'),
-    (7, 'Micromobilidade',  'Patinetes e bicicletas elétricas de alto desempenho'),
-    (8, 'Jatos executivos', 'Aviões a jato para viagens executivas'),
-    (9, 'Embarcações',      'Lanchas e iates');
+INSERT INTO category (id, name, description, category_group, display_order) VALUES
+    (5, 'Motos',            'Superbikes e motocicletas de luxo',                   'VEHICLE_TYPE', 2),
+    (6, 'Helicópteros',     'Helicópteros executivos e de uso pessoal',            'VEHICLE_TYPE', 4),
+    (7, 'Micromobilidade',  'Patinetes e bicicletas elétricas de alto desempenho', 'VEHICLE_TYPE', 6),
+    (8, 'Jatos executivos', 'Aviões a jato para viagens executivas',               'VEHICLE_TYPE', 5),
+    (9, 'Embarcações',      'Lanchas e iates',                                     'VEHICLE_TYPE', 3);
 
 INSERT INTO product (id, name, description, price, image_url, status, created_at, updated_at) VALUES
     (7,  'Ace Whirlwind H6', 'Helicóptero monomotor para até seis passageiros',           22000000.00, NULL, 'ACTIVE', NOW(6), NOW(6)),

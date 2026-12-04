@@ -94,7 +94,7 @@ abstract class DerivedReadTestSupport extends AuditTestBase {
 
     protected long newCategory(String admin) {
         return expectStatus(call(HttpMethod.POST, "/categories", admin,
-                "{\"name\":\"" + unique("Categoria") + "\"}"), 201, "categoria").id();
+                "{\"name\":\"" + unique("Categoria") + "\",\"group\":\"TECHNOLOGY\"}"), 201, "categoria").id();
     }
 
     // Produto novo com nome único; sem categoria informada, usa a categoria 1 do seed

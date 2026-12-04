@@ -15,6 +15,7 @@ import org.springframework.data.jpa.repository.query.QueryUtils;
 import org.springframework.util.StringUtils;
 
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
 
 // Pesquisa de produtos com Criteria API: só aplica os filtros que vierem preenchidos
@@ -81,10 +82,17 @@ public class ProductRepositoryImpl implements ProductRepositoryQuery {
             predicates.add(builder.notEqual(root.get("status"), ProductStatus.INACTIVE));
         }
 
-        // Produto pertence à categoria (join na tabela product_category)
+        // Produto pertence a todas as categorias informadas: um join na product_category para cada uma.
+        // Cada join casa uma linha só, então o produto não se repete e o total da página continua certo
         if (filter.getCategoryId() != null) {
-            Join<Product, ?> categories = root.join("categories");
-            predicates.add(builder.equal(categories.get("id"), filter.getCategoryId()));
+            for (Long categoryId : new LinkedHashSet<>(filter.getCategoryId())) {
+                // ?categoryId= vazio chega como null: não filtra por ele
+                if (categoryId == null) {
+                    continue;
+                }
+                Join<Product, ?> category = root.join("categories");
+                predicates.add(builder.equal(category.get("id"), categoryId));
+            }
         }
 
         return predicates.toArray(new Predicate[0]);
