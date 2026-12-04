@@ -2,6 +2,8 @@
 
 API REST do **Ace Motors**, o e-commerce da Ace, uma marca fictícia de veículos de luxo: carros, motos, patinetes e bicicletas elétricas, helicópteros, jatos executivos e embarcações. Este repositório é o backend: cadastro e login de clientes, catálogo, carrinho, checkout com cupons, pagamento simulado (cartão e PIX), avaliações, área administrativa e relatórios de vendas. O frontend em Angular (`ace-motors-web`) fica em um repositório separado e consome esta API.
 
+O **documento de análise** (requisitos, regras de negócio, casos de uso, modelagem, arquitetura, segurança e testes) está em [`docs/`](docs/README.md).
+
 
 ## Sumário
 
@@ -324,6 +326,8 @@ O script roda o [Newman](https://github.com/postmanlabs/newman) (executor de col
 
 ## Integração com o frontend
 
+O guia completo, com os fluxos de cada tela, está em [`docs/11-frontend-integration.md`](docs/11-frontend-integration.md). Resumo:
+
 - **Login:** `POST /oauth/token` com `Authorization: Basic base64(angular:<segredo>)` e o formulário `grant_type=password&username=<e-mail>&password=<senha>`. A resposta traz o `access_token` (guarde em memória, não no `localStorage`) e grava o refresh token em um cookie HttpOnly.
 - **Demais requisições:** cabeçalho `Authorization: Bearer <access_token>`. Depois do login, `GET /me` diz quem é o usuário (`userType`: `CLIENT` ou `ADMINISTRATOR`).
 - **Renovação:** ao receber 401, `POST /oauth/token` com `grant_type=refresh_token` (o cookie vai sozinho) e repita a requisição. Se a renovação falhar, volte para o login.
@@ -358,6 +362,7 @@ src/main/resources/
 └── messages.properties  mensagens de erro em português
 src/test/                testes automatizados (JUnit + Testcontainers)
 postman/                 coleção de testes dos endpoints (Postman/Newman)
+docs/                    documento de análise (requisitos, modelagem, arquitetura, segurança, testes)
 ```
 
 ## Publicação em produção

@@ -13,8 +13,16 @@ O documento acompanha o código: quando uma regra muda, o capítulo corresponden
 | 3 | [Casos de uso](03-use-cases.md) | Diagrama de casos de uso e descrição dos principais fluxos |
 | 4 | [Modelagem de dados](04-data-model.md) | Diagramas entidade-relacionamento, decisões de modelagem e dicionário de dados |
 | 5 | [Diagramas de estados](05-state-diagrams.md) | Ciclo de vida do pedido, do pagamento, da conta do cliente, do produto e do administrador |
+| 6 | [Arquitetura](06-architecture.md) | Camadas e pacotes, caminho de uma requisição, fluxos de autenticação e pagamento, configuração por ambiente e implantação |
+| 7 | [Segurança](07-security.md) | Autenticação, tokens, autorização em duas camadas, as 23 permissões, ameaças e proteções, LGPD |
+| 8 | [Catálogo da API](08-api-reference.md) | Convenções (erros, paginação, datas) e os 93 endpoints com quem pode chamá-los |
+| 9 | [Testes e qualidade](09-testing.md) | Suíte automatizada (1596 testes), coleção do Postman e resultados |
+| 10 | [Decisões, limitações e glossário](10-decisions-and-glossary.md) | Decisões de projeto com as alternativas descartadas, limitações aceitas, evolução e glossário |
+| 11 | [Guia de integração do frontend](11-frontend-integration.md) | Login e renovação no navegador, erros, paginação, imagens e as regras que afetam cada tela |
 
 Os diagramas estão escritos em [Mermaid](https://mermaid.js.org/): o GitHub e o IntelliJ os desenham a partir do texto.
+
+Como começar: quem avalia o projeto pode ler os capítulos 1, 2 e 6 para ter a visão geral; quem vai integrar com a API, os capítulos 8 e 11.
 
 ## Convenções
 
