@@ -17,6 +17,7 @@ import org.springframework.data.core.PropertyReferenceException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
+import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -218,7 +219,13 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
             body = List.of(new ApiError(message(key), developerMessage));
         }
 
-        return super.handleExceptionInternal(ex, body, headers, statusCode, request);
+        // O erro sai sempre em JSON, mesmo quando o cliente pediu outro formato (ex: Accept: application/pdf no
+        // relatório): com o tipo já definido, o Spring não tenta casar o corpo com o Accept (o que daria 500)
+        HttpHeaders jsonHeaders = new HttpHeaders();
+        jsonHeaders.putAll(headers);
+        jsonHeaders.setContentType(MediaType.APPLICATION_JSON);
+
+        return super.handleExceptionInternal(ex, body, jsonHeaders, statusCode, request);
     }
 
     private ApiError toApiError(FieldError fieldError) {

@@ -182,6 +182,7 @@ O `userMessage` vem em português, pronto para a tela; o `developerMessage` ajud
 | Método | Caminho | Descrição | Quem | Permissão |
 |---|---|---|---|---|
 | `GET` | `/reports/sales/by-category` | Vendas por categoria | Administrador | `ROLE_VIEW_REPORTS` |
+| `GET` | `/reports/sales/pdf` | Relatório de vendas em PDF (anexo) | Administrador | `ROLE_VIEW_REPORTS` |
 | `GET` | `/reports/sales/by-day` | Vendas por dia | Administrador | `ROLE_VIEW_REPORTS` |
 | `GET` | `/reports/sales/by-product` | Vendas por produto | Administrador | `ROLE_VIEW_REPORTS` |
 

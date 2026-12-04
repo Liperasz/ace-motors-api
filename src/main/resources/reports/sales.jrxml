@@ -1,0 +1,87 @@
+<!-- Relatório de vendas de um período (GET /reports/sales/pdf). Cada linha traz a seção (por categoria ou por produto),
+     o nome, os itens vendidos e o valor; os totais do período chegam como parâmetros -->
+<jasperReport name="sales" pageWidth="595" pageHeight="842" columnWidth="515" leftMargin="40" rightMargin="40" topMargin="40" bottomMargin="40" whenNoDataType="AllSectionsNoDetail" uuid="6f0d3c1e-7a51-4c8a-9a41-2d6a5b8f1c01">
+	<style name="Base" default="true" fontName="DejaVu Sans" fontSize="9.0"/>
+	<style name="Bold" fontName="DejaVu Sans" fontSize="9.0" bold="true"/>
+	<parameter name="PERIOD" class="java.lang.String"/>
+	<parameter name="ISSUED_AT" class="java.lang.String"/>
+	<parameter name="ORDERS" class="java.lang.Long"/>
+	<parameter name="NET_TOTAL" class="java.math.BigDecimal"/>
+	<field name="section" class="java.lang.String"/>
+	<field name="name" class="java.lang.String"/>
+	<field name="quantity" class="java.lang.Long"/>
+	<field name="total" class="java.math.BigDecimal"/>
+	<group name="Section" keepTogether="true">
+		<expression><![CDATA[$F{section}]]></expression>
+		<groupHeader>
+			<band height="44">
+				<element kind="textField" uuid="a1b2c3d4-0001-4000-8000-000000000001" x="0" y="8" width="515" height="18" fontSize="12.0" style="Bold">
+					<expression><![CDATA[$F{section}]]></expression>
+				</element>
+				<element kind="staticText" uuid="a1b2c3d4-0002-4000-8000-000000000002" mode="Opaque" x="0" y="28" width="335" height="16" forecolor="#FFFFFF" backcolor="#1F1F1F" vTextAlign="Middle" style="Bold">
+					<text><![CDATA[Nome]]></text>
+					<box leftPadding="6"/>
+				</element>
+				<element kind="staticText" uuid="a1b2c3d4-0003-4000-8000-000000000003" mode="Opaque" x="335" y="28" width="60" height="16" forecolor="#FFFFFF" backcolor="#1F1F1F" hTextAlign="Right" vTextAlign="Middle" style="Bold">
+					<text><![CDATA[Itens]]></text>
+					<box rightPadding="6"/>
+				</element>
+				<element kind="staticText" uuid="a1b2c3d4-0004-4000-8000-000000000004" mode="Opaque" x="395" y="28" width="120" height="16" forecolor="#FFFFFF" backcolor="#1F1F1F" hTextAlign="Right" vTextAlign="Middle" style="Bold">
+					<text><![CDATA[Valor (R$)]]></text>
+					<box rightPadding="6"/>
+				</element>
+			</band>
+		</groupHeader>
+	</group>
+	<title height="96">
+		<element kind="staticText" uuid="a1b2c3d4-0005-4000-8000-000000000005" x="0" y="0" width="515" height="26" fontSize="18.0" style="Bold">
+			<text><![CDATA[Ace Motors - Relatório de vendas]]></text>
+		</element>
+		<element kind="textField" uuid="a1b2c3d4-0006-4000-8000-000000000006" x="0" y="28" width="515" height="16" fontSize="10.0">
+			<expression><![CDATA["Período: " + $P{PERIOD}]]></expression>
+		</element>
+		<element kind="textField" uuid="a1b2c3d4-0007-4000-8000-000000000007" x="0" y="44" width="515" height="14" forecolor="#666666">
+			<expression><![CDATA["Emitido em " + $P{ISSUED_AT}]]></expression>
+		</element>
+		<element kind="line" uuid="a1b2c3d4-0008-4000-8000-000000000008" x="0" y="64" width="515" height="1"/>
+		<element kind="textField" uuid="a1b2c3d4-0009-4000-8000-000000000009" x="0" y="72" width="200" height="18" fontSize="11.0" style="Bold">
+			<expression><![CDATA["Pedidos: " + $P{ORDERS}]]></expression>
+		</element>
+		<element kind="textField" uuid="a1b2c3d4-0010-4000-8000-000000000010" x="200" y="72" width="315" height="18" fontSize="11.0" hTextAlign="Right" style="Bold">
+			<expression><![CDATA["Total líquido: R$ " + new java.text.DecimalFormat("#,##0.00", java.text.DecimalFormatSymbols.getInstance($P{REPORT_LOCALE})).format($P{NET_TOTAL})]]></expression>
+		</element>
+	</title>
+	<detail>
+		<band height="16">
+			<element kind="textField" uuid="a1b2c3d4-0011-4000-8000-000000000011" x="0" y="0" width="335" height="16" textAdjust="StretchHeight" vTextAlign="Middle">
+				<expression><![CDATA[$F{name}]]></expression>
+				<box leftPadding="6">
+					<bottomPen lineWidth="0.5" lineColor="#CCCCCC"/>
+				</box>
+			</element>
+			<element kind="textField" uuid="a1b2c3d4-0012-4000-8000-000000000012" x="335" y="0" width="60" height="16" hTextAlign="Right" vTextAlign="Middle">
+				<expression><![CDATA[$F{quantity}]]></expression>
+				<box rightPadding="6">
+					<bottomPen lineWidth="0.5" lineColor="#CCCCCC"/>
+				</box>
+			</element>
+			<element kind="textField" uuid="a1b2c3d4-0013-4000-8000-000000000013" x="395" y="0" width="120" height="16" pattern="#,##0.00" hTextAlign="Right" vTextAlign="Middle">
+				<expression><![CDATA[$F{total}]]></expression>
+				<box rightPadding="6">
+					<bottomPen lineWidth="0.5" lineColor="#CCCCCC"/>
+				</box>
+			</element>
+		</band>
+	</detail>
+	<pageFooter height="24">
+		<element kind="textField" uuid="a1b2c3d4-0014-4000-8000-000000000014" x="0" y="8" width="515" height="14" forecolor="#666666" hTextAlign="Right">
+			<expression><![CDATA["Página " + $V{PAGE_NUMBER}]]></expression>
+		</element>
+	</pageFooter>
+	<summary height="30">
+		<element kind="staticText" uuid="a1b2c3d4-0015-4000-8000-000000000015" x="0" y="8" width="515" height="16">
+			<printWhenExpression><![CDATA[$V{REPORT_COUNT} == 0]]></printWhenExpression>
+			<text><![CDATA[Nenhuma venda no período.]]></text>
+		</element>
+	</summary>
+</jasperReport>

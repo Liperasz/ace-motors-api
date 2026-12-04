@@ -111,6 +111,7 @@ DELETE;/coupons/{id};;ADMIN;ROLE_REMOVE_COUPON
 GET;/reports/sales/by-day;;ADMIN;ROLE_VIEW_REPORTS
 GET;/reports/sales/by-product;;ADMIN;ROLE_VIEW_REPORTS
 GET;/reports/sales/by-category;;ADMIN;ROLE_VIEW_REPORTS
+GET;/reports/sales/pdf;;ADMIN;ROLE_VIEW_REPORTS
 GET;/administrators;;ADMIN;ROLE_SEARCH_ADMINISTRATOR
 GET;/administrators/{id};;ADMIN;ROLE_SEARCH_ADMINISTRATOR
 POST;/administrators;;ADMIN;ROLE_REGISTER_ADMINISTRATOR

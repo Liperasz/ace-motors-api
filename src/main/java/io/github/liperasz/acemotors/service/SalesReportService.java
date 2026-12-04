@@ -3,34 +3,63 @@ package io.github.liperasz.acemotors.service;
 import io.github.liperasz.acemotors.dto.report.SalesByCategory;
 import io.github.liperasz.acemotors.dto.report.SalesByDay;
 import io.github.liperasz.acemotors.dto.report.SalesByProduct;
+import io.github.liperasz.acemotors.dto.report.SalesReportFile;
 import io.github.liperasz.acemotors.repository.report.OrderEvent;
 import io.github.liperasz.acemotors.repository.report.SalesReportRepository;
 import io.github.liperasz.acemotors.service.exception.BusinessException;
+import net.sf.jasperreports.engine.JRException;
+import net.sf.jasperreports.engine.JRParameter;
+import net.sf.jasperreports.engine.JasperCompileManager;
+import net.sf.jasperreports.engine.JasperExportManager;
+import net.sf.jasperreports.engine.JasperFillManager;
+import net.sf.jasperreports.engine.JasperPrint;
+import net.sf.jasperreports.engine.JasperReport;
+import net.sf.jasperreports.engine.data.JRMapCollectionDataSource;
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.stereotype.Service;
 
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.UncheckedIOException;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.time.ZonedDateTime;
+import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.TreeMap;
 import java.util.function.Function;
 
 // Relatórios de vendas. Período padrão: do dia 1 do mês atual até hoje, no máximo 366 dias.
 // A venda conta no dia da aprovação do pagamento; o estorno entra com valor negativo no dia em que aconteceu.
-// Os dias são os do fuso de negócio (app.business-zone), não os do servidor
+// Os dias são os do fuso de negócio (app.business-zone), não os do servidor. Também sai em PDF (JasperReports)
 @Service
 public class SalesReportService {
 
     private static final long MAX_PERIOD_DAYS = 366;
 
+    private static final String PDF_TEMPLATE = "reports/sales.jrxml";
+
+    private static final Locale BRAZIL = Locale.forLanguageTag("pt-BR");
+
+    private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("dd/MM/yyyy");
+
+    private static final DateTimeFormatter DATE_TIME = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
+
     private final SalesReportRepository reportRepository;
 
     private final ZoneId businessZone;
+
+    // Modelo do PDF compilado na primeira vez que alguém pede o relatório (compilar leva alguns segundos)
+    private volatile JasperReport pdfTemplate;
 
     public SalesReportService (SalesReportRepository reportRepository, ZoneId businessZone) {
         this.reportRepository = reportRepository;
@@ -77,6 +106,58 @@ public class SalesReportService {
                 SalesByCategory::categoryId,
                 (sale, quantity, total) -> new SalesByCategory(sale.categoryId(), sale.categoryName(), quantity, total),
                 SalesByCategory::quantity, SalesByCategory::total);
+    }
+
+    // O mesmo período dos relatórios em JSON, num PDF: totais (do relatório por dia), vendas por categoria e por produto
+    public SalesReportFile pdf(LocalDate from, LocalDate to) {
+        LocalDate start = startDate(from);
+        LocalDate end = endDate(to);
+        validatePeriod(start, end);
+
+        List<SalesByDay> days = byDay(start, end);
+        long orders = days.stream().mapToLong(SalesByDay::orders).sum();
+        BigDecimal netTotal = days.stream().map(SalesByDay::total).reduce(BigDecimal.ZERO, BigDecimal::add);
+
+        // Cada linha do PDF diz a seção a que pertence; o modelo agrupa pelas seções, na ordem da lista
+        List<Map<String, ?>> rows = new ArrayList<>();
+        byCategory(start, end).forEach(row ->
+                rows.add(pdfRow("Vendas por categoria", row.categoryName(), row.quantity(), row.total())));
+        byProduct(start, end).forEach(row ->
+                rows.add(pdfRow("Vendas por produto", row.productName(), row.quantity(), row.total())));
+
+        Map<String, Object> parameters = new HashMap<>();
+        parameters.put("PERIOD", start.format(DATE) + " a " + end.format(DATE));
+        parameters.put("ISSUED_AT", ZonedDateTime.now(businessZone).format(DATE_TIME));
+        parameters.put("ORDERS", orders);
+        parameters.put("NET_TOTAL", netTotal);
+        parameters.put(JRParameter.REPORT_LOCALE, BRAZIL);
+
+        try {
+            JasperPrint print = JasperFillManager.fillReport(pdfTemplate(), parameters,
+                    new JRMapCollectionDataSource(rows));
+            return new SalesReportFile("sales-" + start + "-" + end + ".pdf", JasperExportManager.exportReportToPdf(print));
+        } catch (JRException e) {
+            throw new IllegalStateException("Falha ao gerar o relatório de vendas em PDF", e);
+        }
+    }
+
+    private static Map<String, ?> pdfRow(String section, String name, Long quantity, BigDecimal total) {
+        return Map.of("section", section, "name", name, "quantity", quantity, "total", total);
+    }
+
+    private JasperReport pdfTemplate() throws JRException {
+        JasperReport template = pdfTemplate;
+
+        if (template == null) {
+            try (InputStream jrxml = new ClassPathResource(PDF_TEMPLATE).getInputStream()) {
+                template = JasperCompileManager.compileReport(jrxml);
+            } catch (IOException e) {
+                throw new UncheckedIOException("Modelo do relatório não encontrado: " + PDF_TEMPLATE, e);
+            }
+            pdfTemplate = template;
+        }
+
+        return template;
     }
 
     // Soma cada venda (sign = 1) ou estorno (sign = -1) no dia em que aconteceu
