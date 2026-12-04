@@ -80,5 +80,11 @@ public class CategoryService {
         category.setDescription(request.description());
         category.setCategoryGroup(request.group());
         category.setDisplayOrder(request.displayOrder());
+
+        // O modelo enviado substitui o anterior
+        category.getSpecTemplate().clear();
+        if (request.specTemplate() != null) {
+            request.specTemplate().forEach(label -> category.getSpecTemplate().add(label.trim()));
+        }
     }
 }

@@ -3,6 +3,8 @@ package io.github.liperasz.acemotors.entity;
 import io.github.liperasz.acemotors.enums.CategoryGroup;
 import jakarta.persistence.*;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Set;
 
 @Entity
@@ -24,6 +26,13 @@ public class Category {
 
     // Ordem de exibição dentro do grupo (ex: a faixa de tipos de veículo da página inicial)
     private Integer displayOrder;
+
+    // Rótulos de costume das especificações desta categoria (ex: Carros -> Potência, 0-100 km/h...)
+    @ElementCollection
+    @CollectionTable(name = "category_spec_template", joinColumns = @JoinColumn(name = "category_id"))
+    @OrderColumn(name = "position")
+    @Column(name = "label", nullable = false, length = 60)
+    private List<String> specTemplate = new ArrayList<>();
 
     @ManyToMany(mappedBy = "categories")
     private Set<Product> products;
@@ -78,5 +87,13 @@ public class Category {
 
     public void setProducts(Set<Product> products) {
         this.products = products;
+    }
+
+    public List<String> getSpecTemplate() {
+        return specTemplate;
+    }
+
+    public void setSpecTemplate(List<String> specTemplate) {
+        this.specTemplate = specTemplate;
     }
 }

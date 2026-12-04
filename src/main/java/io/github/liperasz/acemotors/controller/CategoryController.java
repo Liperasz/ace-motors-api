@@ -18,6 +18,8 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.List;
+
 @Tag(name = "Catálogo - Categorias", description = "Leitura pública; escrita do administrador")
 @RestController
 @RequestMapping("/categories")
@@ -44,6 +46,13 @@ public class CategoryController {
     @GetMapping("/{id}")
     public CategoryResponse findById(@PathVariable Long id) {
         return CategoryResponse.from(categoryService.findById(id));
+    }
+
+    // Rótulos de costume das especificações, para o formulário de produto já começar com eles
+    @Operation(summary = "Modelo de especificações da categoria")
+    @GetMapping("/{id}/spec-template")
+    public List<String> findSpecTemplate(@PathVariable Long id) {
+        return List.copyOf(categoryService.findById(id).getSpecTemplate());
     }
 
     // 201 Created + header Location (adicionado pelo ResourceCreatedListener)

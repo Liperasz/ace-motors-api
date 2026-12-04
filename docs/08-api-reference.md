@@ -71,6 +71,7 @@ O `userMessage` vem em português, pronto para a tela; o `developerMessage` ajud
 | `GET` | `/categories` | Listar categorias (todas ou de um grupo: `?group=VEHICLE_TYPE`) | Público | — |
 | `POST` | `/categories` | Cadastrar categoria | Administrador | `ROLE_REGISTER_CATEGORY` |
 | `GET` | `/categories/{id}` | Buscar categoria | Público | — |
+| `GET` | `/categories/{id}/spec-template` | Modelo de especificações da categoria | Público | — |
 | `PUT` | `/categories/{id}` | Atualizar categoria | Administrador | `ROLE_REGISTER_CATEGORY` |
 | `DELETE` | `/categories/{id}` | Excluir categoria | Administrador | `ROLE_REMOVE_CATEGORY` |
 | `GET` | `/products` | Listar produtos com filtros (`?summary` para o formato resumido) | Público | — |

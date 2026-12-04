@@ -2,7 +2,7 @@
 -- Dados de DEMONSTRAÇÃO da Ace Motors (não fazem parte do schema).
 -- Só são aplicados com DEMO_DATA=true no .env (pasta db/demo, acrescentada pelo DemoDataConfig).
 --
--- O que traz: 10 clientes (um bloqueado, um com a conta anonimizada), 4 veículos (produtos 15 a 18) e 3 cupons a mais,
+-- O que traz: 10 clientes (um bloqueado, um com a conta anonimizada), 4 veículos (produtos 15 a 18, com ficha técnica) e 3 cupons a mais,
 -- endereços, telefones, cartões salvos, favoritos e cerca de 40 pedidos dos últimos 4 meses, com pagamentos,
 -- históricos de status e avaliações. As datas são relativas ao momento em que o script roda, então o
 -- relatório do mês atual sempre aparece preenchido. Todos os clientes usam a senha senha12345.
@@ -27,6 +27,37 @@ INSERT IGNORE INTO product_category (product_id, category_id) VALUES
     (17, 2),
     (18, 6),
     (18, 3);
+
+INSERT IGNORE INTO product_spec (product_id, position, label, value) VALUES
+    (15, 0, 'Potência', '680 cv'),
+    (15, 1, 'Torque', '1.075 Nm'),
+    (15, 2, '0-100 km/h', '4,2 s'),
+    (15, 3, 'Velocidade máxima', '250 km/h (limitada)'),
+    (15, 4, 'Autonomia', '560 km'),
+    (15, 5, 'Lugares', '4'),
+    (16, 0, 'Potência', '220 cv'),
+    (16, 1, '0-100 km/h', '2,8 s'),
+    (16, 2, 'Velocidade máxima', '306 km/h'),
+    (16, 3, 'Motor', '4 cilindros em linha de 999 cc'),
+    (16, 4, 'Peso', '192 kg em ordem de marcha'),
+    (17, 0, 'Potência', 'Motor central de 90 Nm'),
+    (17, 1, 'Velocidade máxima', '25 km/h com assistência'),
+    (17, 2, 'Autonomia', '160 km'),
+    (17, 3, 'Peso', '21,5 kg'),
+    (17, 4, 'Recarga', '0 a 100% em 5 h'),
+    (18, 0, 'Velocidade de cruzeiro', '230 km/h'),
+    (18, 1, 'Alcance', '650 km'),
+    (18, 2, 'Teto de serviço', '4.270 m'),
+    (18, 3, 'Passageiros', '4'),
+    (18, 4, 'Motorização', '1 turbina de 300 shp');
+
+UPDATE product SET long_description = CASE id
+    WHEN 15 THEN 'O Ace Majesty é o cupê elétrico de quatro lugares para quem prefere chegar em silêncio. Portas de abertura invertida, teto estrelado e um rodar tão suave que a única pista da velocidade é o painel.'
+    WHEN 16 THEN 'A Ace Razor RR é a versão de homologação da superbike de corrida: asas de carbono, rodas forjadas e eletrônica de pista. Feita para baixar tempos de volta, mas com placa e farol.'
+    WHEN 17 THEN 'A Ace Summit E é a bicicleta elétrica de trilha com quadro de carbono, motor central silencioso e bateria integrada ao tubo. Sobe como uma bicicleta leve e desce como uma moto de enduro.'
+    WHEN 18 THEN 'O Ace Whirlwind H4 é o helicóptero de quatro lugares para uso pessoal: fácil de pilotar, econômico e com uma cabine panorâmica que transforma o deslocamento em passeio.'
+END
+WHERE id BETWEEN 15 AND 18 AND long_description IS NULL;
 
 INSERT IGNORE INTO product_status_history (id, product_id, changed_by_id, previous_status, new_status, update_notes, update_time) VALUES
     (9001, 4, 1, 'ACTIVE', 'OUT_OF_STOCK', 'Lote de produção esgotado', NOW(6) - INTERVAL 57600 MINUTE),

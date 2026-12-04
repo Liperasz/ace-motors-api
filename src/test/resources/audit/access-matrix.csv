@@ -29,6 +29,7 @@ DELETE;/products/{id}/image;;ADMIN;ROLE_REGISTER_PRODUCT
 DELETE;/products/{id};;ADMIN;ROLE_REMOVE_PRODUCT
 GET;/categories;;PUBLIC;
 GET;/categories/{id};;PUBLIC;
+GET;/categories/{id}/spec-template;;PUBLIC;
 POST;/categories;;ADMIN;ROLE_REGISTER_CATEGORY
 PUT;/categories/{id};;ADMIN;ROLE_REGISTER_CATEGORY
 DELETE;/categories/{id};;ADMIN;ROLE_REMOVE_CATEGORY
