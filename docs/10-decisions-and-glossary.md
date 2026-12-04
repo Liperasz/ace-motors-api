@@ -57,8 +57,11 @@ O desenvolvimento seguiu quatro etapas, cada passo numa branch própria, com a s
 | **Checkout** | Finalização da compra: transforma itens do carrinho num pedido. |
 | **CORS** | Regra do navegador que só deixa um site chamar a API se a API autorizar a origem dele. |
 | **DTO** | Objeto que define o formato de entrada ou saída de um endpoint, separado da entidade do banco. |
+| **Ficha técnica** | Lista ordenada de especificações do produto (rótulo e valor), diferente para cada tipo de veículo. |
+| **Galeria** | Imagens de um produto em ordem; a primeira é a capa mostrada no catálogo. |
 | **Estorno** | Devolução simulada do valor de um pagamento aprovado (status `REFUNDED`). |
 | **Flyway** | Ferramenta que aplica as migrations do banco em ordem de versão e registra o que já foi aplicado. |
+| **JasperReports** | Biblioteca que preenche um modelo (`.jrxml`) com dados e gera o relatório em PDF. |
 | **JWT** | *JSON Web Token*: token assinado que carrega informações (claims) sobre o usuário. |
 | **Luhn** | Algoritmo de dígito verificador usado nos números de cartão; aqui decide se o pagamento simulado é aprovado. |
 | **Migration** | Script SQL versionado que cria ou altera o schema do banco. |

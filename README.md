@@ -30,6 +30,7 @@ O **documento de análise** (requisitos, regras de negócio, casos de uso, model
 | Segurança | Spring Security, OAuth 2 (password flow), JWT HS256 (Nimbus), BCrypt |
 | Banco | MySQL 8.4, migrations com Flyway |
 | Documentação | OpenAPI 3 + Swagger UI (springdoc) |
+| Relatórios | JSON e PDF (JasperReports) |
 | E-mail | Spring Mail (SMTP, ex: Gmail) |
 | Build e execução | Maven Wrapper, Docker e Docker Compose |
 | Testes | JUnit 5, Testcontainers (MySQL 8.4 descartável), coleção do Postman executada pelo Newman |
