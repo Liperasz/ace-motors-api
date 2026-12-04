@@ -7,6 +7,7 @@ import io.github.liperasz.acemotors.entity.Category;
 import io.github.liperasz.acemotors.entity.OrderItem;
 import io.github.liperasz.acemotors.entity.Orders;
 import io.github.liperasz.acemotors.entity.Product;
+import io.github.liperasz.acemotors.entity.ProductSpec;
 import io.github.liperasz.acemotors.entity.ProductStatusHistory;
 import io.github.liperasz.acemotors.enums.ProductStatus;
 import io.github.liperasz.acemotors.repository.CategoryRepository;
@@ -239,6 +240,7 @@ public class ProductService {
     private void copyToEntity(ProductRequest request, Product product) {
         product.setName(request.name());
         product.setDescription(request.description());
+        product.setLongDescription(request.longDescription());
         product.setPrice(request.price());
         product.setStockQuantity(request.stockQuantity());
 
@@ -249,5 +251,12 @@ public class ProductService {
                     "Uma ou mais categorias não existem: " + request.categoryIds());
         }
         product.setCategories(new HashSet<>(categories));
+
+        // A ficha enviada substitui a anterior, na ordem da lista
+        product.getSpecs().clear();
+        if (request.specs() != null) {
+            request.specs().forEach(spec ->
+                    product.getSpecs().add(new ProductSpec(spec.label().trim(), spec.value().trim())));
+        }
     }
 }

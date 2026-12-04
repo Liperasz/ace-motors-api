@@ -14,11 +14,13 @@ public record ProductResponse(
         Long id,
         String name,
         String description,
+        String longDescription,
         BigDecimal price,
         String imageUrl,
         ProductStatus status,
         Integer stockQuantity,
         List<CategoryResponse> categories,
+        List<ProductSpecResponse> specs,
         Double averageRating,
         Long reviewCount,
         Instant createdAt,
@@ -31,9 +33,11 @@ public record ProductResponse(
                 .sorted(Comparator.comparing(CategoryResponse::name))
                 .toList();
 
+        List<ProductSpecResponse> specs = product.getSpecs().stream().map(ProductSpecResponse::from).toList();
+
         return new ProductResponse(product.getId(), product.getName(), product.getDescription(),
-                product.getPrice(), product.getImageUrl(), product.getStatus(), product.getStockQuantity(), categories,
-                rating.average(), rating.count(),
+                product.getLongDescription(), product.getPrice(), product.getImageUrl(), product.getStatus(),
+                product.getStockQuantity(), categories, specs, rating.average(), rating.count(),
                 product.getCreatedAt(), product.getUpdatedAt());
     }
 }

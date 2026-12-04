@@ -5,7 +5,9 @@ import io.github.liperasz.acemotors.service.exception.ResourceNotFoundException;
 import io.github.liperasz.acemotors.service.exception.TooManyRequestsException;
 import org.hibernate.exception.ConstraintViolationException;
 import org.springframework.context.MessageSource;
+import org.springframework.context.MessageSourceResolvable;
 import org.springframework.context.i18n.LocaleContextHolder;
+import org.springframework.context.support.DefaultMessageSourceResolvable;
 import org.springframework.core.NestedExceptionUtils;
 import org.springframework.dao.ConcurrencyFailureException;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -220,8 +222,26 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     }
 
     private ApiError toApiError(FieldError fieldError) {
-        String userMessage = messageSource.getMessage(fieldError, LocaleContextHolder.getLocale());
+        String userMessage = messageSource.getMessage(withSimpleFieldName(fieldError), LocaleContextHolder.getLocale());
         return new ApiError(userMessage, "Campo inválido: " + fieldError.getField());
+    }
+
+    // Campo dentro de uma lista (specs[0].label, specTemplate[2]): o nome em português é o do último trecho,
+    // sem o índice, para a mensagem dizer "Rótulo" e não "specs[0].label"
+    private FieldError withSimpleFieldName(FieldError error) {
+        String field = error.getField();
+        String simple = field.substring(field.lastIndexOf('.') + 1).replaceAll("\\[\\d*]$", "");
+        Object[] arguments = error.getArguments();
+
+        if (simple.equals(field) || arguments == null || arguments.length == 0
+                || !(arguments[0] instanceof MessageSourceResolvable)) {
+            return error;
+        }
+
+        Object[] renamed = arguments.clone();
+        renamed[0] = new DefaultMessageSourceResolvable(new String[]{simple}, simple);
+        return new FieldError(error.getObjectName(), field, error.getRejectedValue(), error.isBindingFailure(),
+                error.getCodes(), renamed, error.getDefaultMessage());
     }
 
     // JSON malformado, campo desconhecido ou valor de tipo errado, sem o texto interno do Jackson

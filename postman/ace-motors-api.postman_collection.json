@@ -837,7 +837,8 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
-                  "pm.test(\"Corpo traz id, name, price, status, categories, averageRating, reviewCount\", () => pm.expect(pm.response.json()).to.include.keys(\"id\", \"name\", \"price\", \"status\", \"categories\", \"averageRating\", \"reviewCount\"));"
+                  "pm.test(\"Corpo traz id, name, price, status, categories, averageRating, reviewCount\", () => pm.expect(pm.response.json()).to.include.keys(\"id\", \"name\", \"price\", \"status\", \"categories\", \"averageRating\", \"reviewCount\"));",
+                  "pm.test(\"Traz a ficha técnica e a descrição longa\", () => { pm.expect(pm.response.json().specs).to.be.an(\"array\").that.is.not.empty; pm.expect(pm.response.json().longDescription).to.be.a(\"string\"); });"
                 ]
               }
             }
@@ -1093,6 +1094,39 @@
           }
         },
         {
+          "name": "Modelo de especificações dos carros",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Começa por Potência\", () => pm.expect(pm.response.json()[0]).to.eql(\"Potência\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "categories",
+                "1",
+                "spec-template"
+              ],
+              "raw": "{{baseUrl}}/categories/1/spec-template"
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
           "name": "Avaliações de um produto",
           "event": [
             {
@@ -1179,7 +1213,40 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"Categoria Teste {{run}}\",\n  \"description\": \"Criada pela coleção de testes\",\n  \"group\": \"TECHNOLOGY\",\n  \"displayOrder\": 9\n}"
+              "raw": "{\n  \"name\": \"Categoria Teste {{run}}\",\n  \"description\": \"Criada pela coleção de testes\",\n  \"group\": \"TECHNOLOGY\",\n  \"displayOrder\": 9,\n  \"specTemplate\": [\"Potência\", \"Autonomia\"]\n}"
+            }
+          }
+        },
+        {
+          "name": "Modelo de especificações da categoria nova",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Rótulos na ordem enviada\", () => pm.expect(pm.response.json()).to.eql([\"Potência\", \"Autonomia\"]));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "categories",
+                "{{categoryId}}",
+                "spec-template"
+              ],
+              "raw": "{{baseUrl}}/categories/{{categoryId}}/spec-template"
+            },
+            "auth": {
+              "type": "noauth"
             }
           }
         },
@@ -1319,7 +1386,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"Ace Coastline T {{run}}\",\n  \"description\": \"Sedã elétrico de teste\",\n  \"price\": 350000.0,\n  \"categoryIds\": [\n    1,\n    2,\n    {{categoryId}}\n  ],\n  \"stockQuantity\": 10\n}"
+              "raw": "{\n  \"name\": \"Ace Coastline T {{run}}\",\n  \"description\": \"Sedã elétrico de teste\",\n  \"price\": 350000.0,\n  \"categoryIds\": [\n    1,\n    2,\n    {{categoryId}}\n  ],\n  \"stockQuantity\": 10,\n  \"longDescription\": \"Texto editorial da página do veículo.\",\n  \"specs\": [\n    {\"label\": \"Potência\", \"value\": \"1.250 cv\"},\n    {\"label\": \"0-100 km/h\", \"value\": \"2,0 s\"}\n  ]\n}"
             }
           }
         },
@@ -1505,7 +1572,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"Ace Coastline T {{run}}\",\n  \"description\": \"Descrição editada\",\n  \"price\": 360000.0,\n  \"categoryIds\": [\n    1,\n    2,\n    {{categoryId}}\n  ],\n  \"stockQuantity\": 10\n}"
+              "raw": "{\n  \"name\": \"Ace Coastline T {{run}}\",\n  \"description\": \"Descrição editada\",\n  \"price\": 360000.0,\n  \"categoryIds\": [\n    1,\n    2,\n    {{categoryId}}\n  ],\n  \"stockQuantity\": 10,\n  \"longDescription\": \"Texto editorial da página do veículo.\",\n  \"specs\": [\n    {\"label\": \"Potência\", \"value\": \"1.250 cv\"},\n    {\"label\": \"0-100 km/h\", \"value\": \"2,0 s\"}\n  ]\n}"
             }
           }
         },

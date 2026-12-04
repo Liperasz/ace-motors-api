@@ -18,8 +18,8 @@ INSERT INTO product (id, name, description, price, image_url, status, created_at
     (10, 'Ace Altitude 300', 'Jato executivo leve para até dez passageiros',              60000000.00, NULL, 'ACTIVE', NOW(6), NOW(6)),
     (11, 'Ace Wavecrest E8', 'Lancha elétrica com hidrofólios, que navega acima da água',  2200000.00, NULL, 'ACTIVE', NOW(6), NOW(6)),
     (12, 'Ace Oceanic 80',   'Iate de 80 pés com quatro suítes e flybridge',              45000000.00, NULL, 'ACTIVE', NOW(6), NOW(6)),
-    (13, 'Ace Altitude 600', 'Jato executivo de médio porte para voos intercontinentais', 95000000.00, NULL, 'ACTIVE', NOW(6), NOW(6)),
-    (14, 'Ace Razor E',      'Moto elétrica esportiva com 200 km de autonomia',             180000.00, NULL, 'ACTIVE', NOW(6), NOW(6));
+    (13, 'Ace Altitude 600', 'Jato executivo de longo alcance para voos intercontinentais', 95000000.00, NULL, 'ACTIVE', NOW(6), NOW(6)),
+    (14, 'Ace Razor E',      'Moto elétrica esportiva com 300 km de autonomia',             180000.00, NULL, 'ACTIVE', NOW(6), NOW(6));
 
 INSERT INTO product_category (product_id, category_id) VALUES
     (7, 6),  (7, 3),

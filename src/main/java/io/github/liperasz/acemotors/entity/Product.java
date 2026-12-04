@@ -2,12 +2,15 @@ package io.github.liperasz.acemotors.entity;
 
 import io.github.liperasz.acemotors.enums.ProductStatus;
 import jakarta.persistence.*;
+import org.hibernate.annotations.BatchSize;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.DynamicUpdate;
 import org.hibernate.annotations.UpdateTimestamp;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Set;
 
 // DynamicUpdate: salvar o produto grava só as colunas alteradas, então mudar o status não sobrescreve
@@ -24,6 +27,10 @@ public class Product {
     private String name;
 
     private String description;
+
+    // Texto editorial da página do veículo (a description é a frase curta)
+    @Column(length = 5000)
+    private String longDescription;
 
     @Column(nullable = false)
     private BigDecimal price;
@@ -53,6 +60,14 @@ public class Product {
     )
     private Set<Category> categories;
 
+    // Ficha técnica: a posição na lista é a ordem de exibição. BatchSize: na listagem, as fichas dos produtos
+    // da página vêm em poucas consultas, não em uma por produto
+    @ElementCollection
+    @CollectionTable(name = "product_spec", joinColumns = @JoinColumn(name = "product_id"))
+    @OrderColumn(name = "position")
+    @BatchSize(size = 50)
+    private List<ProductSpec> specs = new ArrayList<>();
+
     public Product () {
 
     }
@@ -79,6 +94,14 @@ public class Product {
 
     public void setDescription(String description) {
         this.description = description;
+    }
+
+    public String getLongDescription() {
+        return longDescription;
+    }
+
+    public void setLongDescription(String longDescription) {
+        this.longDescription = longDescription;
     }
 
     public BigDecimal getPrice() {
@@ -135,5 +158,13 @@ public class Product {
 
     public void setCategories(Set<Category> categories) {
         this.categories = categories;
+    }
+
+    public List<ProductSpec> getSpecs() {
+        return specs;
+    }
+
+    public void setSpecs(List<ProductSpec> specs) {
+        this.specs = specs;
     }
 }

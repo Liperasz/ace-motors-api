@@ -92,6 +92,8 @@ erDiagram
 erDiagram
     product ||--o{ product_category : "pertence a"
     category ||--o{ product_category : "agrupa"
+    product ||--o{ product_spec : "tem na ficha"
+    category ||--o{ category_spec_template : "sugere rótulos"
     product ||--o{ product_status_history : "muda de status"
     administrator |o--o{ product_status_history : "registra"
     client ||--o{ favorite : "favorita"
@@ -117,6 +119,17 @@ erDiagram
     product_category {
         bigint product_id PK, FK
         bigint category_id PK, FK
+    }
+    product_spec {
+        bigint product_id PK, FK
+        int position PK
+        varchar label
+        varchar value
+    }
+    category_spec_template {
+        bigint category_id PK, FK
+        int position PK
+        varchar label
     }
     product_status_history {
         bigint id PK
@@ -409,7 +422,8 @@ Veículos à venda.
 |---|---|---|---|---|
 | `id` | bigint | sim | PK | Identificador. |
 | `name` | varchar(255) | sim |  | Nome do modelo (ex.: Ace Voltage R). |
-| `description` | varchar(255) | não |  | Descrição. |
+| `description` | varchar(255) | não |  | Descrição curta (uma frase). |
+| `long_description` | varchar(5000) | não |  | Texto editorial da página do veículo. |
 | `price` | decimal(12,2) | sim |  | Preço atual (até 8 dígitos inteiros). |
 | `image_url` | varchar(255) | não |  | URL da imagem WebP (`/uploads/products/<uuid>.webp`); o arquivo fica em disco. |
 | `status` | enum | sim |  | `ACTIVE`, `INACTIVE` (fora do catálogo público) ou `OUT_OF_STOCK`. |
@@ -425,6 +439,27 @@ Ligação muitos-para-muitos entre produto e categoria.
 |---|---|---|---|---|
 | `product_id` | bigint | sim | PK, FK → `product` | Produto. |
 | `category_id` | bigint | sim | PK, FK → `category` | Categoria. |
+
+#### `product_spec`
+
+Ficha técnica do produto: lista ordenada de rótulo e valor (as especificações mudam conforme o tipo de veículo). O `PUT` do produto substitui a lista inteira.
+
+| Coluna | Tipo | Obrigatória | Chave | Descrição |
+|---|---|---|---|---|
+| `product_id` | bigint | sim | PK, FK → `product` | Produto. |
+| `position` | int | sim | PK | Ordem de exibição (0, 1, 2...). |
+| `label` | varchar(60) | sim |  | Rótulo (ex.: Potência). |
+| `value` | varchar(100) | sim |  | Valor (ex.: 2.150 cv). |
+
+#### `category_spec_template`
+
+Rótulos de costume das especificações de uma categoria, para o formulário de produto já começar com eles.
+
+| Coluna | Tipo | Obrigatória | Chave | Descrição |
+|---|---|---|---|---|
+| `category_id` | bigint | sim | PK, FK → `category` | Categoria. |
+| `position` | int | sim | PK | Ordem do rótulo. |
+| `label` | varchar(60) | sim |  | Rótulo (ex.: 0-100 km/h). |
 
 #### `product_status_history`
 

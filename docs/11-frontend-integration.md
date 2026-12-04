@@ -179,6 +179,10 @@ Filtros são parâmetros da URL (`GET /products?name=&minPrice=&maxPrice=&catego
 
 ## 7. Fluxos de tela que dependem de regras da API
 
+### Página do veículo
+- O detalhe (`GET /products/{id}`) traz `description` (a frase curta), `longDescription` (o texto editorial, pode ser nulo) e `specs`: `[{label, value}]` já na ordem de exibição (ex.: `Potência` / `2.150 cv`). Cada tipo de veículo tem rótulos diferentes; não fixe colunas.
+- Formulário do administrador: `GET /categories/{id}/spec-template` devolve os rótulos de costume do tipo escolhido (`["Potência", "Torque", ...]`) para começar a ficha. O `POST`/`PUT /products` recebe `longDescription` (até 5.000 caracteres) e `specs` (até 30 linhas; rótulo até 60, valor até 100); o `PUT` substitui a ficha inteira. A categoria recebe o modelo em `specTemplate`.
+
 ### Cadastro e conta
 - `POST /auth/register` → `201`; depois faça o login normalmente. E-mail já usado → `409`.
 - Senha: mínimo de 8 caracteres e no máximo 72 bytes (o erro vem por campo).
