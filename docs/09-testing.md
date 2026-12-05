@@ -17,7 +17,7 @@ A API é testada de duas formas complementares: uma **suíte automatizada** que 
 
 | Família (`audit/...`) | Testes | O que verifica |
 |---|---|---|
-| `access` | 998 | Acesso: a matriz de cada endpoint com visitante, cliente, administrador, super administrador e aplicação `mobile` (401, 403 ou permitido, e o 403 antes da validação do corpo); dono do recurso; conta bloqueada ou desativada; regras de privilégio e ciclo do administrador; validade dos tokens e rotação do refresh token. A matriz vem de `src/test/resources/audit/access-matrix.csv`, e o `AccessMatrixCoverageTest` falha se um endpoint do código não tiver linha (ou vice-versa). |
+| `access` | 1003 | Acesso: a matriz de cada endpoint com visitante, cliente, administrador, super administrador e aplicação `mobile` (401, 403 ou permitido, e o 403 antes da validação do corpo); dono do recurso; conta bloqueada ou desativada; regras de privilégio e ciclo do administrador; validade dos tokens e rotação do refresh token. A matriz vem de `src/test/resources/audit/access-matrix.csv`, e o `AccessMatrixCoverageTest` falha se um endpoint do código não tiver linha (ou vice-versa). |
 | `abuse` | 175 | Limites e abuso: força bruta no login e bloqueio de IP, recuperação de senha (inclusive em produção sem e-mail), limite por IP na confirmação do e-mail, simulação de cupom, paginação e ordenação absurdas, uploads inválidos, pedido de valor zero. |
 | `money` | 129 | Dinheiro: cálculo do pedido conferido contra um cálculo de referência com muitas combinações de itens e cupons, limites de valor e centavos, preço congelado, conferência do total no checkout. |
 | `state` | 114 | Máquinas de estado: todas as transições permitidas e proibidas de pedido, pagamento, cliente e produto; devolução; mesmo status e transições disputadas. |
@@ -27,7 +27,7 @@ A API é testada de duas formas complementares: uma **suíte automatizada** que 
 | `derived` | 42 | Valores calculados: relatórios por dia, produto e categoria (data da venda, estornos, período) e média e contagem das avaliações. |
 | `environment` | 31 | Ambiente: fuso da JVM diferente do fuso da loja, unicidade do e-mail com maiúsculas e acentos, várias instâncias, conferências de produção. |
 | Infraestrutura | 5 | A aplicação sobe e o ambiente de testes funciona. |
-| **Total** | **1713** | **Última execução: 1713 passando, 0 falhas** (cerca de 5 minutos). |
+| **Total** | **1718** | **Última execução: 1718 passando, 0 falhas** (cerca de 5 minutos). |
 
 Os testes marcados com a tag `postgres` (portabilidade para PostgreSQL) ficam fora da execução padrão.
 

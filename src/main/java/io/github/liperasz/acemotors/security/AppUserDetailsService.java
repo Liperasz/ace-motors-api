@@ -7,6 +7,7 @@ import io.github.liperasz.acemotors.enums.AdministratorStatus;
 import io.github.liperasz.acemotors.enums.ClientStatus;
 import io.github.liperasz.acemotors.repository.PersonRepository;
 import io.github.liperasz.acemotors.service.PersonService;
+import org.hibernate.Hibernate;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetails;
@@ -56,7 +57,10 @@ public class AppUserDetailsService implements UserDetailsService {
 
     // Situação da conta: cliente bloqueado não entra; cliente que desativou a conta entra só dentro do prazo
     // (para poder reativar); depois do prazo ou já anonimizado, a conta está encerrada
-    private AppUser toAppUser(Person person) {
+    private AppUser toAppUser(Person loaded) {
+        // Na renovação, o refresh token já carregou a pessoa como proxy LAZY de Person, e o findById devolve esse
+        // mesmo proxy, que não é instanceof Administrator nem Client: sem o unproxy o admin voltaria como cliente
+        Person person = Hibernate.unproxy(loaded, Person.class);
         boolean enabled = true;
         boolean locked = false;
 
