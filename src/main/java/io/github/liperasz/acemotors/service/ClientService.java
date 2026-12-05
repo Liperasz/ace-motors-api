@@ -13,6 +13,7 @@ import io.github.liperasz.acemotors.repository.filter.ClientFilter;
 import io.github.liperasz.acemotors.security.SessionService;
 import io.github.liperasz.acemotors.service.exception.BusinessException;
 import io.github.liperasz.acemotors.service.exception.ResourceNotFoundException;
+import io.github.liperasz.acemotors.util.PageableUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.data.domain.Page;
@@ -159,6 +160,6 @@ public class ClientService {
 
     public Page<ClientStatusHistory> findStatusHistory(Long id, Pageable pageable) {
         findById(id);
-        return historyRepository.findByClientIdOrderByUpdateTimeDescIdDesc(id, pageable);
+        return historyRepository.findByClientIdOrderByUpdateTimeDescIdDesc(id, PageableUtils.fixedOrder(pageable));
     }
 }

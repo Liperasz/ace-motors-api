@@ -15,6 +15,7 @@ import io.github.liperasz.acemotors.repository.SavedPaymentMethodRepository;
 import io.github.liperasz.acemotors.service.exception.BusinessException;
 import io.github.liperasz.acemotors.service.exception.ResourceNotFoundException;
 import io.github.liperasz.acemotors.util.CardUtils;
+import io.github.liperasz.acemotors.util.PageableUtils;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -57,13 +58,13 @@ public class PaymentService {
 
     public Page<Payment> findByOrder(Long orderId, Pageable pageable) {
         orderService.findById(orderId);
-        return paymentRepository.findByOrderIdOrderByCreatedAtDescIdDesc(orderId, pageable);
+        return paymentRepository.findByOrderIdOrderByCreatedAtDescIdDesc(orderId, PageableUtils.fixedOrder(pageable));
     }
 
     // Visão do cliente: pedido ou pagamento de outro cliente responde como se não existisse (404)
     public Page<Payment> findByClientOrder(Long clientId, Long orderId, Pageable pageable) {
         orderService.findByClient(clientId, orderId);
-        return paymentRepository.findByOrderIdOrderByCreatedAtDescIdDesc(orderId, pageable);
+        return paymentRepository.findByOrderIdOrderByCreatedAtDescIdDesc(orderId, PageableUtils.fixedOrder(pageable));
     }
 
     public Payment findByClient(Long clientId, Long id) {
@@ -73,7 +74,7 @@ public class PaymentService {
 
     public Page<PaymentStatusHistory> findStatusHistory(Long id, Pageable pageable) {
         findById(id);
-        return historyRepository.findByPaymentIdOrderByUpdateTimeDescIdDesc(id, pageable);
+        return historyRepository.findByPaymentIdOrderByUpdateTimeDescIdDesc(id, PageableUtils.fixedOrder(pageable));
     }
 
     // Cria uma tentativa de pagamento para o pedido.

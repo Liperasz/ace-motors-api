@@ -14,7 +14,7 @@ O contrato completo (corpos, respostas, parâmetros e exemplos) é gerado pelo p
 | Criação | `201 Created` com o recurso no corpo e o cabeçalho `Location`. Checkout, pagamento e avaliação apontam para onde o recurso é lido (`/me/orders/{id}`, `/me/payments/{id}`, `/reviews/{id}`). |
 | Exclusão | `204 No Content`. |
 | Mudança de status | `PUT /{recurso}/{id}/status` com `status` e `notes`; grava o histórico com o administrador do token. |
-| Paginação | `?page=0&size=20&sort=campo,asc` (pode repetir `sort`). **Ordem estável:** sem `sort` a lista vem por `id` crescente (pedidos: mais novos primeiro; históricos de status e pagamentos de um pedido: mais novos primeiro); com `sort`, a API acrescenta `id` como último critério, na direção do último `sort` informado, então percorrer `page=0,1,2...` nunca repete nem pula um item. Resposta: `{"content": [...], "page": {"size", "number", "totalElements", "totalPages"}}`. |
+| Paginação | `?page=0&size=20&sort=campo,asc` (pode repetir `sort`). **Ordem estável:** sem `sort` a lista vem por `id` crescente (pedidos: mais novos primeiro; históricos de status e pagamentos de um pedido: mais novos primeiro); com `sort`, a API acrescenta `id` como último critério, na direção do último `sort` informado, então percorrer `page=0,1,2...` nunca repete nem pula um item. Históricos de status e pagamentos de um pedido têm ordem fixa e ignoram o `sort`. Resposta: `{"content": [...], "page": {"size", "number", "totalElements", "totalPages"}}`. |
 | Filtros | Parâmetros da URL, específicos de cada listagem (ex.: `GET /products?name=&minPrice=&maxPrice=&categoryId=&status=`; `categoryId` pode se repetir e o produto precisa ter todas). |
 
 ### Erros

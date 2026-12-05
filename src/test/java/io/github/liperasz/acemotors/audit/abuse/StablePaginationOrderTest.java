@@ -192,4 +192,19 @@ class StablePaginationOrderTest extends AbuseTestSupport {
                 "SELECT id FROM orders ORDER BY created_at DESC, id DESC LIMIT 50", Long.class);
         assertThat(ids).isEqualTo(expected);
     }
+
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = {"/products/1/status-history", "/clients/2/status-history"})
+    @DisplayName("Históricos de status: a ordem é fixa (mais novo primeiro) e o sort enviado é ignorado")
+    void shouldIgnoreSort_whenListHasFixedOrder(String path) {
+        Response plain = call(HttpMethod.GET, path + "?size=50", admin, null);
+        Response reversed = call(HttpMethod.GET, path + "?size=50&sort=updateTime,asc", admin, null);
+        Response unknown = call(HttpMethod.GET, path + "?size=50&sort=nonexistent", admin, null);
+
+        assertThat(plain.status()).isEqualTo(200);
+        assertThat(reversed.status()).as("corpo: %s", reversed.body()).isEqualTo(200);
+        assertThat(unknown.status()).as("corpo: %s", unknown.body()).isEqualTo(200);
+        assertThat(reversed.json().get("content")).isEqualTo(plain.json().get("content"));
+        assertThat(unknown.json().get("content")).isEqualTo(plain.json().get("content"));
+    }
 }
