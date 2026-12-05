@@ -15,7 +15,8 @@ import org.springframework.web.method.support.ModelAndViewContainer;
 // páginas e pular outra. Por isso o id entra sempre como último critério:
 // - sem "sort" (e sem @SortDefault no endpoint): ordena por id crescente;
 // - com "sort": acrescenta o id no fim, na mesma direção do último critério (sort=createdAt,desc → id desc).
-// Cuida da ordem só o que vem do controller; consultas derivadas com OrderBy no nome terminam no id também
+// Cuida da ordem só o que vem do controller; consultas com OrderBy no nome já terminam no id e recebem o Pageable
+// sem sort (PageableUtils.fixedOrder)
 public class StablePageableResolver implements HandlerMethodArgumentResolver {
 
     private static final String TIEBREAKER = "id";

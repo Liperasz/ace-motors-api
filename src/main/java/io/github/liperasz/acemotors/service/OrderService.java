@@ -15,6 +15,7 @@ import io.github.liperasz.acemotors.repository.PaymentStatusHistoryRepository;
 import io.github.liperasz.acemotors.repository.filter.OrderFilter;
 import io.github.liperasz.acemotors.service.exception.BusinessException;
 import io.github.liperasz.acemotors.service.exception.ResourceNotFoundException;
+import io.github.liperasz.acemotors.util.PageableUtils;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -358,7 +359,7 @@ public class OrderService {
 
     public Page<OrderStatusHistory> findStatusHistory(Long id, Pageable pageable) {
         findById(id);
-        return historyRepository.findByOrderIdOrderByUpdateTimeDescIdDesc(id, pageable);
+        return historyRepository.findByOrderIdOrderByUpdateTimeDescIdDesc(id, PageableUtils.fixedOrder(pageable));
     }
 
     // Histórico visto pelo cliente: só dos próprios pedidos (de outro cliente -> 404), em ordem cronológica

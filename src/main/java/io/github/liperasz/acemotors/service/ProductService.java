@@ -18,6 +18,7 @@ import io.github.liperasz.acemotors.repository.ProductStatusHistoryRepository;
 import io.github.liperasz.acemotors.repository.filter.ProductFilter;
 import io.github.liperasz.acemotors.service.exception.BusinessException;
 import io.github.liperasz.acemotors.service.exception.ResourceNotFoundException;
+import io.github.liperasz.acemotors.util.PageableUtils;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
@@ -172,7 +173,7 @@ public class ProductService {
 
     public Page<ProductStatusHistory> findStatusHistory(Long id, Pageable pageable) {
         findById(id);
-        return historyRepository.findByProductIdOrderByUpdateTimeDescIdDesc(id, pageable);
+        return historyRepository.findByProductIdOrderByUpdateTimeDescIdDesc(id, PageableUtils.fixedOrder(pageable));
     }
 
     // Acrescenta uma imagem no fim da galeria. O produto fica travado até o commit, então dois envios ao mesmo
