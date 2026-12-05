@@ -163,6 +163,7 @@ Ficam em `src/main/resources/db/migration/`. As de criação e alteração de ta
 | V17 | Moderação de avaliações |
 | V19, V20 | Ficha técnica (especificações e descrição longa) dos produtos e modelo de especificações das categorias |
 | V21 | Galeria de imagens do produto |
+| V22 | Dados de exemplo: galerias dos produtos 1 a 9 (arquivos em `src/main/resources/seed/products/`, copiados para a pasta de uploads na subida) |
 
 Os dados de demonstração (`DEMO_DATA=true`) ficam à parte, em `src/main/resources/db/demo/` (ver [Dados de demonstração](#dados-de-demonstração)).
 
@@ -359,7 +360,8 @@ src/main/java/io/github/liperasz/acemotors/
 ├── service/             regras de negócio
 └── util/                validação e máscara de cartão e PIX
 src/main/resources/
-├── db/migration/        migrations do Flyway (V1 a V21)
+├── db/migration/        migrations do Flyway (V1 a V22)
+├── seed/products/       imagens dos dados de exemplo (copiadas para a pasta de uploads)
 ├── db/demo/             dados de demonstração (só com DEMO_DATA=true)
 ├── application.properties
 └── messages.properties  mensagens de erro em português

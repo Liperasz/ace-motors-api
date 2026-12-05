@@ -83,7 +83,7 @@ A coluna **Quem** usa os perfis do [capítulo 1](01-overview.md#15-atores): V (v
 |---|---|---|
 | RNF-01 | Backend como API REST, separado do frontend, comunicando-se por HTTP/JSON. | Repositório próprio; CORS liberado só para as origens configuradas. |
 | RNF-02 | Java 17 e Spring Boot. | Spring Boot 4.1 (Spring Framework 7, Security 7, Hibernate 7, Jackson 3). |
-| RNF-03 | Banco relacional MySQL com schema versionado. | MySQL 8.4; migrations do Flyway V1 a V21; o Hibernate só valida (`ddl-auto=validate`). |
+| RNF-03 | Banco relacional MySQL com schema versionado. | MySQL 8.4; migrations do Flyway V1 a V22; o Hibernate só valida (`ddl-auto=validate`). |
 | RNF-04 | Configuração por ambiente, sem segredos no código. | Variáveis de ambiente lidas do `.env` (fora do git); modelo comentado no `.env.example`. |
 | RNF-05 | Desenvolvimento com o banco em container. | `docker compose up -d` sobe só o MySQL. |
 | RNF-06 | Entrega conteinerizada. | `Dockerfile` (imagem multi-stage, usuário sem privilégios) e `docker compose --profile full`. |
