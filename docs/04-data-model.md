@@ -1,6 +1,6 @@
 # 4. Modelagem de dados
 
-O banco é um **MySQL 8.4** com **29 tabelas**, criadas e alteradas só pelas migrations do Flyway (`src/main/resources/db/migration/`, V1 a V21). As entidades JPA (`entity/`) espelham essas tabelas, e a API não sobe se as duas divergirem (`spring.jpa.hibernate.ddl-auto=validate`).
+O banco é um **MySQL 8.4** com **29 tabelas**, criadas e alteradas só pelas migrations do Flyway (`src/main/resources/db/migration/`, V1 a V22). As entidades JPA (`entity/`) espelham essas tabelas, e a API não sobe se as duas divergirem (`spring.jpa.hibernate.ddl-auto=validate`).
 
 ## 4.1 Diagramas entidade-relacionamento
 
@@ -448,13 +448,13 @@ Ligação muitos-para-muitos entre produto e categoria.
 
 #### `product_image`
 
-Galeria de imagens do produto (exterior, interior, detalhes), até 12 por produto. Os arquivos WebP ficam em disco (`uploads/products/<uuid>.webp`); a tabela guarda só a URL.
+Galeria de imagens do produto (exterior, interior, detalhes), até 12 por produto. Os arquivos WebP ficam em disco (`uploads/products/<uuid>.webp`); a tabela guarda só a URL. Os dados de exemplo (V22) trazem as galerias dos produtos 1 a 9 (frente, lateral, traseira e interior ou painel), com nomes fixos (`/uploads/products/ace-voltage-r-front.webp`); os arquivos ficam em `src/main/resources/seed/products/` e o `config/SeedImagesConfig` os copia para a pasta de uploads na subida, quando o banco ainda os usa e faltam no disco.
 
 | Coluna | Tipo | Obrigatória | Chave | Descrição |
 |---|---|---|---|---|
 | `id` | bigint | sim | PK | Identificador. |
 | `product_id` | bigint | sim | FK → `product` | Produto. |
-| `url` | varchar(255) | sim |  | URL pública da imagem (`/uploads/products/<uuid>.webp`). |
+| `url` | varchar(255) | sim |  | URL pública da imagem (`/uploads/products/<uuid>.webp`; nos dados de exemplo, `<modelo>-<vista>.webp`). |
 | `alt_text` | varchar(150) | não |  | Texto alternativo, para leitores de tela. |
 | `position` | int | sim |  | Ordem na galeria, sem buracos (0, 1, 2...); a 0 é a capa. |
 | `created_at` | datetime | sim |  | Quando a imagem foi enviada (UTC). |
