@@ -16,13 +16,22 @@ public class AppUser extends User {
 
     private final boolean administrator;
 
+    private final boolean emailConfirmed;
+
     // enabled = false: conta encerrada (desativada há mais do que o prazo, ou anonimizada).
     // locked = true: conta bloqueada pela administração
-    public AppUser (Person person, boolean enabled, boolean locked, Collection<? extends GrantedAuthority> authorities) {
+    // emailConfirmed = false: cadastro ainda sem o código do e-mail (o login é recusado depois da senha)
+    public AppUser (Person person, boolean enabled, boolean locked, boolean emailConfirmed,
+                    Collection<? extends GrantedAuthority> authorities) {
         super(person.getEmail(), person.getPasswordHash(), enabled, true, true, !locked, authorities);
         this.personId = person.getId();
         this.name = person.getName();
         this.administrator = person instanceof Administrator;
+        this.emailConfirmed = emailConfirmed;
+    }
+
+    public boolean isEmailConfirmed() {
+        return emailConfirmed;
     }
 
     public Long getPersonId() {

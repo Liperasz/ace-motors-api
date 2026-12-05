@@ -13,6 +13,7 @@ CREATE TABLE person (
     password_hash VARCHAR(255) NOT NULL,
     created_at    DATETIME(6)  NOT NULL,
     updated_at    DATETIME(6)  NOT NULL,
+    email_confirmed_at DATETIME(6) NULL,
     PRIMARY KEY (id),
     CONSTRAINT uk_person_email UNIQUE (email)
 ) ENGINE=InnoDB;
@@ -81,6 +82,19 @@ CREATE TABLE password_recovery (
     PRIMARY KEY (id),
     CONSTRAINT uk_password_recovery_token  UNIQUE (token),
     CONSTRAINT fk_password_recovery_person FOREIGN KEY (person_id) REFERENCES person (id)
+) ENGINE=InnoDB;
+
+-- Código de confirmação do e-mail no cadastro: só o SHA-256 do código fica no banco
+CREATE TABLE email_confirmation (
+    id         BIGINT       NOT NULL AUTO_INCREMENT,
+    person_id  BIGINT       NOT NULL,
+    code_hash  VARCHAR(255) NOT NULL,
+    attempts   INT          NOT NULL DEFAULT 0,
+    used       BIT          NOT NULL DEFAULT 0,
+    expires_at DATETIME(6)  NOT NULL,
+    created_at DATETIME(6)  NOT NULL,
+    PRIMARY KEY (id),
+    CONSTRAINT fk_email_confirmation_person FOREIGN KEY (person_id) REFERENCES person (id)
 ) ENGINE=InnoDB;
 
 -- ---------------------------------------------------------------------

@@ -1,6 +1,8 @@
 package io.github.liperasz.acemotors.config.security;
 
+import io.github.liperasz.acemotors.security.AppUser;
 import io.github.liperasz.acemotors.security.AppUserDetailsService;
+import io.github.liperasz.acemotors.security.EmailNotConfirmedException;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.authentication.DisabledException;
@@ -28,6 +30,9 @@ public class AuthenticationConfig {
             }
             if (!user.isEnabled()) {
                 throw new DisabledException("Conta encerrada");
+            }
+            if (user instanceof AppUser appUser && !appUser.isEmailConfirmed()) {
+                throw new EmailNotConfirmedException("E-mail ainda não confirmado");
             }
         });
 

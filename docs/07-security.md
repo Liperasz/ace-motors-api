@@ -49,7 +49,7 @@ flowchart LR
 ```
 
 1. **Por URL (`RouteRules`)**, num filtro do Spring Security, antes do controller:
-   - públicas: login, logout, cadastro, recuperação de senha, `GET` do catálogo, das avaliações e das imagens, e o Swagger;
+   - públicas: login, logout, cadastro e confirmação do e-mail, recuperação de senha, `GET` do catálogo, das avaliações e das imagens, e o Swagger;
    - `/me` e `/me/password`: qualquer pessoa logada;
    - `/me/**`: só `ROLE_CLIENT`;
    - `/clients`, `/orders`, `/payments`, `/coupons`, `/reports`, `/administrators`, escrita em `/products` e `/categories`, `DELETE /reviews` e `GET /products/{id}/status-history`: só `ROLE_ADMINISTRATOR`;

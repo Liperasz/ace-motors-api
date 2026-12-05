@@ -4,10 +4,10 @@
 -- ---------------------------------------------------------------------
 
 -- Pessoas: 1 administrador e 2 clientes
-INSERT INTO person (id, name, email, password_hash, created_at, updated_at) VALUES
-    (1, 'Administrador Ace', 'admin@acemotors.com', 'senha12345', NOW(6), NOW(6)),
-    (2, 'Ana Souza',         'ana@email.com',       'senha12345', NOW(6), NOW(6)),
-    (3, 'Bruno Lima',        'bruno@email.com',     'senha12345', NOW(6), NOW(6));
+INSERT INTO person (id, name, email, password_hash, created_at, updated_at, email_confirmed_at) VALUES
+    (1, 'Administrador Ace', 'admin@acemotors.com', 'senha12345', NOW(6), NOW(6), NOW(6)),
+    (2, 'Ana Souza',         'ana@email.com',       'senha12345', NOW(6), NOW(6), NOW(6)),
+    (3, 'Bruno Lima',        'bruno@email.com',     'senha12345', NOW(6), NOW(6), NOW(6));
 
 INSERT INTO administrator (id) VALUES (1);
 

@@ -38,7 +38,8 @@ public class OpenApiConfig {
 
     // Rotas públicas (mesmas do RouteRules): no Swagger aparecem sem o cadeado
     private static final Set<String> PUBLIC_POSTS = Set.of(
-            "/oauth/token", "/oauth/revoke", "/auth/register", "/auth/password-recovery", "/auth/password-reset");
+            "/oauth/token", "/oauth/revoke", "/auth/register", "/auth/password-recovery", "/auth/password-reset",
+            "/auth/email-confirmation", "/auth/email-confirmation/resend");
 
     @Bean
     public OpenAPI apiInfo() {

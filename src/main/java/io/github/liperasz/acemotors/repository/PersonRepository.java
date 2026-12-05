@@ -1,7 +1,9 @@
 package io.github.liperasz.acemotors.repository;
 
 import io.github.liperasz.acemotors.entity.Person;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 
@@ -13,6 +15,11 @@ public interface PersonRepository extends JpaRepository<Person, Long> {
 
     // Login: o e-mail é o usuário
     Optional<Person> findByEmail(String email);
+
+    // Trava a linha da pessoa: duas tentativas de código ao mesmo tempo não passam do limite de erros
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select p from Person p where p.email = :email")
+    Optional<Person> findByEmailForUpdate(String email);
 
     boolean existsByEmail(String email);
 

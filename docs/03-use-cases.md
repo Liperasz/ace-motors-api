@@ -118,21 +118,25 @@ Os casos de uso de cadastro simples (UC-03, UC-06, UC-13, UC-14) seguem o padrã
 |---|---|
 | **Ator** | Visitante |
 | **Pré-condição** | Nenhuma. |
-| **Pós-condição** | O cliente existe com status `ACTIVE` e as 6 permissões de cliente; a aplicação tem um access token e o refresh token está no cookie. |
+| **Pós-condição** | O cliente existe com status `ACTIVE`, as 6 permissões de cliente e o e-mail confirmado; a aplicação tem um access token e o refresh token está no cookie. |
 
 **Fluxo principal**
 1. O visitante informa nome, e-mail e senha (`POST /auth/register`).
-2. A API normaliza o e-mail (sem espaços, minúsculas), valida a senha, grava o hash BCrypt e dá as permissões de cliente. Responde 201.
-3. A aplicação envia e-mail e senha com o próprio Basic (`POST /oauth/token`, `grant_type=password`).
-4. A API confere a senha e só então o status da conta, e responde com o access token (15 min). O refresh token (24 h) vai no cookie HttpOnly `refreshToken` e é registrado no banco.
-5. Antes de o access token vencer, ou ao receber 401, a aplicação pede outro com `grant_type=refresh_token`: o cookie é trocado por um novo (rotação).
+2. A API normaliza o e-mail (sem espaços, minúsculas), valida a senha, grava o hash BCrypt, dá as permissões de cliente e envia por e-mail um código de 6 dígitos (vale 15 minutos). Responde 201.
+3. O visitante digita o código na tela de confirmação (`POST /auth/email-confirmation`). A API responde 204 e registra a data da confirmação (RN-54).
+4. A aplicação envia e-mail e senha com o próprio Basic (`POST /oauth/token`, `grant_type=password`).
+5. A API confere a senha e só então o status da conta e a confirmação do e-mail, e responde com o access token (15 min). O refresh token (24 h) vai no cookie HttpOnly `refreshToken` e é registrado no banco.
+6. Antes de o access token vencer, ou ao receber 401, a aplicação pede outro com `grant_type=refresh_token`: o cookie é trocado por um novo (rotação).
 
 **Fluxos alternativos e exceções**
 - 2a. E-mail já usado → 409 `email.already-in-use` (RN-01).
 - 2b. Dados inválidos → 400 com um erro por campo.
 - 4a. Senha errada → 400 `invalid_grant`; na quinta seguida para o mesmo e-mail, o login trava (429 + `Retry-After`, RN-13).
+- 3a. Código errado, vencido ou sem tentativas restantes → 400 `email-confirmation.invalid-code` (RN-54). Reenvio por `POST /auth/email-confirmation/resend`: sempre 204, no máximo 5 códigos por hora.
+- 4a. Senha errada → 400 `invalid_grant`; na quinta seguida para o mesmo e-mail, o login trava (429 + `Retry-After`, RN-13).
 - 4b. Conta bloqueada ou encerrada há mais de 30 dias → login recusado, só depois de a senha conferir (RN-12).
-- 5a. Refresh token já trocado ou revogado → 401 e todas as sessões da pessoa são encerradas (RN-15).
+- 4c. E-mail ainda não confirmado → 403 `auth.email-not-confirmed`, só depois de a senha conferir (RN-54).
+- 6a. Refresh token já trocado ou revogado → 401 e todas as sessões da pessoa são encerradas (RN-15).
 
 ### UC-02 Recuperar a senha
 
