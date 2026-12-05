@@ -21,6 +21,7 @@ Mudanças da API (2026-12-01) que **quebram** o que o frontend fazia antes e que
 | `DELETE /administrators/{id}` excluía | Agora **desativa** (e `POST /administrators/{id}/reactivate` reativa); só o super administrador gerencia administradores |
 | `GET /products` trazia produtos `INACTIVE` para todos | Para quem não é administrador, `INACTIVE` não aparece (nem com `status=INACTIVE`) e o detalhe dá 404 |
 | Senha de até 100 caracteres | Mínimo de 8 caracteres e máximo de 72 **bytes** (letra acentuada conta 2) |
+| Erro com `userMessage` e `developerMessage` | Todo erro também traz `code`, a chave estável da mensagem (ex: `auth.email-not-confirmed`; erro de campo: `field.invalid`) |
 | Cliente novo entrava logo depois de `POST /auth/register` | A conta só entra depois de confirmar o e-mail: o cadastro envia um código de 6 dígitos e `POST /auth/email-confirmation` o confirma. Antes disso o login responde `403` `auth.email-not-confirmed`. Veja a seção 7 |
 
 Novidades:
@@ -162,10 +163,11 @@ Trocar a senha, trocar o e-mail, redefinir a senha, ser bloqueado ou desativar a
 Todo erro vem como **lista**:
 
 ```json
-[ { "userMessage": "Nome é obrigatório(a)", "developerMessage": "Campo inválido: name" } ]
+[ { "code": "field.invalid", "userMessage": "Nome é obrigatório(a)", "developerMessage": "Campo inválido: name" } ]
 ```
 
 - mostre `userMessage` ao usuário (já vem em português); `developerMessage` é para o console;
+- para decidir o que fazer, use o `code` (a chave da mensagem, estável: `auth.email-not-confirmed`, `resource.not-found`...), nunca o texto; erro de campo do corpo vem com `field.invalid` e de parâmetro da URL com `parameter.invalid`;
 - erro de validação (`400`) traz **um item por campo** inválido;
 - `409` = conflito (e-mail já cadastrado, nome de categoria repetido, item já avaliado, preço mudou no checkout, estoque esgotado no pagamento, disputa pelo mesmo registro: tente de novo).
 
@@ -216,7 +218,7 @@ Cada produto tem uma **galeria** de até 12 imagens; a primeira (posição 0) é
    - `400` `email-confirmation.invalid-code` = código errado, vencido (**15 minutos**), sem tentativas restantes (**5 erros** invalidam o código) ou e-mail sem cadastro. Mostre a mensagem e ofereça o reenvio.
 3. Reenvio: `POST /auth/email-confirmation/resend {"email"}` → **sempre `204`** (mostre "Enviamos um novo código"). No máximo 5 códigos por conta por hora; os pedidos extras também respondem `204` e não mandam nada.
 4. Depois do `204` da confirmação, faça o login normalmente (`POST /oauth/token`).
-- **Login antes da confirmação:** `POST /oauth/token` com a senha certa responde `403` `auth.email-not-confirmed` (a mensagem diz para confirmar o e-mail). Leve a pessoa para a tela do código com o e-mail já preenchido. Senha errada continua `400` `auth.invalid-grant`, como antes.
+- **Login antes da confirmação:** `POST /oauth/token` com a senha certa responde `403` com `code: "auth.email-not-confirmed"` (a `userMessage` pede para confirmar o e-mail). Leve a pessoa para a tela do código, com o e-mail já preenchido, só quando vier esse `code`. Senha errada continua `400` (`auth.invalid-grant`), como antes.
 - Redefinir a senha pelo link do e-mail também confirma o e-mail (quem recebeu o link provou que tem a caixa de entrada).
 - Administrador e contas dos dados de exemplo já nascem confirmados.
 
@@ -263,7 +265,7 @@ Cada produto tem uma **galeria** de até 12 imagens; a primeira (posição 0) é
 
 ### Relatórios (administrador)
 - `GET /reports/sales/by-day`, `/by-product` e `/by-category` (JSON) e `GET /reports/sales/pdf` (o mesmo período num PDF formatado: totais, vendas por categoria e por produto), todos com `from`/`to` opcionais (`yyyy-MM-dd`; padrão do dia 1 do mês até hoje; no máximo 366 dias).
-- O PDF vem como anexo: baixe com `responseType: 'blob'` e leia o nome do arquivo no `Content-Disposition` (`attachment; filename="sales-<from>-<to>.pdf"`, exposto no CORS). Se der erro, a resposta é JSON (`[{userMessage, developerMessage}]`) mesmo assim: converta o blob para texto para mostrar a mensagem.
+- O PDF vem como anexo: baixe com `responseType: 'blob'` e leia o nome do arquivo no `Content-Disposition` (`attachment; filename="sales-<from>-<to>.pdf"`, exposto no CORS). Se der erro, a resposta é JSON (`[{code, userMessage, developerMessage}]`) mesmo assim: converta o blob para texto para mostrar a mensagem.
 
 ### Avaliação
 - Só para itens de pedido `DELIVERED`, uma por item. Cada item do pedido traz `reviewId` (nulo se ainda não avaliado) para decidir entre "Avaliar" e "Editar".
