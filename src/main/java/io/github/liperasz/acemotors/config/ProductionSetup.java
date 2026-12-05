@@ -28,7 +28,8 @@ import java.util.UUID;
 
 // Subida em produção (APP_ENV=production). Os dados de exemplo das migrations trazem contas com uma senha
 // pública (está no README de um repositório aberto), então aqui:
-// 1. a configuração insegura impede a subida (basic-security, DEMO_DATA, cookie sem Secure, sem ADMIN_*);
+// 1. a configuração insegura impede a subida (basic-security, DEMO_DATA, cookie sem Secure, sem ADMIN_*
+//    ou sem EMAIL_CODE_SECRET);
 // 2. o primeiro super administrador vem de ADMIN_EMAIL/ADMIN_PASSWORD;
 // 3. toda conta com a senha de exemplo fica com uma senha que ninguém conhece (e perde as sessões).
 // Se depois disso ainda sobrar alguma, a API não sobe. Em desenvolvimento nada disso roda
@@ -93,6 +94,11 @@ public class ProductionSetup implements ApplicationRunner {
         }
         if (!environment.getProperty("app.security.cookie.secure", Boolean.class, false)) {
             problems.add("COOKIE_SECURE=true é obrigatório (o cookie da sessão só pode trafegar por HTTPS)");
+        }
+
+        if (environment.getProperty("app.email-confirmation.code-secret", "").length() < 32) {
+            problems.add("EMAIL_CODE_SECRET é obrigatório (mínimo 32 caracteres): sem ele os códigos de e-mail "
+                    + "do banco usariam o segredo público de desenvolvimento");
         }
 
         String email = environment.getProperty("app.bootstrap.admin-email", "");

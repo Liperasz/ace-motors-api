@@ -2,6 +2,7 @@ package io.github.liperasz.acemotors.audit.abuse;
 
 import io.github.liperasz.acemotors.repository.EmailConfirmationRepository;
 import io.github.liperasz.acemotors.repository.PersonRepository;
+import io.github.liperasz.acemotors.security.RequestLimiter;
 import io.github.liperasz.acemotors.service.EmailConfirmationService;
 import io.github.liperasz.acemotors.service.MailService;
 import io.github.liperasz.acemotors.service.exception.BusinessException;
@@ -31,7 +32,7 @@ class EmailConfirmationProductionTest {
 
     private EmailConfirmationService confirmationService(MailService mailService) {
         return new EmailConfirmationService(mock(PersonRepository.class), mock(EmailConfirmationRepository.class),
-                mailService, 15, 5, 5);
+                mailService, new RequestLimiter(), 15, 5, 5, 10, 3, "");
     }
 
     @Test

@@ -17,17 +17,17 @@ A API é testada de duas formas complementares: uma **suíte automatizada** que 
 
 | Família (`audit/...`) | Testes | O que verifica |
 |---|---|---|
-| `access` | 947 | Acesso: a matriz de cada endpoint com visitante, cliente, administrador, super administrador e aplicação `mobile` (401, 403 ou permitido, e o 403 antes da validação do corpo); dono do recurso; conta bloqueada ou desativada; regras de privilégio e ciclo do administrador; validade dos tokens e rotação do refresh token. A matriz vem de `src/test/resources/audit/access-matrix.csv`, e o `AccessMatrixCoverageTest` falha se um endpoint do código não tiver linha (ou vice-versa). |
-| `abuse` | 162 | Limites e abuso: força bruta no login e bloqueio de IP, recuperação de senha (inclusive em produção sem e-mail), simulação de cupom, paginação e ordenação absurdas, uploads inválidos, pedido de valor zero. |
+| `access` | 998 | Acesso: a matriz de cada endpoint com visitante, cliente, administrador, super administrador e aplicação `mobile` (401, 403 ou permitido, e o 403 antes da validação do corpo); dono do recurso; conta bloqueada ou desativada; regras de privilégio e ciclo do administrador; validade dos tokens e rotação do refresh token. A matriz vem de `src/test/resources/audit/access-matrix.csv`, e o `AccessMatrixCoverageTest` falha se um endpoint do código não tiver linha (ou vice-versa). |
+| `abuse` | 175 | Limites e abuso: força bruta no login e bloqueio de IP, recuperação de senha (inclusive em produção sem e-mail), limite por IP na confirmação do e-mail, simulação de cupom, paginação e ordenação absurdas, uploads inválidos, pedido de valor zero. |
 | `money` | 129 | Dinheiro: cálculo do pedido conferido contra um cálculo de referência com muitas combinações de itens e cupons, limites de valor e centavos, preço congelado, conferência do total no checkout. |
 | `state` | 114 | Máquinas de estado: todas as transições permitidas e proibidas de pedido, pagamento, cliente e produto; devolução; mesmo status e transições disputadas. |
-| `leak` | 102 | Vazamento e *mass assignment*: campos que o cliente e o administrador não podem definir pelo corpo, dados sensíveis que não podem sair no JSON, erros sem detalhes internos. |
-| `lifecycle` | 54 | Ciclos de vida: conta (desativação, reativação, prazos, anonimização), troca de e-mail, datas limite e usos do cupom, estoque do produto. |
+| `leak` | 105 | Vazamento e *mass assignment*: campos que o cliente e o administrador não podem definir pelo corpo, dados sensíveis que não podem sair no JSON, erros sem detalhes internos. |
+| `lifecycle` | 64 | Ciclos de vida: conta (desativação, reativação, prazos, anonimização), troca de e-mail, datas limite e usos do cupom, estoque do produto. |
 | `concurrency` | 50 | Requisições simultâneas: pagamento duplo, cancelar ou desativar a conta enquanto paga, último uso do cupom, renovação do refresh token, cadastros e avaliações com a mesma chave única. |
-| `derived` | 27 | Valores calculados: relatórios por dia, produto e categoria (data da venda, estornos, período) e média e contagem das avaliações. |
-| `environment` | 26 | Ambiente: fuso da JVM diferente do fuso da loja, unicidade do e-mail com maiúsculas e acentos, várias instâncias, conferências de produção. |
-| Infraestrutura | 3 | A aplicação sobe e o ambiente de testes funciona. |
-| **Total** | **1596** | **Última execução: 1596 passando, 0 falhas** (cerca de 5 minutos). |
+| `derived` | 42 | Valores calculados: relatórios por dia, produto e categoria (data da venda, estornos, período) e média e contagem das avaliações. |
+| `environment` | 31 | Ambiente: fuso da JVM diferente do fuso da loja, unicidade do e-mail com maiúsculas e acentos, várias instâncias, conferências de produção. |
+| Infraestrutura | 5 | A aplicação sobe e o ambiente de testes funciona. |
+| **Total** | **1713** | **Última execução: 1713 passando, 0 falhas** (cerca de 5 minutos). |
 
 Os testes marcados com a tag `postgres` (portabilidade para PostgreSQL) ficam fora da execução padrão.
 

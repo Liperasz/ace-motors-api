@@ -22,6 +22,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Properties;
 import java.util.UUID;
+import java.util.function.Consumer;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -64,7 +65,13 @@ abstract class LifecycleTestSupport extends AuditTestBase {
     }
 
     protected Response call(HttpMethod method, String uri, String bearer, String jsonBody) {
-        RestTestClient.RequestBodySpec spec = client.method(method).uri(uri);
+        return call(method, uri, bearer, jsonBody, headers -> { });
+    }
+
+    // extraHeaders permite simular o IP enviado pelo proxy (X-Forwarded-For)
+    protected Response call(HttpMethod method, String uri, String bearer, String jsonBody,
+                            Consumer<HttpHeaders> extraHeaders) {
+        RestTestClient.RequestBodySpec spec = client.method(method).uri(uri).headers(extraHeaders);
         if (bearer != null) {
             spec.headers(headers -> headers.setBearerAuth(bearer));
         }

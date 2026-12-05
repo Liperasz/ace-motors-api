@@ -23,6 +23,7 @@ Mudanças da API (2026-12-01) que **quebram** o que o frontend fazia antes e que
 | Senha de até 100 caracteres | Mínimo de 8 caracteres e máximo de 72 **bytes** (letra acentuada conta 2) |
 | Erro com `userMessage` e `developerMessage` | Todo erro também traz `code`, a chave estável da mensagem (ex: `auth.email-not-confirmed`; erro de campo: `field.invalid`) |
 | Cliente novo entrava logo depois de `POST /auth/register` | A conta só entra depois de confirmar o e-mail: o cadastro envia um código de 6 dígitos e `POST /auth/email-confirmation` o confirma. Antes disso o login responde `403` `auth.email-not-confirmed`. Veja a seção 7 |
+| `POST /auth/email-confirmation` e `.../resend` só respondiam `204`/`400` | Agora também `429` com `Retry-After`: `email-confirmation.too-many-attempts` (10 códigos errados na hora a partir do mesmo IP) e `email-confirmation.too-many-resends` (mais de 3 reenvios na hora). Mostre o `userMessage` e desabilite o botão pelo tempo do `Retry-After` |
 
 Novidades:
 
@@ -30,7 +31,7 @@ Novidades:
 - **Conferência de preço:** `POST /me/orders` aceita `expectedTotal` (o total mostrado na tela); se o preço mudou → `409` e nada é gravado.
 - **Devolução:** `POST /me/orders/{id}/return {"reason"}` até 7 dias depois da entrega → `RETURN_REQUESTED`; o administrador aprova (`RETURNED`, com estorno) ou recusa (volta a `DELIVERED`). O admin também pode cancelar um pedido `SHIPPED` (extravio).
 - **Estoque opcional:** produto pode ter `stockQuantity`; quantidade acima do estoque → `400`; outro pedido levou a última unidade antes do pagamento → `409`.
-- **Limites:** login travado por e-mail com espera crescente (`429` + `Retry-After`, a primeira de 60 s); simulação de cupom limitada por cliente (`429`).
+- **Limites:** login travado por e-mail com espera crescente (`429` + `Retry-After`, a primeira de 60 s); confirmação do e-mail limitada por IP (códigos errados e reenvios, `429`); simulação de cupom limitada por cliente (`429`).
 - **Erros:** `developerMessage` não traz mais detalhes internos; o `500` traz só um código para procurar no log.
 
 ### 0.1 Pedidos do frontend atendidos (2026-12-04)
@@ -179,7 +180,7 @@ Todo erro vem como **lista**:
 | 404 | id inexistente ou recurso de outro cliente |
 | 409 | conflito |
 | 413 | arquivo de imagem acima de 5 MB |
-| 429 | muitas tentativas (login ou simulação de cupom); o cabeçalho `Retry-After` diz quantos segundos esperar |
+| 429 | muitas tentativas (login, confirmação do e-mail ou simulação de cupom); o cabeçalho `Retry-After` diz quantos segundos esperar |
 | 500 | erro inesperado (mensagem genérica e um código; o detalhe fica só no log da API) |
 | 503 | recuperação de senha indisponível (produção sem e-mail configurado) |
 
@@ -216,7 +217,8 @@ Cada produto tem uma **galeria** de até 12 imagens; a primeira (posição 0) é
 1. `POST /auth/register {"name", "email", "password"}` → `201` (a conta existe, mas ainda não entra) e o cliente recebe um **código de 6 dígitos** por e-mail. E-mail já usado → `409`. Em produção sem e-mail configurado → `503` `email-confirmation.unavailable`.
 2. Mostre a tela do código (campo de 6 dígitos, `inputmode="numeric"` e `autocomplete="one-time-code"`). Ao enviar: `POST /auth/email-confirmation {"email", "code"}` → `204`.
    - `400` `email-confirmation.invalid-code` = código errado, vencido (**15 minutos**), sem tentativas restantes (**5 erros** invalidam o código) ou e-mail sem cadastro. Mostre a mensagem e ofereça o reenvio.
-3. Reenvio: `POST /auth/email-confirmation/resend {"email"}` → **sempre `204`** (mostre "Enviamos um novo código"). No máximo 5 códigos por conta por hora; os pedidos extras também respondem `204` e não mandam nada.
+   - `429` `email-confirmation.too-many-attempts` = muitos códigos errados a partir desta rede (10 por hora). Mostre a mensagem e bloqueie o envio pelo tempo do `Retry-After`.
+3. Reenvio: `POST /auth/email-confirmation/resend {"email"}` → `204` (mostre "Enviamos um novo código"). No máximo 5 códigos por conta por hora; os pedidos extras também respondem `204` e não mandam nada. Mais de 3 reenvios na hora a partir da mesma rede → `429` `email-confirmation.too-many-resends` com `Retry-After` (desabilite o botão por esse tempo).
 4. Depois do `204` da confirmação, faça o login normalmente (`POST /oauth/token`).
 - **Login antes da confirmação:** `POST /oauth/token` com a senha certa responde `403` com `code: "auth.email-not-confirmed"` (a `userMessage` pede para confirmar o e-mail). Leve a pessoa para a tela do código, com o e-mail já preenchido, só quando vier esse `code`. Senha errada continua `400` (`auth.invalid-grant`), como antes.
 - Redefinir a senha pelo link do e-mail também confirma o e-mail (quem recebeu o link provou que tem a caixa de entrada).

@@ -32,6 +32,7 @@ A API tem dois modos de autenticação, escolhidos pela variável `SECURITY_PROF
 | Ordem das conferências no login | Primeiro a senha, depois o status da conta: quem não sabe a senha não descobre se a conta está bloqueada ou encerrada. |
 | Troca e redefinição | Encerram todas as sessões. A senha nova não pode ser igual à atual. |
 | Recuperação | Token aleatório de uso único, válido por 30 minutos; o banco guarda só o SHA-256; resposta sempre 204; no máximo 5 links por conta por hora. |
+| Confirmação do e-mail | Código de 6 dígitos, 15 minutos, 5 erros por código, 5 códigos por conta por hora. O banco guarda o **HMAC-SHA256** com o segredo `EMAIL_CODE_SECRET`: um SHA-256 puro de um milhão de códigos possíveis seria revertido testando todos, e o token de recuperação não precisa disso porque é aleatório de 256 bits. Como os limites da conta podem ser gastos por quem sabe o e-mail da vítima, há também limite por IP: 10 códigos errados por hora (o IP travado é recusado antes da conferência e não gasta as tentativas de ninguém) e 3 reenvios por hora (429 + `Retry-After`). |
 
 ## 7.2 Autorização
 
@@ -100,18 +101,18 @@ Na área do cliente, a pessoa vem do token (`CurrentUser.personId()`), nunca da 
 | Acesso a dados de outro cliente (IDOR) | Dono vindo do token e buscas com o id do dono; 404 para recurso alheio; testes de vazamento (`audit/leak`). |
 | Escalada de privilégio | Duas camadas de autorização; papel de super exigido para gerenciar administradores; administrador do histórico vem do token, nunca do corpo; matriz de acesso testada para todos os endpoints. |
 | *Mass assignment* | DTOs só com os campos editáveis; campo desconhecido no JSON → 400 (`fail-on-unknown-properties`). |
-| Força bruta e *credential stuffing* | Bloqueio progressivo por e-mail (5 erros → 1 min, dobrando até 15 min) e bloqueio de IP que erra senhas em mais de 20 contas (429 + `Retry-After`). |
+| Força bruta e *credential stuffing* | Bloqueio progressivo por e-mail (5 erros → 1 min, dobrando até 15 min) e bloqueio de IP que erra senhas em mais de 20 contas (429 + `Retry-After`). Na confirmação do e-mail, limite por IP de códigos errados e de reenvios, para ninguém gastar sozinho as tentativas de outra pessoa. |
 | Enumeração de contas | Recuperação de senha sempre 204; status da conta só revelado depois da senha correta. O cadastro responde 409 para e-mail usado (escolha consciente, por clareza para quem se cadastra). |
 | Roubo de token | Access token curto e em memória; refresh token em cookie `HttpOnly` (fora do alcance de JavaScript), rotacionado e revogável; reuso detectado encerra todas as sessões. |
 | CSRF | API sem sessão de servidor (`STATELESS`) e autenticada por cabeçalho `Authorization`; o único uso do cookie (`/oauth/token` e `/oauth/revoke`) exige também o Basic da aplicação, e o cookie é `SameSite=Strict`. Por isso a proteção CSRF do Spring fica desligada. |
 | Origem não autorizada | CORS só para `CORS_ALLOWED_ORIGINS`, com credenciais apenas para elas. |
 | Vazamento de informação em erros | Todo erro sai como `[{"code", "userMessage", "developerMessage"}]` com frases próprias, sem nome de classe, SQL, tabela ou pilha; o 500 traz só um código, que também está no log. |
 | Vazamento de dados pessoais | Nunca há entidade JPA, senha, hash ou token de recuperação no JSON; avaliações públicas sem id e com o nome abreviado; logs com o id da pessoa, nunca o e-mail. |
-| Vazamento do banco | Senhas em BCrypt, tokens de recuperação em SHA-256, cartões só mascarados. |
+| Vazamento do banco | Senhas em BCrypt, tokens de recuperação em SHA-256, códigos de confirmação em HMAC-SHA256 com segredo fora do banco, cartões só mascarados. |
 | Upload malicioso | Só WebP, conferido pelos bytes do arquivo; até 5 MB; nome aleatório (UUID) gerado pela API; servido como arquivo estático. |
 | Abuso de recursos | `size` de página limitado; ordenação só por campos permitidos; simulação de cupom limitada por minuto; links de recuperação limitados por hora. |
 | Condição de corrida (cobrança dupla, cupom além do limite, estoque negativo) | Trava do pedido (`SELECT ... FOR UPDATE`), `UPDATE` condicional no cupom e no estoque, chaves únicas no banco (testes em `audit/concurrency`). |
-| Configuração insegura em produção | `ProductionSetup` impede a subida com Basic Auth, dados de demonstração, cookie sem `Secure` ou sem o super administrador inicial; inutiliza as senhas públicas de exemplo. |
+| Configuração insegura em produção | `ProductionSetup` impede a subida com Basic Auth, dados de demonstração, cookie sem `Secure`, sem `EMAIL_CODE_SECRET` ou sem o super administrador inicial; inutiliza as senhas públicas de exemplo. |
 | Segredos expostos | Tudo em variáveis de ambiente (`.env` fora do git); imagem Docker sem segredos e rodando sem root; MySQL só em `127.0.0.1`. |
 | Dependências vulneráveis | Spring Boot 4.1.3, com Tomcat, Jackson e Spring Security sem vulnerabilidades conhecidas na base OSV na data da atualização. |
 

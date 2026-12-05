@@ -132,7 +132,7 @@ Os casos de uso de cadastro simples (UC-03, UC-06, UC-13, UC-14) seguem o padrã
 - 2a. E-mail já usado → 409 `email.already-in-use` (RN-01).
 - 2b. Dados inválidos → 400 com um erro por campo.
 - 4a. Senha errada → 400 `invalid_grant`; na quinta seguida para o mesmo e-mail, o login trava (429 + `Retry-After`, RN-13).
-- 3a. Código errado, vencido ou sem tentativas restantes → 400 `email-confirmation.invalid-code` (RN-54). Reenvio por `POST /auth/email-confirmation/resend`: sempre 204, no máximo 5 códigos por hora.
+- 3a. Código errado, vencido ou sem tentativas restantes → 400 `email-confirmation.invalid-code` (RN-54). Reenvio por `POST /auth/email-confirmation/resend`: 204, no máximo 5 códigos por conta por hora. Um IP com 10 códigos errados ou mais de 3 reenvios numa hora → 429 + `Retry-After` (RN-55).
 - 4a. Senha errada → 400 `invalid_grant`; na quinta seguida para o mesmo e-mail, o login trava (429 + `Retry-After`, RN-13).
 - 4b. Conta bloqueada ou encerrada há mais de 30 dias → login recusado, só depois de a senha conferir (RN-12).
 - 4c. E-mail ainda não confirmado → 403 `auth.email-not-confirmed`, só depois de a senha conferir (RN-54).
