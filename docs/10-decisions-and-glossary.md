@@ -20,7 +20,7 @@
 | D-14 | Prazo de 60 minutos para pagar, com cancelamento automático. | Pedido aguardando para sempre. | Libera o uso do cupom e não deixa pedidos órfãos. |
 | D-15 | Estoque opcional (`stock_quantity` vazio = sem controle). | Estoque obrigatório. | Veículos sob encomenda não têm estoque; os de pronta entrega têm. |
 | D-16 | Baixa do estoque no pagamento aprovado, não no checkout. | Reservar no checkout. | Pedido não pago não segura unidade; a disputa pela última unidade é resolvida no `UPDATE` condicional. |
-| D-17 | Erros em lista `[{userMessage, developerMessage}]` com mensagens próprias. | Formato padrão do Spring (`ProblemDetail`). | Uma mensagem por campo, pronta para a tela, e nenhuma informação interna. |
+| D-17 | Erros em lista `[{code, userMessage, developerMessage}]` com mensagens próprias; o `code` é a chave da mensagem, estável para o frontend decidir sem depender do texto. | Formato padrão do Spring (`ProblemDetail`). | Uma mensagem por campo, pronta para a tela, e nenhuma informação interna. |
 | D-18 | `open-in-view` ligado. | Consultas com `JOIN FETCH` em cada service. | Simplicidade: os DTOs leem relacionamentos `LAZY` no controller; o volume do sistema não justifica a otimização. |
 | D-19 | Migrations editáveis enquanto não há produção. | Uma migration corretiva para cada ajuste. | Histórico de schema limpo; nenhum banco real depende das versões aplicadas. |
 | D-20 | Imagens em disco, com só a URL no banco, e cache de 30 dias. | Imagem em Base64 no banco. | Banco menor e imagem servida como arquivo estático, que o navegador guarda em cache. |

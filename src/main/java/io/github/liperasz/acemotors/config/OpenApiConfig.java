@@ -72,6 +72,8 @@ public class OpenApiConfig {
                                                 .addString("write", "Criar, alterar e excluir")))))
                         .addSchemas("ApiError", new ObjectSchema()
                                 .description("Erro no formato padrão da API")
+                                .addProperty("code", new StringSchema()
+                                        .description("Código estável do erro (ex: auth.email-not-confirmed)"))
                                 .addProperty("userMessage", new StringSchema().description("Mensagem para o usuário"))
                                 .addProperty("developerMessage", new StringSchema().description("Detalhe técnico"))))
                 .security(List.of(

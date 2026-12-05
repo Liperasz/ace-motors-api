@@ -51,6 +51,6 @@ public class ApiAuthErrorHandler implements AuthenticationEntryPoint, AccessDeni
         response.setStatus(status.value());
         response.setContentType(MediaType.APPLICATION_JSON_VALUE);
         response.setCharacterEncoding(StandardCharsets.UTF_8.name());
-        objectMapper.writeValue(response.getOutputStream(), List.of(new ApiError(userMessage, developerMessage)));
+        objectMapper.writeValue(response.getOutputStream(), List.of(new ApiError(key, userMessage, developerMessage)));
     }
 }

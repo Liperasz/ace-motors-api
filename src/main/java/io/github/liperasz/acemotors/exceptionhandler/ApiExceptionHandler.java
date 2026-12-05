@@ -41,7 +41,8 @@ import java.util.Map;
 import java.util.UUID;
 
 // Trata as exceções de todos os controllers em um lugar só.
-// Toda resposta de erro é uma lista de ApiError (mensagem para o usuário + mensagem para o desenvolvedor).
+// Toda resposta de erro é uma lista de ApiError: um código estável (a chave da mensagem, para o frontend decidir o que
+// fazer sem depender do texto), a mensagem para o usuário e a mensagem para o desenvolvedor.
 // O developerMessage explica o erro sem detalhes internos: nada de nome de classe, SQL, tabela ou pilha
 // (isso fica só no log)
 @ControllerAdvice
@@ -62,15 +63,19 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
         this.messageSource = messageSource;
     }
 
-    public record ApiError(String userMessage, String developerMessage) {
+    // code: a chave da mensagem (ex: auth.email-not-confirmed); erro de campo do corpo usa field.invalid
+    public record ApiError(String code, String userMessage, String developerMessage) {
     }
+
+    // Código de erro de campo: cada campo tem a mensagem da anotação, mas o código é um só
+    public static final String FIELD_INVALID = "field.invalid";
 
     // JSON mal formado ou com atributo desconhecido
     @Override
     protected ResponseEntity<Object> handleHttpMessageNotReadable(HttpMessageNotReadableException ex,
             HttpHeaders headers, HttpStatusCode status, WebRequest request) {
 
-        List<ApiError> errors = List.of(new ApiError(message("message.invalid"), unreadableBody(ex)));
+        List<ApiError> errors = List.of(error("message.invalid", unreadableBody(ex)));
         return handleExceptionInternal(ex, errors, headers, HttpStatus.BAD_REQUEST, request);
     }
 
@@ -91,8 +96,8 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
             HttpHeaders headers, HttpStatusCode status, WebRequest request) {
 
         List<ApiError> errors = ex.getAllErrors().stream()
-                .map(error -> new ApiError(messageSource.getMessage(error, LocaleContextHolder.getLocale()),
-                        "Parâmetro inválido"))
+                .map(error -> new ApiError("parameter.invalid",
+                        messageSource.getMessage(error, LocaleContextHolder.getLocale()), "Parâmetro inválido"))
                 .toList();
         return handleExceptionInternal(ex, errors, headers, HttpStatus.BAD_REQUEST, request);
     }
@@ -103,7 +108,7 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
         String developerMessage = ex instanceof ResourceNotFoundException
                 ? ex.getMessage()
                 : "Registro não encontrado";
-        List<ApiError> errors = List.of(new ApiError(message("resource.not-found"), developerMessage));
+        List<ApiError> errors = List.of(error("resource.not-found", developerMessage));
         return handleExceptionInternal(ex, errors, new HttpHeaders(), HttpStatus.NOT_FOUND, request);
     }
 
@@ -122,13 +127,13 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
                     .findFirst()
                     .orElse("resource.conflict");
 
-            List<ApiError> errors = List.of(new ApiError(message(key), "Registro duplicado"));
+            List<ApiError> errors = List.of(error(key, "Registro duplicado"));
             return handleExceptionInternal(ex, errors, new HttpHeaders(), HttpStatus.CONFLICT, request);
         }
 
         // Ex: excluir um registro que outros ainda usam. A mensagem do banco (tabela, constraint) fica só no log
         logger.warn("Violação de integridade: " + rootCause(ex));
-        List<ApiError> errors = List.of(new ApiError(message("resource.operation-not-allowed"),
+        List<ApiError> errors = List.of(error("resource.operation-not-allowed",
                 "O registro é usado por outros dados"));
         return handleExceptionInternal(ex, errors, new HttpHeaders(), HttpStatus.BAD_REQUEST, request);
     }
@@ -136,7 +141,7 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     // Parâmetro com tipo errado na URL (ex: /categories/abc)
     @ExceptionHandler(MethodArgumentTypeMismatchException.class)
     public ResponseEntity<Object> handleTypeMismatch(MethodArgumentTypeMismatchException ex, WebRequest request) {
-        List<ApiError> errors = List.of(new ApiError(message("parameter.invalid"),
+        List<ApiError> errors = List.of(error("parameter.invalid",
                 "Valor inválido para o parâmetro " + ex.getName()));
         return handleExceptionInternal(ex, errors, new HttpHeaders(), HttpStatus.BAD_REQUEST, request);
     }
@@ -144,7 +149,7 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     // Ordenação por um campo que não existe (ex: ?sort=abc)
     @ExceptionHandler(PropertyReferenceException.class)
     public ResponseEntity<Object> handlePropertyReference(PropertyReferenceException ex, WebRequest request) {
-        List<ApiError> errors = List.of(new ApiError(message("parameter.invalid"),
+        List<ApiError> errors = List.of(error("parameter.invalid",
                 "Não é possível ordenar por " + ex.getPropertyName()));
         return handleExceptionInternal(ex, errors, new HttpHeaders(), HttpStatus.BAD_REQUEST, request);
     }
@@ -153,7 +158,7 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     // deslocamento não cabe no banco (ex: ?page=2147483647): o Spring Data recusa antes de consultar
     @ExceptionHandler(InvalidDataAccessApiUsageException.class)
     public ResponseEntity<Object> handleInvalidDataAccess(InvalidDataAccessApiUsageException ex, WebRequest request) {
-        List<ApiError> errors = List.of(new ApiError(message("parameter.invalid"), "Paginação ou ordenação inválida"));
+        List<ApiError> errors = List.of(error("parameter.invalid", "Paginação ou ordenação inválida"));
         return handleExceptionInternal(ex, errors, new HttpHeaders(), HttpStatus.BAD_REQUEST, request);
     }
 
@@ -163,14 +168,14 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
         HttpHeaders headers = new HttpHeaders();
         headers.set(HttpHeaders.RETRY_AFTER, String.valueOf(ex.getRetryAfterSeconds()));
 
-        List<ApiError> errors = List.of(new ApiError(message(ex.getMessageKey()), ex.getMessage()));
+        List<ApiError> errors = List.of(error(ex.getMessageKey(), ex.getMessage()));
         return handleExceptionInternal(ex, errors, headers, HttpStatus.TOO_MANY_REQUESTS, request);
     }
 
     // Regras de negócio (ex: cliente inativo, cupom expirado)
     @ExceptionHandler(BusinessException.class)
     public ResponseEntity<Object> handleBusiness(BusinessException ex, WebRequest request) {
-        List<ApiError> errors = List.of(new ApiError(message(ex.getMessageKey()), ex.getMessage()));
+        List<ApiError> errors = List.of(error(ex.getMessageKey(), ex.getMessage()));
         return handleExceptionInternal(ex, errors, new HttpHeaders(), ex.getStatus(), request);
     }
 
@@ -179,7 +184,7 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(ConcurrencyFailureException.class)
     public ResponseEntity<Object> handleConcurrencyFailure(ConcurrencyFailureException ex, WebRequest request) {
         logger.warn("Disputa pelo mesmo registro: " + rootCause(ex));
-        List<ApiError> errors = List.of(new ApiError(message("resource.conflict"), "Disputa pelo mesmo registro"));
+        List<ApiError> errors = List.of(error("resource.conflict", "Disputa pelo mesmo registro"));
         return handleExceptionInternal(ex, errors, new HttpHeaders(), HttpStatus.CONFLICT, request);
     }
 
@@ -192,7 +197,7 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
 
         HttpStatus status = loggedIn ? HttpStatus.FORBIDDEN : HttpStatus.UNAUTHORIZED;
         String key = loggedIn ? "auth.forbidden" : "auth.unauthorized";
-        List<ApiError> errors = List.of(new ApiError(message(key), "Acesso negado"));
+        List<ApiError> errors = List.of(error(key, "Acesso negado"));
         return handleExceptionInternal(ex, errors, new HttpHeaders(), status, request);
     }
 
@@ -203,7 +208,7 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
         String errorId = UUID.randomUUID().toString();
         logger.error("Erro inesperado (código " + errorId + ")", ex);
 
-        List<ApiError> errors = List.of(new ApiError(message("error.unexpected"), "Código do erro: " + errorId));
+        List<ApiError> errors = List.of(error("error.unexpected", "Código do erro: " + errorId));
         return handleExceptionInternal(ex, errors, new HttpHeaders(), HttpStatus.INTERNAL_SERVER_ERROR, request);
     }
 
@@ -216,7 +221,7 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
         if (body == null || body instanceof ProblemDetail) {
             String key = statusCode.value() == 404 ? "resource.not-found" : "request.invalid";
             String developerMessage = body instanceof ProblemDetail problem ? problem.getDetail() : ex.getMessage();
-            body = List.of(new ApiError(message(key), developerMessage));
+            body = List.of(error(key, developerMessage));
         }
 
         // O erro sai sempre em JSON, mesmo quando o cliente pediu outro formato (ex: Accept: application/pdf no
@@ -228,9 +233,13 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
         return super.handleExceptionInternal(ex, body, jsonHeaders, statusCode, request);
     }
 
+    private ApiError error(String key, String developerMessage) {
+        return new ApiError(key, message(key), developerMessage);
+    }
+
     private ApiError toApiError(FieldError fieldError) {
         String userMessage = messageSource.getMessage(withSimpleFieldName(fieldError), LocaleContextHolder.getLocale());
-        return new ApiError(userMessage, "Campo inválido: " + fieldError.getField());
+        return new ApiError(FIELD_INVALID, userMessage, "Campo inválido: " + fieldError.getField());
     }
 
     // Campo dentro de uma lista (specs[0].label, specTemplate[2]): o nome em português é o do último trecho,

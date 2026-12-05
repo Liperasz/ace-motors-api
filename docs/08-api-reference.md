@@ -22,10 +22,10 @@ O contrato completo (corpos, respostas, parâmetros e exemplos) é gerado pelo p
 Todo erro, inclusive 401, 403 e 500, sai como **lista**:
 
 ```json
-[ { "userMessage": "Nome é obrigatório(a)", "developerMessage": "Campo inválido: name" } ]
+[ { "code": "field.invalid", "userMessage": "Nome é obrigatório(a)", "developerMessage": "Campo inválido: name" } ]
 ```
 
-O `userMessage` vem em português, pronto para a tela; o `developerMessage` ajuda quem integra, sem nunca trazer nome de classe, SQL ou detalhes internos.
+O `code` é a chave estável da mensagem (ex: `auth.email-not-confirmed`), para o cliente decidir sem depender do texto; erro de campo do corpo sai com `field.invalid` e de parâmetro da URL com `parameter.invalid`. O `userMessage` vem em português, pronto para a tela; o `developerMessage` ajuda quem integra, sem nunca trazer nome de classe, SQL ou detalhes internos.
 
 | Status | Quando |
 |---|---|
