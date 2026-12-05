@@ -107,6 +107,7 @@ abstract class AbuseTestSupport extends AuditTestBase {
         Response response = call(HttpMethod.POST, "/auth/register", null,
                 "{\"name\":\"Cliente " + prefix + "\",\"email\":\"" + email + "\",\"password\":\"" + PASSWORD + "\"}");
         assertThat(response.status()).as("cadastro: %s", response.body()).isEqualTo(201);
+        confirmEmail(email);
         return email;
     }
 

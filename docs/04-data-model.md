@@ -18,6 +18,7 @@ erDiagram
     permission ||--o{ person_permission : "é dada em"
     person ||--o{ refresh_token : "abre sessão"
     person ||--o{ password_recovery : "pede"
+    person ||--o{ email_confirmation : "confirma o e-mail com"
     client ||--o{ client_status_history : "muda de status"
     administrator |o--o{ client_status_history : "registra"
     client ||--o{ saved_payment_method : "salva"
@@ -27,6 +28,7 @@ erDiagram
         varchar name
         varchar email UK
         varchar password_hash
+        datetime email_confirmed_at
     }
     client {
         bigint id PK, FK
@@ -70,6 +72,13 @@ erDiagram
         bigint id PK
         bigint person_id FK
         varchar token UK
+        boolean used
+    }
+    email_confirmation {
+        bigint id PK
+        bigint person_id FK
+        varchar code_hash
+        int attempts
         boolean used
     }
     client_status_history {
@@ -278,6 +287,7 @@ Dados comuns a toda pessoa que entra no sistema. É a raiz da herança: `client`
 | `name` | varchar(255) | sim |  | Nome completo. |
 | `email` | varchar(255) | sim | UK | E-mail de login, sem espaços e em minúsculas; único entre todas as pessoas, diferenciando acento (collation `utf8mb4_0900_as_ci`). |
 | `password_hash` | varchar(255) | sim |  | Hash BCrypt da senha. |
+| `email_confirmed_at` | datetime | não |  | Quando o e-mail foi confirmado pelo código do cadastro (nulo = ainda não entra). Administradores e contas de exemplo nascem com a data. |
 | `created_at` | datetime | sim |  | Quando o registro foi criado (UTC). |
 | `updated_at` | datetime | sim |  | Última alteração (UTC). |
 
@@ -405,6 +415,20 @@ Links de recuperação de senha. Guarda só o hash do token.
 | `token` | varchar(255) | sim | UK | SHA-256 do token do link (o token em si não é guardado). |
 | `used` | boolean | sim |  | Se o link já foi usado. |
 | `expires_at` | datetime | sim |  | Fim da validade (30 min). |
+| `created_at` | datetime | sim |  | Quando o registro foi criado (UTC). |
+
+#### `email_confirmation`
+
+Códigos de confirmação do e-mail no cadastro. Guarda só o hash do código.
+
+| Coluna | Tipo | Obrigatória | Chave | Descrição |
+|---|---|---|---|---|
+| `id` | bigint | sim | PK | Identificador. |
+| `person_id` | bigint | sim | FK → `person` | Pessoa que se cadastrou. |
+| `code_hash` | varchar(255) | sim |  | SHA-256 do código de 6 dígitos (o código em si não é guardado). |
+| `attempts` | int | sim |  | Erros de digitação neste código (5 invalidam o código). |
+| `used` | boolean | sim |  | Se o código já foi usado ou substituído por um reenvio. |
+| `expires_at` | datetime | sim |  | Fim da validade (15 min). |
 | `created_at` | datetime | sim |  | Quando o registro foi criado (UTC). |
 
 ### Catálogo

@@ -35,7 +35,8 @@ public final class RouteRules {
             boolean checkScopes) {
         // Públicas: login, logout, cadastro, recuperação de senha, catálogo e imagens
         auth.requestMatchers(HttpMethod.POST, "/oauth/token", "/oauth/revoke", "/auth/register",
-                "/auth/password-recovery", "/auth/password-reset").permitAll();
+                "/auth/password-recovery", "/auth/password-reset", "/auth/email-confirmation",
+                "/auth/email-confirmation/resend").permitAll();
         auth.requestMatchers(HttpMethod.GET, "/products/*/status-history").access(access(ADMINISTRATOR, checkScopes));
         auth.requestMatchers(HttpMethod.GET, "/products", "/products/**", "/categories", "/categories/**",
                 "/reviews/*", "/uploads/**").permitAll();

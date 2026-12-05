@@ -98,8 +98,12 @@ abstract class EnvironmentTestSupport extends AuditTestBase {
     // Cadastro e pessoas
 
     protected Response register(String email) {
-        return call(HttpMethod.POST, "/auth/register", null,
+        Response response = call(HttpMethod.POST, "/auth/register", null,
                 "{\"name\":\"Cliente Portabilidade\",\"email\":\"" + email + "\",\"password\":\"" + PASSWORD + "\"}");
+        if (response.status() == 201) {
+            confirmEmail(email);
+        }
+        return response;
     }
 
     protected Buyer newBuyer(String prefix) {

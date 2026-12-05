@@ -12,6 +12,8 @@ POST;/oauth/revoke;;PUBLIC;
 POST;/auth/register;;PUBLIC;
 POST;/auth/password-recovery;;PUBLIC;
 POST;/auth/password-reset;;PUBLIC;
+POST;/auth/email-confirmation;;PUBLIC;
+POST;/auth/email-confirmation/resend;;PUBLIC;
 #
 # Catálogo: leitura pública (GET /products/** e /categories/**), escrita do administrador
 GET;/products;;PUBLIC;

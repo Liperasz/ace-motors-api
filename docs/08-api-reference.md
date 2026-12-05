@@ -49,9 +49,11 @@ O `userMessage` vem em português, pronto para a tela; o `developerMessage` ajud
 
 | Método | Caminho | Descrição | Quem | Permissão |
 |---|---|---|---|---|
+| `POST` | `/auth/email-confirmation` | Confirmar o e-mail do cadastro com o código de 6 dígitos (204; código errado → 400) | Público | — |
+| `POST` | `/auth/email-confirmation/resend` | Reenviar o código de confirmação (sempre 204) | Público | — |
 | `POST` | `/auth/password-recovery` | Pedir o link de recuperação de senha (sempre 204) | Público | — |
 | `POST` | `/auth/password-reset` | Definir senha nova com o token do link | Público | — |
-| `POST` | `/auth/register` | Cadastrar cliente | Público | — |
+| `POST` | `/auth/register` | Cadastrar cliente (201; envia o código de confirmação por e-mail, e a conta só entra depois dele) | Público | — |
 | `POST` | `/oauth/revoke` | Logout: revoga o refresh token e apaga o cookie | Público | — |
 | `POST` | `/oauth/token` | Login (grant_type=password) ou renovação (grant_type=refresh_token) | Público | — |
 

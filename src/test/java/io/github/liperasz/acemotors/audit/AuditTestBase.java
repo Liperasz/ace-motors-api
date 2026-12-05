@@ -81,6 +81,12 @@ public abstract class AuditTestBase {
         return (String) body.get("access_token");
     }
 
+    // Cadastro novo só entra depois do código do e-mail (que vai para o log/e-mail simulado e não é lido pelos testes).
+    // Os testes que precisam de um cliente logado confirmam o e-mail direto no banco
+    protected void confirmEmail(String email) {
+        jdbc.update("UPDATE person SET email_confirmed_at = NOW(6) WHERE email = ?", email);
+    }
+
     protected static String uniqueEmail(String prefix) {
         return prefix + "." + UUID.randomUUID() + "@test.com";
     }

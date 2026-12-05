@@ -33,6 +33,10 @@ public class Person {
     @Column(nullable = false, updatable = false)
     private Instant createdAt;
 
+    // Quando o e-mail foi confirmado pelo código do cadastro. Sem isso o cliente não entra (administrador: sempre confirmado)
+    @Column
+    private Instant emailConfirmedAt;
+
     // Permissões de acesso. LAZY: só são lidas no login (AppUserDetailsService)
     @ManyToMany(fetch = FetchType.LAZY)
     @JoinTable(name = "person_permission",
@@ -74,6 +78,14 @@ public class Person {
 
     public void setPasswordHash(String passwordHash) {
         this.passwordHash = passwordHash;
+    }
+
+    public Instant getEmailConfirmedAt() {
+        return emailConfirmedAt;
+    }
+
+    public void setEmailConfirmedAt(Instant emailConfirmedAt) {
+        this.emailConfirmedAt = emailConfirmedAt;
     }
 
     public Instant getUpdatedAt() {

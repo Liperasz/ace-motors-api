@@ -72,7 +72,10 @@ public class AppUserDetailsService implements UserDetailsService {
             enabled = admin.getStatus() == AdministratorStatus.ACTIVE;
         }
 
-        return new AppUser(person, enabled, locked, authoritiesOf(person));
+        // Administrador é criado pela administração (já confirmado); cliente confirma pelo código do cadastro
+        boolean emailConfirmed = person instanceof Administrator || person.getEmailConfirmedAt() != null;
+
+        return new AppUser(person, enabled, locked, emailConfirmed, authoritiesOf(person));
     }
 
     // As permissões gravadas no banco + o perfil (ROLE_ADMINISTRATOR ou ROLE_CLIENT)

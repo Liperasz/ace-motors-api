@@ -92,6 +92,7 @@ abstract class MoneyTestSupport extends AuditTestBase {
         expectStatus(call(HttpMethod.POST, "/auth/register", null,
                 "{\"name\":\"Cliente " + prefix + "\",\"email\":\"" + email + "\",\"password\":\"" + PASSWORD + "\"}"),
                 201, "cadastro");
+        confirmEmail(email);
         String token = login(email, PASSWORD);
         long addressId = expectStatus(call(HttpMethod.POST, "/me/addresses", token, addressJson(street)),
                 201, "endereço").id();

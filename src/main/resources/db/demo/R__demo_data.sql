@@ -68,17 +68,17 @@ INSERT IGNORE INTO coupon (id, code, type, value, start_date, expiration_date, m
     (102, 'VIP20', 'PERCENTAGE', '20.00', '2026-06-01', '2027-06-30', 10, 0, 1),
     (103, 'FROTA50K', 'FIXED_VALUE', '50000.00', '2026-01-01', '2027-12-31', 30, 0, 0);
 
-INSERT IGNORE INTO person (id, name, email, password_hash, created_at, updated_at) VALUES
-    (101, 'Carlos Mendes', 'carlos.mendes@email.com', '$2a$10$/r4NBn.eMyGMY3ZzuXCEf.28Ax7zvMlAJybXnEJQTYVSc7VqaJIES', NOW(6) - INTERVAL 288000 MINUTE, NOW(6) - INTERVAL 288000 MINUTE),
-    (102, 'Juliana Ferreira', 'juliana.ferreira@email.com', '$2a$10$/r4NBn.eMyGMY3ZzuXCEf.28Ax7zvMlAJybXnEJQTYVSc7VqaJIES', NOW(6) - INTERVAL 276480 MINUTE, NOW(6) - INTERVAL 276480 MINUTE),
-    (103, 'Rafael Oliveira', 'rafael.oliveira@email.com', '$2a$10$/r4NBn.eMyGMY3ZzuXCEf.28Ax7zvMlAJybXnEJQTYVSc7VqaJIES', NOW(6) - INTERVAL 264960 MINUTE, NOW(6) - INTERVAL 264960 MINUTE),
-    (104, 'Mariana Costa', 'mariana.costa@email.com', '$2a$10$/r4NBn.eMyGMY3ZzuXCEf.28Ax7zvMlAJybXnEJQTYVSc7VqaJIES', NOW(6) - INTERVAL 253440 MINUTE, NOW(6) - INTERVAL 253440 MINUTE),
-    (105, 'Pedro Almeida', 'pedro.almeida@email.com', '$2a$10$/r4NBn.eMyGMY3ZzuXCEf.28Ax7zvMlAJybXnEJQTYVSc7VqaJIES', NOW(6) - INTERVAL 241920 MINUTE, NOW(6) - INTERVAL 241920 MINUTE),
-    (106, 'Fernanda Rocha', 'fernanda.rocha@email.com', '$2a$10$/r4NBn.eMyGMY3ZzuXCEf.28Ax7zvMlAJybXnEJQTYVSc7VqaJIES', NOW(6) - INTERVAL 230400 MINUTE, NOW(6) - INTERVAL 230400 MINUTE),
-    (107, 'Lucas Martins', 'lucas.martins@email.com', '$2a$10$/r4NBn.eMyGMY3ZzuXCEf.28Ax7zvMlAJybXnEJQTYVSc7VqaJIES', NOW(6) - INTERVAL 218880 MINUTE, NOW(6) - INTERVAL 218880 MINUTE),
-    (108, 'Beatriz Santos', 'beatriz.santos@email.com', '$2a$10$/r4NBn.eMyGMY3ZzuXCEf.28Ax7zvMlAJybXnEJQTYVSc7VqaJIES', NOW(6) - INTERVAL 207360 MINUTE, NOW(6) - INTERVAL 207360 MINUTE),
-    (109, 'Gustavo Pereira', 'gustavo.pereira@email.com', '$2a$10$/r4NBn.eMyGMY3ZzuXCEf.28Ax7zvMlAJybXnEJQTYVSc7VqaJIES', NOW(6) - INTERVAL 195840 MINUTE, NOW(6) - INTERVAL 195840 MINUTE),
-    (110, 'Cliente removido', 'removed-110@anonymized.invalid', '$2a$10$/r4NBn.eMyGMY3ZzuXCEf.28Ax7zvMlAJybXnEJQTYVSc7VqaJIES', NOW(6) - INTERVAL 184320 MINUTE, NOW(6) - INTERVAL 184320 MINUTE);
+INSERT IGNORE INTO person (id, name, email, password_hash, created_at, updated_at, email_confirmed_at) VALUES
+    (101, 'Carlos Mendes', 'carlos.mendes@email.com', '$2a$10$/r4NBn.eMyGMY3ZzuXCEf.28Ax7zvMlAJybXnEJQTYVSc7VqaJIES', NOW(6) - INTERVAL 288000 MINUTE, NOW(6) - INTERVAL 288000 MINUTE, NOW(6) - INTERVAL 1 MINUTE),
+    (102, 'Juliana Ferreira', 'juliana.ferreira@email.com', '$2a$10$/r4NBn.eMyGMY3ZzuXCEf.28Ax7zvMlAJybXnEJQTYVSc7VqaJIES', NOW(6) - INTERVAL 276480 MINUTE, NOW(6) - INTERVAL 276480 MINUTE, NOW(6) - INTERVAL 1 MINUTE),
+    (103, 'Rafael Oliveira', 'rafael.oliveira@email.com', '$2a$10$/r4NBn.eMyGMY3ZzuXCEf.28Ax7zvMlAJybXnEJQTYVSc7VqaJIES', NOW(6) - INTERVAL 264960 MINUTE, NOW(6) - INTERVAL 264960 MINUTE, NOW(6) - INTERVAL 1 MINUTE),
+    (104, 'Mariana Costa', 'mariana.costa@email.com', '$2a$10$/r4NBn.eMyGMY3ZzuXCEf.28Ax7zvMlAJybXnEJQTYVSc7VqaJIES', NOW(6) - INTERVAL 253440 MINUTE, NOW(6) - INTERVAL 253440 MINUTE, NOW(6) - INTERVAL 1 MINUTE),
+    (105, 'Pedro Almeida', 'pedro.almeida@email.com', '$2a$10$/r4NBn.eMyGMY3ZzuXCEf.28Ax7zvMlAJybXnEJQTYVSc7VqaJIES', NOW(6) - INTERVAL 241920 MINUTE, NOW(6) - INTERVAL 241920 MINUTE, NOW(6) - INTERVAL 1 MINUTE),
+    (106, 'Fernanda Rocha', 'fernanda.rocha@email.com', '$2a$10$/r4NBn.eMyGMY3ZzuXCEf.28Ax7zvMlAJybXnEJQTYVSc7VqaJIES', NOW(6) - INTERVAL 230400 MINUTE, NOW(6) - INTERVAL 230400 MINUTE, NOW(6) - INTERVAL 1 MINUTE),
+    (107, 'Lucas Martins', 'lucas.martins@email.com', '$2a$10$/r4NBn.eMyGMY3ZzuXCEf.28Ax7zvMlAJybXnEJQTYVSc7VqaJIES', NOW(6) - INTERVAL 218880 MINUTE, NOW(6) - INTERVAL 218880 MINUTE, NOW(6) - INTERVAL 1 MINUTE),
+    (108, 'Beatriz Santos', 'beatriz.santos@email.com', '$2a$10$/r4NBn.eMyGMY3ZzuXCEf.28Ax7zvMlAJybXnEJQTYVSc7VqaJIES', NOW(6) - INTERVAL 207360 MINUTE, NOW(6) - INTERVAL 207360 MINUTE, NOW(6) - INTERVAL 1 MINUTE),
+    (109, 'Gustavo Pereira', 'gustavo.pereira@email.com', '$2a$10$/r4NBn.eMyGMY3ZzuXCEf.28Ax7zvMlAJybXnEJQTYVSc7VqaJIES', NOW(6) - INTERVAL 195840 MINUTE, NOW(6) - INTERVAL 195840 MINUTE, NOW(6) - INTERVAL 1 MINUTE),
+    (110, 'Cliente removido', 'removed-110@anonymized.invalid', '$2a$10$/r4NBn.eMyGMY3ZzuXCEf.28Ax7zvMlAJybXnEJQTYVSc7VqaJIES', NOW(6) - INTERVAL 184320 MINUTE, NOW(6) - INTERVAL 184320 MINUTE, NOW(6) - INTERVAL 1 MINUTE);
 
 INSERT IGNORE INTO client (id, status, deactivated_at, anonymized_at) VALUES
     (101, 'ACTIVE', NULL, NULL),

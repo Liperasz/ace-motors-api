@@ -1,11 +1,14 @@
 package io.github.liperasz.acemotors.controller;
 
+import io.github.liperasz.acemotors.dto.auth.EmailConfirmationRequest;
+import io.github.liperasz.acemotors.dto.auth.EmailConfirmationResendRequest;
 import io.github.liperasz.acemotors.dto.auth.PasswordRecoveryRequest;
 import io.github.liperasz.acemotors.dto.auth.PasswordResetRequest;
 import io.github.liperasz.acemotors.dto.client.ClientCreateRequest;
 import io.github.liperasz.acemotors.dto.client.ClientResponse;
 import io.github.liperasz.acemotors.entity.Client;
 import io.github.liperasz.acemotors.service.ClientService;
+import io.github.liperasz.acemotors.service.EmailConfirmationService;
 import io.github.liperasz.acemotors.service.PasswordService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -27,16 +30,23 @@ public class AuthController {
 
     private final PasswordService passwordService;
 
-    public AuthController (ClientService clientService, PasswordService passwordService) {
+    private final EmailConfirmationService emailConfirmationService;
+
+    public AuthController (ClientService clientService, PasswordService passwordService,
+                           EmailConfirmationService emailConfirmationService) {
         this.clientService = clientService;
         this.passwordService = passwordService;
+        this.emailConfirmationService = emailConfirmationService;
     }
 
-    // Cadastro -> 201 + Location: /me (onde o cliente vê os próprios dados depois do login)
-    @Operation(summary = "Cadastrar cliente")
+    // Cadastro -> 201 + Location: /me. A conta só entra depois de confirmar o e-mail com o código enviado
+    @Operation(summary = "Cadastrar cliente (envia o código de confirmação por e-mail)")
     @PostMapping("/register")
     public ResponseEntity<ClientResponse> register(@Valid @RequestBody ClientCreateRequest request) {
+        emailConfirmationService.ensureAvailable();
+
         Client client = clientService.create(request);
+        emailConfirmationService.sendCode(client);
 
         URI location = ServletUriComponentsBuilder.fromCurrentContextPath().path("/me").build().toUri();
         return ResponseEntity.created(location).body(ClientResponse.from(client));
@@ -57,5 +67,21 @@ public class AuthController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void resetPassword(@Valid @RequestBody PasswordResetRequest request) {
         passwordService.reset(request);
+    }
+
+    // Código do e-mail no cadastro -> 204. Código errado, vencido ou sem tentativas -> 400 email-confirmation.invalid-code
+    @Operation(summary = "Confirmar o e-mail do cadastro com o código de 6 dígitos")
+    @PostMapping("/email-confirmation")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void confirmEmail(@Valid @RequestBody EmailConfirmationRequest request) {
+        emailConfirmationService.confirm(request.email(), request.code());
+    }
+
+    // Novo código -> sempre 204, mesmo para e-mail sem conta ou já confirmado
+    @Operation(summary = "Reenviar o código de confirmação (sempre 204)")
+    @PostMapping("/email-confirmation/resend")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void resendConfirmation(@Valid @RequestBody EmailConfirmationResendRequest request) {
+        emailConfirmationService.resend(request.email());
     }
 }

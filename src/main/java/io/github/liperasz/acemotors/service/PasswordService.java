@@ -94,7 +94,7 @@ public class PasswordService {
     public void requestRecovery(String email) {
 
         // Em produção sem e-mail configurado não há como entregar o link com segurança
-        if (!mailService.canSendRecoveryLink()) {
+        if (!mailService.canDeliverAccessCodes()) {
             throw new BusinessException("password-recovery.unavailable", "E-mail desligado em produção",
                     HttpStatus.SERVICE_UNAVAILABLE);
         }
@@ -151,6 +151,10 @@ public class PasswordService {
         }
 
         recovery.setUsed(true);
+        // Quem recebeu o link no e-mail provou que tem a caixa de entrada: o e-mail também fica confirmado
+        if (person.getEmailConfirmedAt() == null) {
+            person.setEmailConfirmedAt(Instant.now());
+        }
         updatePassword(person, request.newPassword());
     }
 

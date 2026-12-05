@@ -21,6 +21,7 @@ Mudanças da API (2026-12-01) que **quebram** o que o frontend fazia antes e que
 | `DELETE /administrators/{id}` excluía | Agora **desativa** (e `POST /administrators/{id}/reactivate` reativa); só o super administrador gerencia administradores |
 | `GET /products` trazia produtos `INACTIVE` para todos | Para quem não é administrador, `INACTIVE` não aparece (nem com `status=INACTIVE`) e o detalhe dá 404 |
 | Senha de até 100 caracteres | Mínimo de 8 caracteres e máximo de 72 **bytes** (letra acentuada conta 2) |
+| Cliente novo entrava logo depois de `POST /auth/register` | A conta só entra depois de confirmar o e-mail: o cadastro envia um código de 6 dígitos e `POST /auth/email-confirmation` o confirma. Antes disso o login responde `403` `auth.email-not-confirmed`. Veja a seção 7 |
 
 Novidades:
 
@@ -146,7 +147,7 @@ Trocar a senha, trocar o e-mail, redefinir a senha, ser bloqueado ou desativar a
 
 | Área | Rotas | Quem |
 |---|---|---|
-| Pública | `POST /oauth/*`, `POST /auth/register`, `POST /auth/password-recovery`, `POST /auth/password-reset`, `GET /products/**`, `GET /categories/**`, `GET /reviews/{id}`, `GET /uploads/**` | qualquer um |
+| Pública | `POST /oauth/*`, `POST /auth/register`, `POST /auth/email-confirmation`, `POST /auth/email-confirmation/resend`, `POST /auth/password-recovery`, `POST /auth/password-reset`, `GET /products/**`, `GET /categories/**`, `GET /reviews/{id}`, `GET /uploads/**` | qualquer um |
 | Minha conta | `GET`/`PUT /me`, `PUT /me/password` | cliente ou administrador |
 | Área do cliente | `/me/...` (endereços, telefones, formas de pagamento, favoritos, carrinho, pedidos, pagamentos, avaliações, cupom) | cliente |
 | Administração | `/clients`, `/orders`, `/payments`, `/coupons`, `/administrators`, `/reports`, escrita em `/products` e `/categories`, `DELETE /reviews/{id}` | administrador |
@@ -209,8 +210,17 @@ Cada produto tem uma **galeria** de até 12 imagens; a primeira (posição 0) é
 - O detalhe (`GET /products/{id}`) traz `description` (a frase curta), `longDescription` (o texto editorial, pode ser nulo) e `specs`: `[{label, value}]` já na ordem de exibição (ex.: `Potência` / `2.150 cv`). Cada tipo de veículo tem rótulos diferentes; não fixe colunas.
 - Formulário do administrador: `GET /categories/{id}/spec-template` devolve os rótulos de costume do tipo escolhido (`["Potência", "Torque", ...]`) para começar a ficha. O `POST`/`PUT /products` recebe `longDescription` (até 5.000 caracteres) e `specs` (até 30 linhas; rótulo até 60, valor até 100); o `PUT` substitui a ficha inteira. A categoria recebe o modelo em `specTemplate`.
 
+### Cadastro e confirmação do e-mail
+1. `POST /auth/register {"name", "email", "password"}` → `201` (a conta existe, mas ainda não entra) e o cliente recebe um **código de 6 dígitos** por e-mail. E-mail já usado → `409`. Em produção sem e-mail configurado → `503` `email-confirmation.unavailable`.
+2. Mostre a tela do código (campo de 6 dígitos, `inputmode="numeric"` e `autocomplete="one-time-code"`). Ao enviar: `POST /auth/email-confirmation {"email", "code"}` → `204`.
+   - `400` `email-confirmation.invalid-code` = código errado, vencido (**15 minutos**), sem tentativas restantes (**5 erros** invalidam o código) ou e-mail sem cadastro. Mostre a mensagem e ofereça o reenvio.
+3. Reenvio: `POST /auth/email-confirmation/resend {"email"}` → **sempre `204`** (mostre "Enviamos um novo código"). No máximo 5 códigos por conta por hora; os pedidos extras também respondem `204` e não mandam nada.
+4. Depois do `204` da confirmação, faça o login normalmente (`POST /oauth/token`).
+- **Login antes da confirmação:** `POST /oauth/token` com a senha certa responde `403` `auth.email-not-confirmed` (a mensagem diz para confirmar o e-mail). Leve a pessoa para a tela do código com o e-mail já preenchido. Senha errada continua `400` `auth.invalid-grant`, como antes.
+- Redefinir a senha pelo link do e-mail também confirma o e-mail (quem recebeu o link provou que tem a caixa de entrada).
+- Administrador e contas dos dados de exemplo já nascem confirmados.
+
 ### Cadastro e conta
-- `POST /auth/register` → `201`; depois faça o login normalmente. E-mail já usado → `409`.
 - Senha: mínimo de 8 caracteres e no máximo 72 bytes (o erro vem por campo).
 - `PUT /me {"name", "email", "currentPassword"?}`: trocar o e-mail exige `currentPassword` (`400` sem ela ou com ela errada) e encerra as sessões: depois do `200`, faça logout e peça login com o e-mail novo. O e-mail antigo recebe um aviso.
 - `joao@` e `joão@` são contas diferentes; maiúsculas não importam.

@@ -31,7 +31,7 @@ class PasswordRecoveryProductionTest {
 
         mail.sendPasswordRecovery(7L, "pessoa@email.com", "Pessoa", "http://front/reset?token=SEGREDO", 30);
 
-        assertThat(mail.canSendRecoveryLink()).isFalse();
+        assertThat(mail.canDeliverAccessCodes()).isFalse();
         assertThat(output.getOut()).doesNotContain("SEGREDO").doesNotContain("pessoa@email.com");
     }
 
@@ -42,7 +42,7 @@ class PasswordRecoveryProductionTest {
 
         mail.sendPasswordRecovery(7L, "pessoa@email.com", "Pessoa", "http://front/reset?token=SIMULADO", 30);
 
-        assertThat(mail.canSendRecoveryLink()).isTrue();
+        assertThat(mail.canDeliverAccessCodes()).isTrue();
         assertThat(output.getOut()).contains("SIMULADO").doesNotContain("pessoa@email.com");
     }
 }

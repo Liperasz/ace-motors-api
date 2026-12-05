@@ -10,7 +10,7 @@ A coluna **Quem** usa os perfis do [capítulo 1](01-overview.md#15-atores): V (v
 
 | ID | Requisito | Quem | Endpoints |
 |---|---|---|---|
-| RF-01 | Cadastrar cliente com nome, e-mail e senha. | V | `POST /auth/register` |
+| RF-01 | Cadastrar cliente com nome, e-mail e senha, e confirmar o e-mail pelo código enviado antes do primeiro login. | V | `POST /auth/register`, `POST /auth/email-confirmation`, `POST /auth/email-confirmation/resend` |
 | RF-02 | Fazer login com e-mail e senha e receber um token de acesso; renovar o token sem digitar a senha de novo. | V | `POST /oauth/token` |
 | RF-03 | Sair (logout), invalidando a sessão no servidor. | C, A | `POST /oauth/revoke` |
 | RF-04 | Consultar e alterar o próprio perfil (nome e e-mail). | C, A | `GET`/`PUT /me` |
@@ -218,6 +218,7 @@ Cada regra cita a mensagem de erro (`messages.properties`) que a API devolve qua
 | RN-51 | A venda conta no dia em que o pedido passou a `PAID`. O estorno (pedido pago cancelado ou devolvido) entra **negativo** no dia do estorno, sem mudar o período da venda. | |
 | RN-52 | O período padrão vai do dia 1 do mês até hoje, no máximo 366 dias, no fuso da loja. | 400 `report.invalid-period`, `report.period-too-long` |
 | RN-53 | Por dia: pedidos e total com desconto, líquidos de estornos. Por produto e por categoria: itens vendidos e valor sem desconto; um produto com várias categorias conta em cada uma. | |
+| RN-54 | No cadastro, a conta só entra depois de confirmar o e-mail com o código de 6 dígitos enviado para ele. O código vale 15 minutos, aceita 5 erros (depois disso precisa de um código novo) e só o SHA-256 dele fica no banco. Reenvio: no máximo 5 códigos por conta por hora e sempre 204. Administradores e contas de exemplo já nascem confirmados; redefinir a senha pelo link também confirma o e-mail. Em produção sem e-mail configurado, o cadastro fica indisponível. | 400 `email-confirmation.invalid-code`; 403 `auth.email-not-confirmed`; 503 `email-confirmation.unavailable` |
 
 ## 2.4 Correspondência com os códigos dos testes
 

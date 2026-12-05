@@ -3,6 +3,7 @@ package io.github.liperasz.acemotors.controller;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import io.github.liperasz.acemotors.config.security.OAuthClientProperties;
 import io.github.liperasz.acemotors.security.AppUser;
+import io.github.liperasz.acemotors.security.EmailNotConfirmedException;
 import io.github.liperasz.acemotors.security.LoginAttemptService;
 import io.github.liperasz.acemotors.security.RefreshTokenCookie;
 import io.github.liperasz.acemotors.security.TokenService;
@@ -147,6 +148,8 @@ public class TokenController {
             throw new BusinessException("auth.account-blocked", ex.getMessage());
         } catch (DisabledException ex) {
             throw new BusinessException("auth.account-closed", ex.getMessage());
+        } catch (EmailNotConfirmedException ex) {
+            throw new BusinessException("auth.email-not-confirmed", ex.getMessage(), HttpStatus.FORBIDDEN);
         } catch (AuthenticationException ex) {
             throw new BusinessException("auth.invalid-grant", ex.getMessage());
         }

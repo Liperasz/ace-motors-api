@@ -50,14 +50,14 @@ public class MailService {
     }
 
     // Em produção o link de recuperação só pode sair por e-mail de verdade (nunca pelo log)
-    public boolean canSendRecoveryLink() {
+    public boolean canDeliverAccessCodes() {
         return enabled || !production;
     }
 
     // O log identifica a pessoa pelo id, nunca pelo e-mail (dado pessoal que não pode sobrar depois da anonimização)
     @Async
     public void sendPasswordRecovery(Long personId, String to, String name, String link, long expirationMinutes) {
-        if (!canSendRecoveryLink()) {
+        if (!canDeliverAccessCodes()) {
             log.warn("Recuperação de senha da pessoa {} não enviada: e-mail desligado em produção", personId);
             return;
         }
@@ -82,6 +82,67 @@ public class MailService {
         } catch (MessagingException | UnsupportedEncodingException | MailException ex) {
             log.error("Falha ao enviar o e-mail de recuperação de senha para a pessoa {}", personId, ex);
         }
+    }
+
+    // Código de 6 dígitos do cadastro. Em desenvolvimento (simulado) o código vai para o log, como o link de recuperação
+    @Async
+    public void sendEmailConfirmation(Long personId, String to, String name, String code, long minutes) {
+        if (!canDeliverAccessCodes()) {
+            log.warn("Confirmação de e-mail da pessoa {} não enviada: e-mail desligado em produção", personId);
+            return;
+        }
+        if (!enabled) {
+            log.info("[E-mail simulado] Código de confirmação da pessoa {}: {} (vale {} minutos)", personId, code,
+                    minutes);
+            return;
+        }
+
+        try {
+            MimeMessage message = mailSender.getObject().createMimeMessage();
+            MimeMessageHelper helper = new MimeMessageHelper(message, true, "UTF-8");
+            helper.setFrom(from, fromName);
+            helper.setTo(to);
+            helper.setSubject("Ace Motors - Confirme o seu e-mail");
+            helper.setText(confirmationText(name, code, minutes), confirmationHtml(name, code, minutes));
+            addBanner(helper);
+            mailSender.getObject().send(message);
+
+            // O código não vai para o log quando o e-mail é de verdade
+            log.info("E-mail de confirmação enviado para a pessoa {}", personId);
+        } catch (MessagingException | UnsupportedEncodingException | MailException ex) {
+            log.error("Falha ao enviar o e-mail de confirmação para a pessoa {}", personId, ex);
+        }
+    }
+
+    private String confirmationText(String name, String code, long minutes) {
+        return """
+                Olá, %s!
+
+                Obrigado por criar sua conta na Ace Motors.
+                Para confirmar o seu e-mail, digite o código abaixo na tela de confirmação:
+
+                %s
+
+                O código vale por %d minutos. Se não foi você que criou a conta, ignore este e-mail.
+
+                Equipe Ace Motors
+                """.formatted(name, code, minutes);
+    }
+
+    private String confirmationHtml(String name, String code, long minutes) {
+        return page("""
+                <p style="margin:0;font-size:18px;color:#ffffff;">Olá, %s!</p>
+                <p style="margin:12px 0 0;font-size:15px;line-height:22px;color:#c3c7d2;">
+                  Obrigado por criar sua conta. Para confirmar o seu e-mail, digite o código abaixo na tela de confirmação.
+                </p>
+                <p style="margin:28px 0;text-align:center;">
+                  <span style="display:inline-block;background:#0b0d12;border:1px solid #3B82F6;border-radius:8px;
+                     padding:16px 28px;font-size:30px;font-weight:bold;letter-spacing:10px;color:#ffffff;">%s</span>
+                </p>
+                <p style="margin:0;font-size:13px;line-height:20px;color:#8a90a0;">
+                  O código vale por %d minutos. Se não foi você que criou a conta, ignore este e-mail.
+                </p>
+                """.formatted(HtmlUtils.htmlEscape(name), HtmlUtils.htmlEscape(code), minutes));
     }
 
     // Aviso para o endereço antigo depois de uma troca de e-mail: se não foi o dono, ele fica sabendo
