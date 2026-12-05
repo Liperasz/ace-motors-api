@@ -73,6 +73,8 @@ class AnonymizationTest extends LifecycleTestSupport {
                 204, "recuperação de senha");
         assertThat(count("SELECT COUNT(*) FROM password_recovery WHERE person_id = ?", buyer.id()))
                 .as("montagem: link de recuperação gerado").isPositive();
+        assertThat(count("SELECT COUNT(*) FROM email_confirmation WHERE person_id = ?", buyer.id()))
+                .as("montagem: código de confirmação do cadastro").isPositive();
         String second = refreshCookie(expectStatus(passwordLogin(buyer.email(), PASSWORD), 200, "segundo login"));
 
         // Só agora o cliente desativa a conta: o segundo login renovou as sessões
@@ -148,7 +150,7 @@ class AnonymizationTest extends LifecycleTestSupport {
     }
 
     @Test
-    @DisplayName("I-14: nenhuma sessão nem link de recuperação de senha continua valendo")
+    @DisplayName("I-14: nenhuma sessão, link de recuperação de senha nem código de confirmação continua valendo")
     void sessionsAndRecoveryLinksAreRevoked() {
         Original original = anonymizedClient();
         long id = original.buyer().id();
@@ -158,6 +160,8 @@ class AnonymizationTest extends LifecycleTestSupport {
         assertThat(count("""
                 SELECT COUNT(*) FROM password_recovery WHERE person_id = ? AND used = 0 AND expires_at > NOW(6)""",
                 id)).as("links de recuperação ainda válidos").isZero();
+        assertThat(count("SELECT COUNT(*) FROM email_confirmation WHERE person_id = ?", id))
+                .as("códigos de confirmação").isZero();
     }
 
     @Test

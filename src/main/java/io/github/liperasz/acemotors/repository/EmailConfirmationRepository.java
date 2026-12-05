@@ -18,6 +18,8 @@ public interface EmailConfirmationRepository extends JpaRepository<EmailConfirma
     @Query("update EmailConfirmation c set c.used = true where c.person.id = :personId and c.used = false")
     int invalidateAll(Long personId);
 
+    void deleteByPersonId(Long personId);
+
     // Quantos códigos a pessoa pediu desde um momento (limite de reenvios por hora)
     long countByPersonIdAndCreatedAtAfter(Long personId, Instant since);
 }
