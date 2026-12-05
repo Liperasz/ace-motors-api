@@ -18,7 +18,7 @@ A API é testada de duas formas complementares: uma **suíte automatizada** que 
 | Família (`audit/...`) | Testes | O que verifica |
 |---|---|---|
 | `access` | 947 | Acesso: a matriz de cada endpoint com visitante, cliente, administrador, super administrador e aplicação `mobile` (401, 403 ou permitido, e o 403 antes da validação do corpo); dono do recurso; conta bloqueada ou desativada; regras de privilégio e ciclo do administrador; validade dos tokens e rotação do refresh token. A matriz vem de `src/test/resources/audit/access-matrix.csv`, e o `AccessMatrixCoverageTest` falha se um endpoint do código não tiver linha (ou vice-versa). |
-| `abuse` | 144 | Limites e abuso: força bruta no login e bloqueio de IP, recuperação de senha (inclusive em produção sem e-mail), simulação de cupom, paginação e ordenação absurdas, uploads inválidos, pedido de valor zero. |
+| `abuse` | 162 | Limites e abuso: força bruta no login e bloqueio de IP, recuperação de senha (inclusive em produção sem e-mail), simulação de cupom, paginação e ordenação absurdas, uploads inválidos, pedido de valor zero. |
 | `money` | 129 | Dinheiro: cálculo do pedido conferido contra um cálculo de referência com muitas combinações de itens e cupons, limites de valor e centavos, preço congelado, conferência do total no checkout. |
 | `state` | 114 | Máquinas de estado: todas as transições permitidas e proibidas de pedido, pagamento, cliente e produto; devolução; mesmo status e transições disputadas. |
 | `leak` | 102 | Vazamento e *mass assignment*: campos que o cliente e o administrador não podem definir pelo corpo, dados sensíveis que não podem sair no JSON, erros sem detalhes internos. |

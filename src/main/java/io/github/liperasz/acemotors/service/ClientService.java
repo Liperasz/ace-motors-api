@@ -159,6 +159,6 @@ public class ClientService {
 
     public Page<ClientStatusHistory> findStatusHistory(Long id, Pageable pageable) {
         findById(id);
-        return historyRepository.findByClientIdOrderByUpdateTimeDesc(id, pageable);
+        return historyRepository.findByClientIdOrderByUpdateTimeDescIdDesc(id, pageable);
     }
 }

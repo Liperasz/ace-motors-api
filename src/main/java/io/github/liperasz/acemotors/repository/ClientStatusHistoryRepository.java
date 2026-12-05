@@ -7,5 +7,5 @@ import org.springframework.data.jpa.repository.JpaRepository;
 
 public interface ClientStatusHistoryRepository extends JpaRepository<ClientStatusHistory, Long> {
 
-    Page<ClientStatusHistory> findByClientIdOrderByUpdateTimeDesc(Long clientId, Pageable pageable);
+    Page<ClientStatusHistory> findByClientIdOrderByUpdateTimeDescIdDesc(Long clientId, Pageable pageable);
 }

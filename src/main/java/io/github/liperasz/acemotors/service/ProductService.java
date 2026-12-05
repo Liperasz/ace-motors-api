@@ -172,7 +172,7 @@ public class ProductService {
 
     public Page<ProductStatusHistory> findStatusHistory(Long id, Pageable pageable) {
         findById(id);
-        return historyRepository.findByProductIdOrderByUpdateTimeDesc(id, pageable);
+        return historyRepository.findByProductIdOrderByUpdateTimeDescIdDesc(id, pageable);
     }
 
     // Acrescenta uma imagem no fim da galeria. O produto fica travado até o commit, então dois envios ao mesmo

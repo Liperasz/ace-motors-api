@@ -7,7 +7,9 @@ import io.github.liperasz.acemotors.repository.CategoryRepository;
 import io.github.liperasz.acemotors.service.exception.BusinessException;
 import io.github.liperasz.acemotors.service.exception.ResourceNotFoundException;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -23,10 +25,20 @@ public class CategoryService {
 
     // group nulo = todas as categorias
     public Page<Category> findAll(String name, CategoryGroup group, Pageable pageable) {
+        pageable = renameGroupSort(pageable);
+
         if (group == null) {
             return categoryRepository.findByNameContainingIgnoreCase(name, pageable);
         }
         return categoryRepository.findByNameContainingIgnoreCaseAndCategoryGroup(name, group, pageable);
+    }
+
+    // Na API o campo se chama "group" (como na resposta); na entidade, categoryGroup. Aceita os dois no sort
+    private Pageable renameGroupSort(Pageable pageable) {
+        Sort sort = Sort.by(pageable.getSort().stream()
+                .map(order -> "group".equals(order.getProperty()) ? order.withProperty("categoryGroup") : order)
+                .toList());
+        return PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(), sort);
     }
 
     // Busca pelo id ou lança 404

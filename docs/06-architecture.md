@@ -28,7 +28,7 @@ flowchart TB
 | Camada | Pacote | Responsabilidade |
 |---|---|---|
 | Configuração | `config`, `config.security` | Segurança (dois profiles), CORS, OpenAPI, arquivos estáticos e cache, fuso de negócio, tarefas agendadas e assíncronas, dados de demonstração e conferências de produção. |
-| Controller | `controller` | Mapeia a URL, valida o corpo (`@Valid`), confere a permissão (`@PreAuthorize`), chama o service e converte a entidade em DTO. Não tem regra de negócio. |
+| Controller | `controller` | Mapeia a URL, recebe `Pageable` já com ordem total (`StablePageableResolver`: `id` como último desempate), valida o corpo (`@Valid`), confere a permissão (`@PreAuthorize`), chama o service e converte a entidade em DTO. Não tem regra de negócio. |
 | DTO | `dto.<recurso>` | `record`s de entrada (`XxxRequest`, com Bean Validation) e de saída (`XxxResponse.from(entity)`, `XxxSummary`). |
 | Service | `service` | Regras de negócio e transações. Lança `ResourceNotFoundException` (404), `BusinessException` (400/409 com a chave da mensagem) e `TooManyRequestsException` (429). |
 | Repository | `repository` | Interfaces Spring Data; filtros e paginação com Criteria API (`repository.<recurso>`); consultas dos relatórios (`repository.report`); `UPDATE`s condicionais e travas (`SELECT ... FOR UPDATE`). |

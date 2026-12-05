@@ -12,7 +12,6 @@ import jakarta.persistence.criteria.Root;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
-import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.repository.query.QueryUtils;
 
 import java.time.Instant;
@@ -41,9 +40,8 @@ public class OrderRepositoryImpl implements OrderRepositoryQuery {
 
         criteria.where(createRestrictions(filter, builder, root));
 
-        // Sem ordenação informada: pedidos mais recentes primeiro
-        Sort sort = pageable.getSort().isSorted() ? pageable.getSort() : Sort.by(Sort.Direction.DESC, "createdAt");
-        criteria.orderBy(QueryUtils.toOrders(sort, root, builder));
+        // A ordem (padrão: mais recentes primeiro, com id no desempate) vem pronta do controller
+        criteria.orderBy(QueryUtils.toOrders(pageable.getSort(), root, builder));
 
         TypedQuery<Orders> query = manager.createQuery(criteria);
         query.setFirstResult(pageable.getPageNumber() * pageable.getPageSize());
