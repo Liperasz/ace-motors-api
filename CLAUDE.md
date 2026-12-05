@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-Guia do projeto para o agente. Leia inteiro antes de mexer no código. Última revisão: 2026-12-04.
+Guia do projeto para o agente. Leia inteiro antes de mexer no código. Última revisão: 2026-12-05.
 
 ## 1. Projeto
 
@@ -8,7 +8,7 @@ Backend Spring Boot do **Ace Motors**, e-commerce fictício de veículos de luxo
 
 - Os três checkpoints da disciplina estão entregues: 1 (modelagem, Flyway), 2 (funcionalidades) e 3 (segurança). Hoje o trabalho é manutenção, ajustes pedidos pelo usuário e a integração com o frontend.
 - **Documento de análise** em `docs/` (português, a fonte da verdade dos requisitos): `01` visão geral, `02` requisitos (`RF-xx`, `RNF-xx`) e regras de negócio (`RN-xx`), `03` casos de uso, `04` modelagem e dicionário de dados, `05` diagramas de estados, `06` arquitetura, `07` segurança e permissões, `08` catálogo da API, `09` testes, `10` decisões e glossário, `11` guia de integração do frontend. Diagramas em Mermaid. **Mudou uma regra, um endpoint, uma tabela ou uma permissão: atualize o capítulo correspondente no mesmo commit.** O dicionário de dados (cap. 4) e o catálogo de endpoints (cap. 8) devem continuar batendo com o `information_schema` e com a `access-matrix.csv`.
-- **Coleção do Postman** em `postman/` (todos os endpoints; `postman/run-newman.sh` roda pelo Newman no Docker, com a API no ar). Endpoint novo: acrescente a requisição na pasta da área e rode a coleção.
+- **Coleção do Postman** em `postman/` (todos os endpoints; `postman/run-newman.sh` roda pelo Newman no Docker, com a API no ar). Endpoint novo: acrescente a requisição na pasta da área e rode a coleção. Os logins de cliente usam duas contas já confirmadas que o script cria no MySQL do compose (`loginEmail`/`loginId`, `login2Email`/`login2Id`); `--accounts` só cria e mostra essas contas.
 - **Fora do repositório**, na pasta de cima (`projeto-final/`, sem git): `docs/03-requisitos-web.md` (requisitos e paleta de cores do frontend, ainda não levados para o repositório web), `ideia.md` e `proposta-inicial.pdf`.
 - Projeto de referência do professor (Algamoney, Java 8 / Spring Boot 2): https://github.com/giuvane/tds-api. Serve para entender o **conceito** de cada aula, nunca para copiar: as versões são muito antigas.
 
@@ -52,6 +52,7 @@ Backend Spring Boot do **Ace Motors**, e-commerce fictício de veículos de luxo
 - Ficam em `src/test/java/.../audit/<família>`: `access` (matriz de acesso gerada de `src/test/resources/audit/access-matrix.csv`: endpoint novo sem linha quebra o `AccessMatrixCoverageTest`), `state` (transições), `money`, `lifecycle`, `concurrency`, `leak` (vazamento e mass assignment), `abuse` (limites), `environment` (fuso, collation, várias instâncias) e `derived` (relatórios e médias). Base comum: `audit/AuditTestBase`.
 - `@DisplayName` cita a regra (`R-xx`) quando há uma; a tag `postgres` (portabilidade para PostgreSQL) fica fora da execução padrão (`-Dtest.excludedGroups=` roda tudo, `-Daudit.db=postgres` troca o motor).
 - Regra nova ou alterada: teste novo no pacote da família, antes do código.
+- Cliente criado por `POST /auth/register` só faz login com o e-mail confirmado: os helpers de cadastro chamam `confirmEmail(email)` (`AuditTestBase`, direto no banco). Para testar o fluxo do código, troque o `code_hash` por um SHA-256 conhecido (`EmailConfirmationTest`).
 
 **Smoke manual com `curl`** (o que mudou, com a API de verdade):
 
@@ -63,7 +64,7 @@ Backend Spring Boot do **Ace Motors**, e-commerce fictício de veículos de luxo
    - segurança: sem token (401), perfil errado (403), aplicação `mobile` em escrita (403);
    - paginação e filtros, quando houver.
 
-   Mudança em segurança: teste também com a API em `SECURITY_PROFILE=basic-security` (`curl -u email:senha`). Recuperação de senha: o link aparece no log da API (`[E-mail simulado] ... da pessoa <id>`). Anonimização: suba a API com `ACCOUNT_ANONYMIZATION_CRON="*/5 * * * * *"`. Só faça merge com tudo passando.
+   Mudança em segurança: teste também com a API em `SECURITY_PROFILE=basic-security` (`curl -u email:senha`). Recuperação de senha e confirmação do cadastro: o link e o código aparecem no log da API (`[E-mail simulado] ... da pessoa <id>`). Anonimização: suba a API com `ACCOUNT_ANONYMIZATION_CRON="*/5 * * * * *"`. Só faça merge com tudo passando.
 4. Parar a API **num comando separado**: `pkill -f 'acemotors.AceMotorsApplicatio[n]'; pkill -f 'spring-boot:ru[n]'`. O colchete evita que o `pkill` mate o próprio shell, e um comando que também contenha `spring-boot:run` seria morto junto.
 5. No fim, devolva o banco ao estado de antes e apague a pasta `uploads/` criada nos testes. Limpeza: `TRUNCATE` de todas as tabelas menos `flyway_schema_history` (com `SET FOREIGN_KEY_CHECKS=0`) e reaplicar, em ordem de versão (`sort -V`), todos os `V*seed_data.sql` com `--default-character-set=utf8mb4` (sem esse parâmetro os acentos são corrompidos). Se a demonstração estava carregada (`flyway_schema_history` tem `R__demo_data.sql`), reaplique também o `db/demo/R__demo_data.sql`.
 
@@ -87,7 +88,7 @@ dto/<recurso>/     records XxxRequest / XxxResponse (static from(entity)) / XxxS
 entity/            entidades JPA
 enums/             status e tipos
 event/             ResourceCreatedEvent + listener (cabeçalho Location)
-exceptionhandler/  ApiExceptionHandler (@ControllerAdvice) + record ApiError(userMessage, developerMessage)
+exceptionhandler/  ApiExceptionHandler (@ControllerAdvice) + record ApiError(code, userMessage, developerMessage)
 job/               tarefas agendadas (AccountAnonymizationJob, ExpiredOrderJob)
 repository/        Spring Data; filter/ (XxxFilter), <x>/ (Criteria API + paginação), report/
 security/          AppUser, AppUserDetailsService, CurrentUser, TokenService, RefreshTokenCookie,
@@ -125,14 +126,15 @@ validation/        anotações de Bean Validation próprias (MaxBytes)
 - **Quem age vem do token:** `CurrentUser.personId()` e `isAdministrator()`. O cliente nunca manda o próprio id; recurso de outro cliente → 404 (use `findByIdAndClientId`/`...OrderClientId`).
 - **Tokens:** access token JWT HS256 de 15 min (`TokenService`; claims `person_id`, `authorities`, `scope`, `token_use=access`, `iss=ace-motors-api`). Refresh token de 24 h só no cookie HttpOnly `refreshToken` (`Path=/oauth`), registrado na tabela `refresh_token`, com rotação a cada uso por `UPDATE` atômico (`RefreshTokenRepository.rotate`, coluna `rotated_at`): o mesmo token trocado há no máximo 10 s ainda é aceito (abas renovando juntas); fora disso, ou se foi revogado por logout/encerramento, reaproveitar revoga todas as sessões. Logout em `POST /oauth/revoke`, que também exige o Basic da aplicação.
 - **Sessões:** `SessionService.revokeAll(personId)` em troca ou redefinição de senha, bloqueio, desativação e anonimização.
-- **Login:** `AuthenticationConfig` confere bloqueio e encerramento da conta só **depois** da senha. `LoginAttemptService` (em memória, com teto de entradas): por **e-mail**, de qualquer IP, 5 senhas erradas travam o login por 1 min, depois 2, 4... até `LOGIN_LOCK_MINUTES`; por **IP**, senhas erradas em mais de `LOGIN_IP_MAX_ACCOUNTS` (20) e-mails diferentes travam o IP (429 + `Retry-After`). O IP vem do `X-Forwarded-For` só com `FORWARD_HEADERS_STRATEGY=native` (atrás do Nginx, que sobrescreve o cabeçalho); os testes usam `native`. A simulação de cupom tem limite por cliente (`COUPON_VALIDATION_MAX_PER_MINUTE`, 20; `security/RequestLimiter`).
+- **Login:** `AuthenticationConfig` confere bloqueio, encerramento da conta e confirmação do e-mail só **depois** da senha (e-mail não confirmado → 403 `auth.email-not-confirmed`). `LoginAttemptService` (em memória, com teto de entradas): por **e-mail**, de qualquer IP, 5 senhas erradas travam o login por 1 min, depois 2, 4... até `LOGIN_LOCK_MINUTES`; por **IP**, senhas erradas em mais de `LOGIN_IP_MAX_ACCOUNTS` (20) e-mails diferentes travam o IP (429 + `Retry-After`). O IP vem do `X-Forwarded-For` só com `FORWARD_HEADERS_STRATEGY=native` (atrás do Nginx, que sobrescreve o cabeçalho); os testes usam `native`. A simulação de cupom tem limite por cliente (`COUPON_VALIDATION_MAX_PER_MINUTE`, 20; `security/RequestLimiter`).
 - **Recuperação de senha:** token aleatório de uso único (30 min); o banco guarda só o SHA-256; sempre 204; no máximo 5 links por conta por hora. `MailService` (`@Async`) escreve o link no log com `MAIL_ENABLED=false` ou envia por SMTP (Gmail com senha de app). Com `APP_ENV=production` e o e-mail desligado, a recuperação responde 503 `password-recovery.unavailable` e o link nunca vai para o log. Eventos de segurança (bloqueio de login, de IP, reuso de refresh token, bloqueio de cliente) vão para o log com id e IP, nunca com e-mail.
 - **Produção (`APP_ENV=production`, `config/ProductionSetup`):** recusa subir com `basic-security`, `DEMO_DATA=true`, `COOKIE_SECURE=false` ou sem `ADMIN_EMAIL`/`ADMIN_PASSWORD`; cria o super administrador inicial e inutiliza a senha de toda conta com o hash da senha de exemplo (V7/demo). Em desenvolvimento não faz nada. BCrypt com custo `BCRYPT_STRENGTH` (12; 4 nos testes). A imagem Docker roda como usuário `app` e o MySQL do compose só escuta em `127.0.0.1`.
 - **Endpoint novo, conferir:** regra no `RouteRules` (se for público ou fugir do padrão de área), `@PreAuthorize`, `@Operation(summary)` (e `@Tag` se for controller novo), `OpenApiConfig.isPublic` se for público, chaves no `messages.properties` e testes com `curl` (seção 4).
 
 ## 8. Erros e mensagens
 
-- Todo erro sai como lista `[{"userMessage", "developerMessage"}]`, inclusive 401/403 do Spring Security (`ApiAuthErrorHandler`), erros padrão do Spring (convertidos no `ApiExceptionHandler`) e 500 (mensagem genérica + `Código do erro: <uuid>`; exceção e pilha só no log, com o mesmo código).
+- Todo erro sai como lista `[{"code", "userMessage", "developerMessage"}]`, inclusive 401/403 do Spring Security (`ApiAuthErrorHandler`), erros padrão do Spring (convertidos no `ApiExceptionHandler`) e 500 (mensagem genérica + `Código do erro: <uuid>`; exceção e pilha só no log, com o mesmo código).
+- O `code` é a chave da mensagem (`auth.email-not-confirmed`, `resource.not-found`...), estável para o frontend; erro de campo do corpo sai com `field.invalid` e de parâmetro da URL com `parameter.invalid`.
 - O `developerMessage` nunca traz nome de classe, texto de exceção, SQL, tabela ou constraint: escreva uma frase própria (ex.: "Campo desconhecido: extra").
 
 | Exceção | Status |
@@ -155,6 +157,7 @@ validation/        anotações de Bean Validation próprias (MaxBytes)
 ## 9. Regras de negócio
 
 - **E-mail** único entre todas as pessoas (409), salvo sem espaços e em minúsculas (`PersonService.normalizeEmail`). A coluna diferencia acento (`utf8mb4_0900_as_ci`, V16): `joao@` e `joão@` são contas diferentes. Trocar o e-mail em `PUT /me` exige `currentPassword` (400 `profile.password-required`/`password.current-invalid`), encerra as sessões e avisa o endereço antigo (`ProfileService`); trocar só o nome não exige a senha.
+- **Confirmação do e-mail (`EmailConfirmationService`):** o cadastro envia um código de 6 dígitos (o banco guarda o SHA-256; 15 min; 5 erros por código, contados mesmo com o 400 graças ao `noRollbackFor`; até 5 códigos por hora no reenvio, sempre 204). `POST /auth/email-confirmation` grava `person.email_confirmed_at`. Administrador é sempre confirmado; redefinir a senha pelo link também confirma; a anonimização apaga os códigos. Produção sem e-mail → cadastro 503 `email-confirmation.unavailable`.
 - **Status do cliente:** `ACTIVE`; `INACTIVE` (o próprio cliente desativou com `DELETE /me`: por `ACCOUNT_DELETION_GRACE_DAYS`=30 ainda faz login e pode `POST /me/reactivate`, depois o login é recusado e o `AccountAnonymizationJob` anonimiza); `BLOCKED` (o admin bloqueia, e o cliente não loga; depois de `ACCOUNT_BLOCKED_RETENTION_DAYS`=180 desde o último bloqueio, sem pedido pago ou enviado, também é anonimizada). O admin só aplica `ACTIVE`/`BLOCKED` e não mexe em conta `INACTIVE` (400 `client.deactivated-by-owner`: só o titular reativa). Desativar é recusado com pedido `PAID`/`SHIPPED`; pedidos `AWAITING_PAYMENT` são cancelados. A anonimização apaga também o comentário das avaliações (a nota fica). Nenhum log grava e-mail: use o id da pessoa.
 - **Cliente não ativo** (`ClientService.findActive`) não favorita, não mexe no carrinho, não salva forma de pagamento, não compra, não paga e não avalia → 400 `client.inactive` / `client.blocked`.
 - **Senhas:** mínimo de 8 caracteres e máximo de 72 **bytes** (`validation/@MaxBytes`, limite do BCrypt; letra acentuada conta 2).
@@ -182,7 +185,7 @@ validation/        anotações de Bean Validation próprias (MaxBytes)
 
 ## 10. Banco e migrations (Flyway)
 
-- V1 schema · V2/V3 ajustes de histórico e cupom · V4 seed · V5 nome único de categoria · V6 seed dos demais tipos de veículo · V7 seed (hash das senhas) · V8 tabelas de permissão · V9 seed de permissões · V10 `refresh_token` · V11 ciclo de vida do cliente · V12 status de devolução do pedido · V13 estoque do produto · V14 status e super administrador · V15 seed (admin 1 é super) · V16 e-mail diferenciando acento · V17 moderação lógica de avaliações · V18 `rotated_at` do refresh token · V19 ficha técnica (`long_description`, `product_spec`, `category_spec_template`) · V20 seed das fichas · V21 galeria (`product_image`) · V22 seed das galerias. O grupo e a ordem da categoria estão no V1/V4/V6, e o V1 não tem mais `image_url`.
+- V1 schema (inclui `email_confirmation` e `person.email_confirmed_at`) · V2/V3 ajustes de histórico e cupom · V4 seed · V5 nome único de categoria · V6 seed dos demais tipos de veículo · V7 seed (hash das senhas) · V8 tabelas de permissão · V9 seed de permissões · V10 `refresh_token` · V11 ciclo de vida do cliente · V12 status de devolução do pedido · V13 estoque do produto · V14 status e super administrador · V15 seed (admin 1 é super) · V16 e-mail diferenciando acento · V17 moderação lógica de avaliações · V18 `rotated_at` do refresh token · V19 ficha técnica (`long_description`, `product_spec`, `category_spec_template`) · V20 seed das fichas · V21 galeria (`product_image`) · V22 seed das galerias. O grupo e a ordem da categoria estão no V1/V4/V6, e o V1 não tem mais `image_url`. As pessoas dos seeds (V4 e demo) já nascem com `email_confirmed_at`.
 - **Migrations aplicadas podem ser editadas** (não há produção): mude a migration original em vez de criar uma corretiva. Depois, recrie o banco local (`docker compose down -v` e subir de novo; o Flyway acusa a soma de verificação diferente) e rode `./mvnw clean` (o `target/` guarda a cópia antiga; ao renomear ou apagar uma migration, ele acusa versão duplicada). A próxima versão nova é a **V23**. Altere a entidade e a migration juntas (`ddl-auto=validate` derruba a API se não baterem).
 - **Dados de exemplo ficam em arquivos `V*__*seed_data.sql`, separados da criação de tabelas**: a limpeza do banco depois dos testes reaplica só esses arquivos, em ordem de versão. Dados de demonstração ficam em `db/demo` (não em `db/migration`); o `spring.flyway.ignore-migration-patterns=*:future,repeatable:missing` deixa a API subir com `DEMO_DATA` desligado depois de ligado.
 - Tabelas e colunas em inglês snake_case. A tabela de pedido é `orders` (entidade `Orders`); as demais ficam no singular. `Person` usa herança `JOINED`: `Client` e `Administrator` compartilham o id, por isso o primeiro cliente tem id 2. Os históricos têm `changedBy` opcional (vazio em mudança automática ou feita pelo próprio cliente).

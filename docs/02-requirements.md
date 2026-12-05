@@ -106,7 +106,7 @@ A coluna **Quem** usa os perfis do [capítulo 1](01-overview.md#15-atores): V (v
 
 | ID | Requisito | Como é atendido |
 |---|---|---|
-| RNF-16 | Respostas de erro padronizadas, em português, sem detalhes internos. | Lista `[{"userMessage", "developerMessage"}]` para todo erro; 500 com código rastreável no log. |
+| RNF-16 | Respostas de erro padronizadas, em português, sem detalhes internos. | Lista `[{"code", "userMessage", "developerMessage"}]` para todo erro; 500 com código rastreável no log. |
 | RNF-17 | Validação de toda entrada. | Bean Validation nos DTOs (um erro por campo); campo desconhecido no JSON → 400. |
 | RNF-18 | Listagens paginadas e ordenáveis. | `page`, `size` e `sort`; ordenação só por campos permitidos. |
 | RNF-19 | Consistência sob acesso simultâneo. | Trava do pedido (`SELECT ... FOR UPDATE`) e `UPDATE` condicional no estoque e no uso do cupom. |
@@ -134,9 +134,10 @@ Cada regra cita a mensagem de erro (`messages.properties`) que a API devolve qua
 | RN-07 | Durante 30 dias depois da desativação, o cliente ainda faz login e pode reativar a conta. Depois disso, o login é recusado e a conta é anonimizada. | 400 `account.reactivation-expired`, `account.not-deactivated` |
 | RN-08 | O administrador só aplica `ACTIVE` ou `BLOCKED` ao cliente e não altera conta desativada pelo titular. O bloqueio encerra as sessões e impede o login. | 400 `client.status-not-allowed`, `client.deactivated-by-owner` |
 | RN-09 | Conta bloqueada há mais de 180 dias (desde o último bloqueio) e sem pedido pago ou enviado também é anonimizada. | |
-| RN-10 | A anonimização troca o nome e o e-mail por valores anônimos e inutiliza a senha; apaga telefones, favoritos, carrinho e links de recuperação; apaga os endereços e as formas de pagamento nunca usados e mascara os que estão ligados a pedidos e pagamentos; apaga o comentário das avaliações (a nota fica). Pedidos, endereço de entrega em texto (obrigação fiscal) e relatórios são mantidos. | |
+| RN-10 | A anonimização troca o nome e o e-mail por valores anônimos e inutiliza a senha; apaga telefones, favoritos, carrinho, links de recuperação e códigos de confirmação; apaga os endereços e as formas de pagamento nunca usados e mascara os que estão ligados a pedidos e pagamentos; apaga o comentário das avaliações (a nota fica). Pedidos, endereço de entrega em texto (obrigação fiscal) e relatórios são mantidos. | |
 | RN-11 | Cliente que não está ativo não favorita, não mexe no carrinho, não salva forma de pagamento, não compra, não paga e não avalia. | 400 `client.inactive`, `client.blocked` |
 | RN-12 | Bloqueio e encerramento da conta só são revelados no login depois que a senha confere. | |
+| RN-54 | No cadastro, a conta só entra depois de confirmar o e-mail com o código de 6 dígitos enviado para ele. O código vale 15 minutos, aceita 5 erros (depois disso precisa de um código novo) e só o SHA-256 dele fica no banco. Reenvio: no máximo 5 códigos por conta por hora e sempre 204. Administradores e contas de exemplo já nascem confirmados; redefinir a senha pelo link também confirma o e-mail. Em produção sem e-mail configurado, o cadastro fica indisponível. | 400 `email-confirmation.invalid-code`; 403 `auth.email-not-confirmed`; 503 `email-confirmation.unavailable` |
 
 ### Login e sessão
 
@@ -218,7 +219,6 @@ Cada regra cita a mensagem de erro (`messages.properties`) que a API devolve qua
 | RN-51 | A venda conta no dia em que o pedido passou a `PAID`. O estorno (pedido pago cancelado ou devolvido) entra **negativo** no dia do estorno, sem mudar o período da venda. | |
 | RN-52 | O período padrão vai do dia 1 do mês até hoje, no máximo 366 dias, no fuso da loja. | 400 `report.invalid-period`, `report.period-too-long` |
 | RN-53 | Por dia: pedidos e total com desconto, líquidos de estornos. Por produto e por categoria: itens vendidos e valor sem desconto; um produto com várias categorias conta em cada uma. | |
-| RN-54 | No cadastro, a conta só entra depois de confirmar o e-mail com o código de 6 dígitos enviado para ele. O código vale 15 minutos, aceita 5 erros (depois disso precisa de um código novo) e só o SHA-256 dele fica no banco. Reenvio: no máximo 5 códigos por conta por hora e sempre 204. Administradores e contas de exemplo já nascem confirmados; redefinir a senha pelo link também confirma o e-mail. Em produção sem e-mail configurado, o cadastro fica indisponível. | 400 `email-confirmation.invalid-code`; 403 `auth.email-not-confirmed`; 503 `email-confirmation.unavailable` |
 
 ## 2.4 Correspondência com os códigos dos testes
 

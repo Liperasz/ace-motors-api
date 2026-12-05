@@ -66,6 +66,8 @@ public class AccountService {
 
     private final PasswordRecoveryRepository passwordRecoveryRepository;
 
+    private final EmailConfirmationRepository emailConfirmationRepository;
+
     private final SessionService sessionService;
 
     private final PasswordEncoder passwordEncoder;
@@ -82,7 +84,8 @@ public class AccountService {
                            CartRepository cartRepository, CartItemRepository cartItemRepository,
                            SavedPaymentMethodRepository savedPaymentMethodRepository,
                            PaymentRepository paymentRepository,
-                           PasswordRecoveryRepository passwordRecoveryRepository, SessionService sessionService,
+                           PasswordRecoveryRepository passwordRecoveryRepository,
+                           EmailConfirmationRepository emailConfirmationRepository, SessionService sessionService,
                            PasswordEncoder passwordEncoder,
                            @Value("${app.account.deletion-grace-days}") long gracePeriodDays,
                            @Value("${app.account.blocked-retention-days}") long blockedRetentionDays,
@@ -99,6 +102,7 @@ public class AccountService {
         this.savedPaymentMethodRepository = savedPaymentMethodRepository;
         this.paymentRepository = paymentRepository;
         this.passwordRecoveryRepository = passwordRecoveryRepository;
+        this.emailConfirmationRepository = emailConfirmationRepository;
         this.sessionService = sessionService;
         this.passwordEncoder = passwordEncoder;
         this.gracePeriodDays = gracePeriodDays;
@@ -191,6 +195,7 @@ public class AccountService {
         phoneRepository.deleteByPersonId(clientId);
         reviewRepository.eraseCommentsByClientId(clientId);
         passwordRecoveryRepository.deleteByPersonId(clientId);
+        emailConfirmationRepository.deleteByPersonId(clientId);
         favoriteRepository.deleteByClientId(clientId);
         cartItemRepository.deleteByCartClientId(clientId);
         cartRepository.deleteByClientId(clientId);

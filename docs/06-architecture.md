@@ -34,7 +34,7 @@ flowchart TB
 | Repository | `repository` | Interfaces Spring Data; filtros e paginação com Criteria API (`repository.<recurso>`); consultas dos relatórios (`repository.report`); `UPDATE`s condicionais e travas (`SELECT ... FOR UPDATE`). |
 | Entidade | `entity`, `enums` | Mapeamento JPA das tabelas (relacionamentos `LAZY`, status como `enum`). |
 | Segurança | `security` | Usuário logado (`CurrentUser`), emissão de tokens, cookie do refresh token, sessões, limite de tentativas. |
-| Erros | `exceptionhandler` | Traduz toda exceção para a lista `[{"userMessage", "developerMessage"}]`. |
+| Erros | `exceptionhandler` | Traduz toda exceção para a lista `[{"code", "userMessage", "developerMessage"}]`. |
 | Tarefas | `job` | `ExpiredOrderJob` (todo minuto) e `AccountAnonymizationJob` (todo dia às 3h). |
 | Eventos | `event` | `ResourceCreatedEvent`: um listener monta o cabeçalho `Location` das respostas 201. |
 | Utilitários | `util`, `validation` | Algoritmo de Luhn e máscaras (`CardUtils`); validação de tamanho em bytes (`@MaxBytes`). |

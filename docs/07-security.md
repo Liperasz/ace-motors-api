@@ -105,7 +105,7 @@ Na área do cliente, a pessoa vem do token (`CurrentUser.personId()`), nunca da 
 | Roubo de token | Access token curto e em memória; refresh token em cookie `HttpOnly` (fora do alcance de JavaScript), rotacionado e revogável; reuso detectado encerra todas as sessões. |
 | CSRF | API sem sessão de servidor (`STATELESS`) e autenticada por cabeçalho `Authorization`; o único uso do cookie (`/oauth/token` e `/oauth/revoke`) exige também o Basic da aplicação, e o cookie é `SameSite=Strict`. Por isso a proteção CSRF do Spring fica desligada. |
 | Origem não autorizada | CORS só para `CORS_ALLOWED_ORIGINS`, com credenciais apenas para elas. |
-| Vazamento de informação em erros | Todo erro sai como `[{"userMessage", "developerMessage"}]` com frases próprias, sem nome de classe, SQL, tabela ou pilha; o 500 traz só um código, que também está no log. |
+| Vazamento de informação em erros | Todo erro sai como `[{"code", "userMessage", "developerMessage"}]` com frases próprias, sem nome de classe, SQL, tabela ou pilha; o 500 traz só um código, que também está no log. |
 | Vazamento de dados pessoais | Nunca há entidade JPA, senha, hash ou token de recuperação no JSON; avaliações públicas sem id e com o nome abreviado; logs com o id da pessoa, nunca o e-mail. |
 | Vazamento do banco | Senhas em BCrypt, tokens de recuperação em SHA-256, cartões só mascarados. |
 | Upload malicioso | Só WebP, conferido pelos bytes do arquivo; até 5 MB; nome aleatório (UUID) gerado pela API; servido como arquivo estático. |
