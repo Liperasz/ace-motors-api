@@ -23,6 +23,7 @@ Mudanças da API (2026-12-01) que **quebram** o que o frontend fazia antes e que
 | Senha de até 100 caracteres | Mínimo de 8 caracteres e máximo de 72 **bytes** (letra acentuada conta 2) |
 | Erro com `userMessage` e `developerMessage` | Todo erro também traz `code`, a chave estável da mensagem (ex: `auth.email-not-confirmed`; erro de campo: `field.invalid`) |
 | Cliente novo entrava logo depois de `POST /auth/register` | A conta só entra depois de confirmar o e-mail: o cadastro envia um código de 6 dígitos e `POST /auth/email-confirmation` o confirma. Antes disso o login responde `403` `auth.email-not-confirmed`. Veja a seção 7 |
+| Testes do frontend não tinham como ler o código do cadastro | Com a API em container, os e-mails vão para o **Mailpit** (`http://localhost:8025`); o teste lê o código pela API HTTP dele. Veja a seção 7, "Testes de ponta a ponta" |
 | `POST /auth/email-confirmation` e `.../resend` só respondiam `204`/`400` | Agora também `429` com `Retry-After`: `email-confirmation.too-many-attempts` (10 códigos errados na hora a partir do mesmo IP) e `email-confirmation.too-many-resends` (mais de 3 reenvios na hora). Mostre o `userMessage` e desabilite o botão pelo tempo do `Retry-After` |
 
 Novidades:
@@ -223,6 +224,32 @@ Cada produto tem uma **galeria** de até 12 imagens; a primeira (posição 0) é
 - **Login antes da confirmação:** `POST /oauth/token` com a senha certa responde `403` com `code: "auth.email-not-confirmed"` (a `userMessage` pede para confirmar o e-mail). Leve a pessoa para a tela do código, com o e-mail já preenchido, só quando vier esse `code`. Senha errada continua `400` (`auth.invalid-grant`), como antes.
 - Redefinir a senha pelo link do e-mail também confirma o e-mail (quem recebeu o link provou que tem a caixa de entrada).
 - Administrador e contas dos dados de exemplo já nascem confirmados.
+
+### Testes de ponta a ponta (ler o código do cadastro)
+Com `docker compose --profile full up -d --build` (e sem variáveis `MAIL_*` no `.env` da API), todo e-mail vai para o **Mailpit**, que só o captura: a tela fica em `http://localhost:8025` e a API HTTP dele em `http://localhost:8025/api/v1`. A API da loja não tem rota de teste; o teste lê o e-mail como um cliente leria.
+
+1. Antes da rodada (opcional): `DELETE http://localhost:8025/api/v1/messages` apaga todas as mensagens.
+2. Cadastre com um e-mail único por execução (ex: `e2e.<timestamp>@teste.com`) e espere o e-mail chegar: o envio é assíncrono, então repita a busca a cada ~200 ms por alguns segundos.
+3. `GET http://localhost:8025/api/v1/search?query=to:"<e-mail>"&limit=1` → `messages[0]` é a mais recente; o campo `Snippet` (começo do texto) já traz o código. Extraia com `/\b(\d{6})\b/`. Se quiser o texto inteiro: `GET /api/v1/message/<ID>` (campo `Text`).
+4. `POST /auth/email-confirmation {"email", "code"}` e siga com o login.
+
+O mesmo serve para a recuperação de senha: o link `<FRONTEND_URL>/reset-password?token=...` está no `Text` da mensagem "Redefinição de senha".
+
+Exemplo (Playwright):
+```ts
+async function confirmationCode(request: APIRequestContext, email: string): Promise<string> {
+  const query = encodeURIComponent(`to:"${email}"`);
+  for (let i = 0; i < 50; i++) {
+    const body = await (await request.get(`http://localhost:8025/api/v1/search?query=${query}&limit=1`)).json();
+    const code = body.messages?.[0]?.Snippet?.match(/\b(\d{6})\b/)?.[1];
+    if (code) return code;
+    await new Promise(r => setTimeout(r, 200));
+  }
+  throw new Error(`Código de confirmação não chegou para ${email}`);
+}
+```
+
+Cuidados: os limites por IP valem também nos testes (10 códigos errados e 3 reenvios por hora a partir da mesma máquina, `429`); teste o reenvio com moderação ou reinicie a API entre as rodadas, já que esses limites ficam na memória dela.
 
 ### Cadastro e conta
 - Senha: mínimo de 8 caracteres e no máximo 72 bytes (o erro vem por campo).

@@ -151,6 +151,7 @@ Toda configuração variável vem de variáveis de ambiente, lidas do `.env` na 
 | Dados de exemplo | Senha `senha12345` | Senha inutilizada na subida; super administrador criado por `ADMIN_EMAIL`/`ADMIN_PASSWORD` |
 | Dados de demonstração (`DEMO_DATA`) | Opcionais | Recusados |
 | Recuperação de senha sem e-mail | Link no log | 503, o link nunca vai para o log |
+| Servidor de e-mail | Simulado (log) ou o Mailpit do compose, que só captura as mensagens (padrão da API em container) | SMTP de verdade; `MAIL_HOST=mailpit` é recusado |
 | IP do cliente | Conexão direta | `FORWARD_HEADERS_STRATEGY=native` atrás do proxy reverso |
 
 A classe `config/ProductionSetup` confere essas condições e impede a subida da API se algo estiver inseguro.
@@ -163,6 +164,7 @@ flowchart LR
         subgraph Docker Compose
             API[Container api<br/>eclipse-temurin 17 JRE<br/>usuário app, porta 8080]
             DB[(Container mysql<br/>MySQL 8.4<br/>127.0.0.1:3306)]
+            MP[Container mailpit<br/>só em desenvolvimento<br/>SMTP 1025, tela 8025]
             V1[(volume mysql_data)]
             V2[(volume uploads_data)]
         end
@@ -170,12 +172,13 @@ flowchart LR
     end
     U[Navegador] -->|HTTPS| NGINX -->|HTTP| API
     API --> DB
+    API -.->|SMTP| MP
     DB --- V1
     API --- V2
 ```
 
 - **Imagem da API** (`Dockerfile`): construção em duas etapas, uma com o JDK (compila e empacota o `.jar`) e outra só com o JRE, rodando como o usuário sem privilégios `app`.
-- **Compose:** `docker compose up -d` sobe só o MySQL (desenvolvimento); `docker compose --profile full up -d --build` sobe o MySQL e a API, que espera o banco ficar saudável (`healthcheck`). O banco só aceita conexões da própria máquina, e as imagens enviadas ficam num volume.
+- **Compose:** `docker compose up -d` sobe o MySQL e o Mailpit (desenvolvimento); `docker compose --profile full up -d --build` sobe também a API, que espera o banco ficar saudável (`healthcheck`). O banco só aceita conexões da própria máquina, e as imagens enviadas ficam num volume. O **Mailpit** (`axllent/mailpit`, portas `127.0.0.1:1025` para SMTP e `127.0.0.1:8025` para a tela e a API HTTP) captura os e-mails da API em desenvolvimento: sem variáveis `MAIL_*` no `.env`, a API em container envia para ele, e os testes do frontend leem o código do cadastro pela API HTTP dele. Em produção o e-mail vai para um SMTP de verdade.
 - **Uma instância só:** o limite de tentativas de login fica na memória da API e as imagens no disco dela (limitação aceita, ver o capítulo de decisões).
 
 ## 6.6 Tecnologias
