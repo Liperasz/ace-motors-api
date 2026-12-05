@@ -19,7 +19,8 @@ class ProductionConfigurationTest {
                 .withProperty("app.security.cookie.secure", "true")
                 .withProperty("app.demo-data", "false")
                 .withProperty("app.bootstrap.admin-email", "operador@acemotors.com")
-                .withProperty("app.bootstrap.admin-password", "senha-de-producao-forte");
+                .withProperty("app.bootstrap.admin-password", "senha-de-producao-forte")
+                .withProperty("app.email-confirmation.code-secret", "segredo-de-producao-dos-codigos-de-e-mail");
     }
 
     private ProductionSetup setup(MockEnvironment environment) {
@@ -46,6 +47,15 @@ class ProductionConfigurationTest {
         MockEnvironment environment = safe().withProperty("app.bootstrap.admin-password", "curta");
 
         assertThatThrownBy(() -> setup(environment).checkConfiguration()).hasMessageContaining("ADMIN_PASSWORD");
+    }
+
+    @Test
+    @DisplayName("Produção: sem EMAIL_CODE_SECRET (ou com menos de 32 caracteres) a API não sobe")
+    void shouldRefuse_withoutEmailCodeSecret() {
+        assertThatThrownBy(() -> setup(safe().withProperty("app.email-confirmation.code-secret", ""))
+                .checkConfiguration()).hasMessageContaining("EMAIL_CODE_SECRET");
+        assertThatThrownBy(() -> setup(safe().withProperty("app.email-confirmation.code-secret", "curto"))
+                .checkConfiguration()).hasMessageContaining("EMAIL_CODE_SECRET");
     }
 
     @Test

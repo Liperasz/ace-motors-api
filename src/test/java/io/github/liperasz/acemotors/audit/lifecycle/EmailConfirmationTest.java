@@ -2,41 +2,70 @@ package io.github.liperasz.acemotors.audit.lifecycle;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 
+import javax.crypto.Mac;
+import javax.crypto.spec.SecretKeySpec;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.HexFormat;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Consumer;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 // Confirmação do e-mail no cadastro: a conta só entra com o código enviado por e-mail, que tem validade,
-// limite de erros e limite de reenvios. O teste não lê o e-mail: troca o hash do código por um conhecido
+// limite de erros e limite de reenvios. O teste não lê o e-mail: troca o hash do código por um conhecido.
+// Cada teste usa um IP próprio (X-Forwarded-For), para o limite por IP de um teste não atrapalhar o outro
 class EmailConfirmationTest extends LifecycleTestSupport {
 
     private static final String KNOWN_CODE = "123456";
 
+    private static final AtomicInteger NEXT_IP = new AtomicInteger();
+
+    private final Consumer<HttpHeaders> ownIp = fromNewIp();
+
+    @Value("${app.email-confirmation.code-secret}")
+    private String codeSecret;
+
+    private static Consumer<HttpHeaders> fromNewIp() {
+        int n = NEXT_IP.incrementAndGet();
+        String ip = "10.54." + (n / 250) + "." + (n % 250 + 1);
+        return headers -> headers.set("X-Forwarded-For", ip);
+    }
+
     private String newUnconfirmedEmail() {
         String email = uniqueEmail("confirm");
         Response response = call(HttpMethod.POST, "/auth/register", null,
-                "{\"name\":\"Cliente Confirmação\",\"email\":\"" + email + "\",\"password\":\"" + PASSWORD + "\"}");
+                "{\"name\":\"Cliente Confirmação\",\"email\":\"" + email + "\",\"password\":\"" + PASSWORD + "\"}",
+                ownIp);
         expectStatus(response, 201, "cadastro");
         return email;
     }
 
     // Faz o código atual da conta ser KNOWN_CODE (o código real só existe no e-mail)
     private void knowCode(String email) {
+        setCodeHash(email, hmac(KNOWN_CODE));
+    }
+
+    private void setCodeHash(String email, String codeHash) {
         jdbc.update("UPDATE email_confirmation SET code_hash = ? WHERE used = FALSE AND person_id = "
-                + "(SELECT id FROM person WHERE email = ?)", sha256(KNOWN_CODE), email);
+                + "(SELECT id FROM person WHERE email = ?)", codeHash, email);
     }
 
     private Response confirm(String email, String code) {
         return call(HttpMethod.POST, "/auth/email-confirmation", null,
-                "{\"email\":\"" + email + "\",\"code\":\"" + code + "\"}");
+                "{\"email\":\"" + email + "\",\"code\":\"" + code + "\"}", ownIp);
     }
 
     private Response resend(String email) {
-        return call(HttpMethod.POST, "/auth/email-confirmation/resend", null, "{\"email\":\"" + email + "\"}");
+        return resend(email, ownIp);
+    }
+
+    private Response resend(String email, Consumer<HttpHeaders> ip) {
+        return call(HttpMethod.POST, "/auth/email-confirmation/resend", null, "{\"email\":\"" + email + "\"}", ip);
     }
 
     private long codes(String email) {
@@ -82,6 +111,18 @@ class EmailConfirmationTest extends LifecycleTestSupport {
     }
 
     @Test
+    @DisplayName("Confirmação: o banco guarda o HMAC do código com o segredo do servidor, não o SHA-256 puro")
+    void storedHashNeedsTheServerSecret() {
+        String email = newUnconfirmedEmail();
+
+        setCodeHash(email, sha256(KNOWN_CODE));
+        expectStatus(confirm(email, KNOWN_CODE), 400, "SHA-256 sem o segredo não vale");
+
+        knowCode(email);
+        expectStatus(confirm(email, KNOWN_CODE), 204, "HMAC com o segredo do servidor");
+    }
+
+    @Test
     @DisplayName("Confirmação: código vencido → 400 (validade de 15 minutos)")
     void expiredCodeIsRejected() {
         String email = newUnconfirmedEmail();
@@ -122,13 +163,14 @@ class EmailConfirmationTest extends LifecycleTestSupport {
     }
 
     @Test
-    @DisplayName("Reenvio: no máximo 5 códigos por conta por hora (os extras respondem 204 e não geram código)")
+    @DisplayName("Reenvio: no máximo 5 códigos por conta por hora, venham de quantos IPs vierem "
+            + "(os extras respondem 204 e não geram código)")
     void resendHasHourlyLimit() {
         String email = newUnconfirmedEmail();
         assertThat(codes(email)).as("cadastro gera o primeiro código").isEqualTo(1);
 
         for (int i = 0; i < 10; i++) {
-            expectStatus(resend(email), 204, "reenvio " + (i + 1));
+            expectStatus(resend(email, fromNewIp()), 204, "reenvio " + (i + 1));
         }
 
         assertThat(codes(email)).as("cadastro + 4 reenvios").isEqualTo(5);
@@ -147,6 +189,16 @@ class EmailConfirmationTest extends LifecycleTestSupport {
                 "{\"token\":\"" + token + "\",\"newPassword\":\"outra-senha-123\"}"), 204, "redefinição");
 
         expectStatus(passwordLogin(email, "outra-senha-123"), 200, "login com a senha nova, sem o código");
+    }
+
+    private String hmac(String code) {
+        try {
+            Mac mac = Mac.getInstance("HmacSHA256");
+            mac.init(new SecretKeySpec(codeSecret.getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
+            return HexFormat.of().formatHex(mac.doFinal(code.getBytes(StandardCharsets.UTF_8)));
+        } catch (Exception ex) {
+            throw new IllegalStateException(ex);
+        }
     }
 
     private static String sha256(String text) {

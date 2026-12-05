@@ -267,7 +267,7 @@ erDiagram
 | **Exclusão lógica** onde o histórico importa: `address.active`, `administrator.status = DISABLED`, `review.removed_at`, `client.anonymized_at`. | Pedidos, pagamentos e moderação continuam íntegros e auditáveis. |
 | **Chaves únicas compostas**: `cart_item (cart_id, product_id)`, `favorite (client_id, product_id)`, `review (order_item_id)`. | O próprio banco impede item repetido no carrinho, favorito duplicado e duas avaliações do mesmo item, inclusive com requisições simultâneas (que viram 409). |
 | **Restrições `CHECK`**: quantidade > 0 no carrinho e no pedido, nota de 1 a 5, estoque vazio ou ≥ 0. | Última barreira contra dado inválido, além da validação da API. |
-| **Só o hash** do token de recuperação (SHA-256) e da senha (BCrypt); **só o dado mascarado** da forma de pagamento. | Um vazamento do banco não entrega senhas, links válidos nem números de cartão. |
+| **Só o hash** do token de recuperação (SHA-256), do código de confirmação do e-mail (HMAC-SHA256 com segredo do servidor) e da senha (BCrypt); **só o dado mascarado** da forma de pagamento. | Um vazamento do banco não entrega senhas, links válidos nem números de cartão. |
 | **Contador de uso do cupom e estoque** alterados só por `UPDATE` condicional (`current_usage < max_usage`, `stock_quantity >= quantidade`). | Duas compras simultâneas nunca passam do limite. |
 | **Permissões no banco** (`permission` e `person_permission`). | O conjunto de ações de cada pessoa vem do banco e entra no token no login. |
 
@@ -425,7 +425,7 @@ Códigos de confirmação do e-mail no cadastro. Guarda só o hash do código.
 |---|---|---|---|---|
 | `id` | bigint | sim | PK | Identificador. |
 | `person_id` | bigint | sim | FK → `person` | Pessoa que se cadastrou. |
-| `code_hash` | varchar(255) | sim |  | SHA-256 do código de 6 dígitos (o código em si não é guardado). |
+| `code_hash` | varchar(255) | sim |  | HMAC-SHA256 do código de 6 dígitos com o segredo `EMAIL_CODE_SECRET` (o código em si não é guardado; sem o segredo, o hash não revela o código). |
 | `attempts` | int | sim |  | Erros de digitação neste código (5 invalidam o código). |
 | `used` | boolean | sim |  | Se o código já foi usado ou substituído por um reenvio. |
 | `expires_at` | datetime | sim |  | Fim da validade (15 min). |

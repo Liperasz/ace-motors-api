@@ -76,7 +76,7 @@ O projeto aplica as medidas usadas em sistemas reais:
 | Logout de verdade | `POST /oauth/revoke` (com o Basic da aplicação) revoga a sessão no banco, não só apaga o cookie. |
 | Permissões por perfil e por ação | 23 permissões no banco (ex: `ROLE_REGISTER_PRODUCT`), conferidas por URL e pela expressão do `@PreAuthorize` antes de o corpo ser lido (quem não tem a permissão recebe 403, nunca os erros do corpo). Só o super administrador gerencia administradores. |
 | Dados de cada cliente isolados | A área do cliente fica em `/me/...` e usa o usuário do token. Pedido, pagamento ou avaliação de outro cliente respondem como inexistentes (404). |
-| Proteção contra força bruta | Cinco senhas erradas para o mesmo e-mail, de qualquer IP, travam o login por 1 minuto, e a espera dobra a cada novo bloqueio até 15 minutos; um IP que erra senhas em muitas contas é travado (429 + `Retry-After`). A simulação de cupom também tem limite. |
+| Proteção contra força bruta | Cinco senhas erradas para o mesmo e-mail, de qualquer IP, travam o login por 1 minuto, e a espera dobra a cada novo bloqueio até 15 minutos; um IP que erra senhas em muitas contas é travado (429 + `Retry-After`). A confirmação do e-mail limita por IP os códigos errados e os reenvios, e a simulação de cupom também tem limite. |
 | Recuperação de senha segura | A resposta é sempre a mesma (não revela quem tem conta); o link é de uso único, vale 30 minutos e o banco guarda só o hash do token; no máximo 5 links por conta por hora. |
 | Sessões encerradas nos momentos certos | Troca de senha, redefinição, bloqueio e desativação da conta encerram todas as sessões abertas. |
 | Status da conta sem vazamento | Conta bloqueada ou encerrada só é revelada depois que a senha confere. |
@@ -106,6 +106,7 @@ Abra o `.env` e preencha pelo menos os itens marcados com `[OBRIGATÓRIO]`. Para
 
 ```bash
 openssl rand -base64 48   # JWT_SECRET
+openssl rand -base64 48   # EMAIL_CODE_SECRET (obrigatório em produção)
 openssl rand -base64 24   # OAUTH_ANGULAR_SECRET (rode de novo para o OAUTH_MOBILE_SECRET)
 ```
 
@@ -202,6 +203,7 @@ Use o mesmo nome, usuário e senha em `DB_NAME`, `DB_USER` e `DB_PASSWORD`. A AP
 | `DB_NAME`, `DB_USER` | ✅ | | Banco e usuário da aplicação (o compose cria os dois). |
 | `DB_PASSWORD`, `DB_ROOT_PASSWORD` | ✅ | | Senhas do usuário da aplicação e do root do MySQL. |
 | `JWT_SECRET` | ✅ | | Segredo que assina os tokens (mínimo 32 caracteres; a API não sobe com menos). |
+| `EMAIL_CODE_SECRET` | em produção | | Segredo do HMAC dos códigos de confirmação do e-mail guardados no banco (mínimo 32 caracteres). Vazio em desenvolvimento usa um valor fixo. |
 | `JWT_EXPIRATION_MINUTES` | | `15` | Validade do access token. |
 | `JWT_REFRESH_EXPIRATION_HOURS` | | `24` | Validade do refresh token (cookie). |
 | `OAUTH_ANGULAR_SECRET`, `OAUTH_MOBILE_SECRET` | ✅ | | Segredos das aplicações que pedem token (`angular` lê e altera; `mobile` só lê). |
@@ -376,7 +378,7 @@ Com `APP_ENV=production`, a API confere a configuração ao subir e **não sobe*
 `SECURITY_PROFILE=basic-security`, `DEMO_DATA=true`, `COOKIE_SECURE=false` ou `ADMIN_EMAIL`/`ADMIN_PASSWORD` ausentes. Na primeira subida, ela cria o super administrador com esses dados e inutiliza a senha das contas de exemplo, que é pública. Antes de publicar:
 
 - [ ] `APP_ENV=production`, `ADMIN_EMAIL` e `ADMIN_PASSWORD` (de 12 caracteres a 72 bytes);
-- [ ] gerar segredos novos (`JWT_SECRET`, `OAUTH_*_SECRET`, senhas do banco);
+- [ ] gerar segredos novos (`JWT_SECRET`, `EMAIL_CODE_SECRET`, `OAUTH_*_SECRET`, senhas do banco);
 - [ ] servir por **HTTPS** com um proxy reverso (Nginx) que **sobrescreve** o `X-Forwarded-For`, e usar `COOKIE_SECURE=true` e `FORWARD_HEADERS_STRATEGY=native` (sem isso, o limite de tentativas por IP não enxerga o IP real);
 - [ ] colocar o domínio do frontend em `CORS_ALLOWED_ORIGINS` e em `FRONTEND_URL`;
 - [ ] `COOKIE_SAME_SITE=None` se o frontend e a API ficarem em domínios diferentes;

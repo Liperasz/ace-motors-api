@@ -37,7 +37,7 @@ O `code` é a chave estável da mensagem (ex: `auth.email-not-confirmed`), para 
 | 409 | Conflito: e-mail já usado, nome de categoria repetido, item já avaliado, preço mudou no checkout, estoque esgotado no pagamento, disputa pelo mesmo registro. |
 | 413 | Imagem acima de 5 MB. |
 | 415 | Tipo de conteúdo não suportado. |
-| 429 | Muitas tentativas (login, simulação de cupom); o cabeçalho `Retry-After` diz quantos segundos esperar. |
+| 429 | Muitas tentativas (login, código de confirmação errado ou reenvio por IP, simulação de cupom); o cabeçalho `Retry-After` diz quantos segundos esperar. |
 | 500 | Erro inesperado: mensagem genérica com um código, que também aparece no log. |
 | 503 | Recuperação de senha indisponível (produção sem e-mail configurado). |
 
@@ -49,8 +49,8 @@ O `code` é a chave estável da mensagem (ex: `auth.email-not-confirmed`), para 
 
 | Método | Caminho | Descrição | Quem | Permissão |
 |---|---|---|---|---|
-| `POST` | `/auth/email-confirmation` | Confirmar o e-mail do cadastro com o código de 6 dígitos (204; código errado → 400) | Público | — |
-| `POST` | `/auth/email-confirmation/resend` | Reenviar o código de confirmação (sempre 204) | Público | — |
+| `POST` | `/auth/email-confirmation` | Confirmar o e-mail do cadastro com o código de 6 dígitos (204; código errado → 400; IP com 10 erros na hora → 429) | Público | — |
+| `POST` | `/auth/email-confirmation/resend` | Reenviar o código de confirmação (204; IP com mais de 3 pedidos na hora → 429) | Público | — |
 | `POST` | `/auth/password-recovery` | Pedir o link de recuperação de senha (sempre 204) | Público | — |
 | `POST` | `/auth/password-reset` | Definir senha nova com o token do link | Público | — |
 | `POST` | `/auth/register` | Cadastrar cliente (201; envia o código de confirmação por e-mail, e a conta só entra depois dele) | Público | — |

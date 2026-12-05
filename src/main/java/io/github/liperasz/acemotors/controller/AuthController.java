@@ -12,6 +12,7 @@ import io.github.liperasz.acemotors.service.EmailConfirmationService;
 import io.github.liperasz.acemotors.service.PasswordService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -69,19 +70,22 @@ public class AuthController {
         passwordService.reset(request);
     }
 
-    // Código do e-mail no cadastro -> 204. Código errado, vencido ou sem tentativas -> 400 email-confirmation.invalid-code
+    // Código do e-mail no cadastro -> 204. Código errado, vencido ou sem tentativas -> 400
+    // email-confirmation.invalid-code; IP com códigos errados demais -> 429 email-confirmation.too-many-attempts + Retry-After
     @Operation(summary = "Confirmar o e-mail do cadastro com o código de 6 dígitos")
     @PostMapping("/email-confirmation")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void confirmEmail(@Valid @RequestBody EmailConfirmationRequest request) {
-        emailConfirmationService.confirm(request.email(), request.code());
+    public void confirmEmail(@Valid @RequestBody EmailConfirmationRequest request, HttpServletRequest http) {
+        emailConfirmationService.confirm(http.getRemoteAddr(), request.email(), request.code());
     }
 
-    // Novo código -> sempre 204, mesmo para e-mail sem conta ou já confirmado
-    @Operation(summary = "Reenviar o código de confirmação (sempre 204)")
+    // Novo código -> 204, mesmo para e-mail sem conta ou já confirmado;
+    // IP com reenvios demais -> 429 email-confirmation.too-many-resends + Retry-After
+    @Operation(summary = "Reenviar o código de confirmação (204; 429 se o IP pedir demais)")
     @PostMapping("/email-confirmation/resend")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void resendConfirmation(@Valid @RequestBody EmailConfirmationResendRequest request) {
-        emailConfirmationService.resend(request.email());
+    public void resendConfirmation(@Valid @RequestBody EmailConfirmationResendRequest request,
+                                   HttpServletRequest http) {
+        emailConfirmationService.resend(http.getRemoteAddr(), request.email());
     }
 }
