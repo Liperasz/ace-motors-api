@@ -3,6 +3,10 @@ package io.github.liperasz.acemotors.config;
 import io.github.liperasz.acemotors.config.security.PermissionCheckInterceptor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.Ordered;
+import org.springframework.core.annotation.Order;
+import org.springframework.data.web.PageableHandlerMethodArgumentResolver;
+import org.springframework.web.method.support.HandlerMethodArgumentResolver;
 import org.springframework.http.CacheControl;
 import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
 import org.springframework.web.servlet.config.annotation.ResourceHandlerRegistry;
@@ -10,16 +14,29 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
 import java.nio.file.Path;
 import java.time.Duration;
+import java.util.List;
 
-// Configurações da camada web: arquivos estáticos de /uploads e a conferência de permissão antes da leitura do
-// corpo (PermissionCheckInterceptor). O CORS fica em config/security/CorsConfig
+// Configurações da camada web: arquivos estáticos de /uploads, a conferência de permissão antes da leitura do
+// corpo (PermissionCheckInterceptor) e a ordem estável da paginação (StablePageableResolver). O CORS fica em config/security/CorsConfig
+// Precedência máxima: o resolvedor de paginação daqui precisa vir antes do padrão do Spring Data
+@Order(Ordered.HIGHEST_PRECEDENCE)
 @Configuration
 public class WebConfig implements WebMvcConfigurer {
 
     private final String uploadDir;
 
-    public WebConfig (@Value("${app.upload-dir}") String uploadDir) {
+    private final PageableHandlerMethodArgumentResolver pageableResolver;
+
+    public WebConfig (@Value("${app.upload-dir}") String uploadDir,
+                      PageableHandlerMethodArgumentResolver pageableResolver) {
         this.uploadDir = uploadDir;
+        this.pageableResolver = pageableResolver;
+    }
+
+    // Embrulha o resolvedor de Pageable do Spring Data (mesmos limites de page/size) para garantir ordem total
+    @Override
+    public void addArgumentResolvers(List<HandlerMethodArgumentResolver> resolvers) {
+        resolvers.add(new StablePageableResolver(pageableResolver));
     }
 
     // Expõe a pasta de uploads como arquivos estáticos: GET /uploads/products/xxx.webp

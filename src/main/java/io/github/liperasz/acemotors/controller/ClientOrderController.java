@@ -14,6 +14,8 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.web.SortDefault;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
@@ -41,7 +43,8 @@ public class ClientOrderController {
     // Histórico de pedidos do cliente: GET /me/orders?status=&from=&to=
     @Operation(summary = "Histórico dos meus pedidos")
     @GetMapping
-    public Page<OrderSummary> findAll(OrderFilter filter, Pageable pageable) {
+    public Page<OrderSummary> findAll(OrderFilter filter,
+                                      @SortDefault(sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable) {
         return orderService.findByClient(currentUser.personId(), filter, pageable).map(OrderSummary::from);
     }
 

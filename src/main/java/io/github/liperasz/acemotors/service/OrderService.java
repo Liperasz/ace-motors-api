@@ -358,7 +358,7 @@ public class OrderService {
 
     public Page<OrderStatusHistory> findStatusHistory(Long id, Pageable pageable) {
         findById(id);
-        return historyRepository.findByOrderIdOrderByUpdateTimeDesc(id, pageable);
+        return historyRepository.findByOrderIdOrderByUpdateTimeDescIdDesc(id, pageable);
     }
 
     // Histórico visto pelo cliente: só dos próprios pedidos (de outro cliente -> 404), em ordem cronológica

@@ -11,7 +11,7 @@ import java.util.Optional;
 
 public interface OrderStatusHistoryRepository extends JpaRepository<OrderStatusHistory, Long> {
 
-    Page<OrderStatusHistory> findByOrderIdOrderByUpdateTimeDesc(Long orderId, Pageable pageable);
+    Page<OrderStatusHistory> findByOrderIdOrderByUpdateTimeDescIdDesc(Long orderId, Pageable pageable);
 
     // Linha do tempo do pedido (o id desempata mudanças no mesmo instante, como o pedido de total zero)
     List<OrderStatusHistory> findByOrderIdOrderByUpdateTimeAscIdAsc(Long orderId);

@@ -57,13 +57,13 @@ public class PaymentService {
 
     public Page<Payment> findByOrder(Long orderId, Pageable pageable) {
         orderService.findById(orderId);
-        return paymentRepository.findByOrderIdOrderByCreatedAtDesc(orderId, pageable);
+        return paymentRepository.findByOrderIdOrderByCreatedAtDescIdDesc(orderId, pageable);
     }
 
     // Visão do cliente: pedido ou pagamento de outro cliente responde como se não existisse (404)
     public Page<Payment> findByClientOrder(Long clientId, Long orderId, Pageable pageable) {
         orderService.findByClient(clientId, orderId);
-        return paymentRepository.findByOrderIdOrderByCreatedAtDesc(orderId, pageable);
+        return paymentRepository.findByOrderIdOrderByCreatedAtDescIdDesc(orderId, pageable);
     }
 
     public Payment findByClient(Long clientId, Long id) {
@@ -73,7 +73,7 @@ public class PaymentService {
 
     public Page<PaymentStatusHistory> findStatusHistory(Long id, Pageable pageable) {
         findById(id);
-        return historyRepository.findByPaymentIdOrderByUpdateTimeDesc(id, pageable);
+        return historyRepository.findByPaymentIdOrderByUpdateTimeDescIdDesc(id, pageable);
     }
 
     // Cria uma tentativa de pagamento para o pedido.

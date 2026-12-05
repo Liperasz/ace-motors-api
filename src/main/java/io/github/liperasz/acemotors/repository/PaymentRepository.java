@@ -12,7 +12,7 @@ import java.util.Optional;
 
 public interface PaymentRepository extends JpaRepository<Payment, Long> {
 
-    Page<Payment> findByOrderIdOrderByCreatedAtDesc(Long orderId, Pageable pageable);
+    Page<Payment> findByOrderIdOrderByCreatedAtDescIdDesc(Long orderId, Pageable pageable);
 
     // Pagamento visto pelo cliente: só encontra se o pedido for dele
     Optional<Payment> findByIdAndOrderClientId(Long id, Long clientId);

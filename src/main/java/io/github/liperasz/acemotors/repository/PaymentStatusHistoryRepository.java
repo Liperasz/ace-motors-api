@@ -7,5 +7,5 @@ import org.springframework.data.jpa.repository.JpaRepository;
 
 public interface PaymentStatusHistoryRepository extends JpaRepository<PaymentStatusHistory, Long> {
 
-    Page<PaymentStatusHistory> findByPaymentIdOrderByUpdateTimeDesc(Long paymentId, Pageable pageable);
+    Page<PaymentStatusHistory> findByPaymentIdOrderByUpdateTimeDescIdDesc(Long paymentId, Pageable pageable);
 }

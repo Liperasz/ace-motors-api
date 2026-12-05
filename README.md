@@ -337,7 +337,7 @@ O guia completo, com os fluxos de cada tela, está em [`docs/11-frontend-integra
 - **Cookies:** as chamadas a `/oauth/token` e `/oauth/revoke` precisam de `withCredentials: true`.
 - **Logout:** `POST /oauth/revoke`.
 - **Erros:** sempre uma lista `[{"userMessage", "developerMessage"}]`; mostre o `userMessage`. 401 = sem login ou token vencido; 403 = sem permissão; 429 = muitas tentativas (veja o `Retry-After`).
-- **Paginação:** `?page=0&size=20&sort=campo,asc`; a resposta traz `content` e `page` (`size`, `number`, `totalElements`, `totalPages`).
+- **Paginação:** `?page=0&size=20&sort=campo,asc`; sem `sort` a ordem é por `id` (ou a mais nova primeiro, em pedidos e históricos) e com `sort` o `id` entra como último desempate, para páginas nunca repetirem nem pularem itens; a resposta traz `content` e `page` (`size`, `number`, `totalElements`, `totalPages`).
 - **Imagens:** o produto traz a galeria em `images` e a listagem só a capa em `coverImageUrl` (ex: `/uploads/products/<uuid>.webp`); o envio é `multipart/form-data`, campo `file`, só WebP.
 - **Recuperação de senha:** o e-mail leva para `<FRONTEND_URL>/reset-password?token=...`; essa tela envia `POST /auth/password-reset` com o token e a senha nova.
 
