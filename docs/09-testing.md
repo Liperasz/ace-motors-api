@@ -39,9 +39,11 @@ A pasta `postman/` tem a coleção de testes de **todos os endpoints**, executá
 postman/run-newman.sh      # com a API rodando em localhost:8080
 ```
 
+O cadastro só entra depois do código enviado por e-mail, que o Newman não lê. Por isso a coleção faz os logins de cliente com duas contas já confirmadas, que o script cria no MySQL do compose antes de rodar (e-mails `login1.<id>@teste.com` e `login2.<id>@teste.com`, senha `senha12345`, únicos por execução) e passa nas variáveis `loginEmail`, `loginId`, `login2Email` e `login2Id`. O cadastro de verdade (`POST /auth/register`) continua testado, junto com a cadeia de confirmação.
+
 | Pasta | Conteúdo |
 |---|---|
-| 00 Autenticação e cadastro | Login do administrador e de clientes, cadastro, e-mail repetido, renovação pelo cookie, senha errada, aplicação `mobile`, recuperação de senha |
+| 00 Autenticação e cadastro | Login do administrador e de clientes, cadastro, e-mail repetido, confirmação do e-mail (login antes de confirmar, código errado, reenvio), renovação pelo cookie, senha errada, aplicação `mobile`, recuperação de senha |
 | 01 Catálogo público | Listagem com filtros, resumo, detalhe, 404, ordenação inválida, categorias, avaliações |
 | 02 Administração do catálogo | Categorias e produtos (CRUD), validação, campo desconhecido, status e histórico, produto inativo escondido, upload e download da imagem |
 | 03 Cupons | CRUD, período inválido, ativar e desativar |

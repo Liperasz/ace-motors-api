@@ -99,8 +99,8 @@
                 "exec": [
                   "pm.test(\"Status 201\", () => pm.response.to.have.status(201));",
                   "pm.test(\"Cabeçalho Location presente\", () => pm.response.to.have.header(\"Location\"));",
-                  "pm.collectionVariables.set(\"clientId\", pm.response.json().id);",
-                  "pm.collectionVariables.set(\"clientEmail\", pm.response.json().email);",
+                  "pm.collectionVariables.set(\"registeredId\", pm.response.json().id);",
+                  "pm.collectionVariables.set(\"registeredEmail\", pm.response.json().email);",
                   "pm.test(\"Senha nunca volta na resposta\", () => pm.expect(pm.response.json()).to.not.have.any.keys(\"password\", \"passwordHash\"));"
                 ]
               }
@@ -134,16 +134,14 @@
           }
         },
         {
-          "name": "Cadastrar segundo cliente (para isolamento e bloqueio)",
+          "name": "Cadastrar segundo cliente",
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"Status 201\", () => pm.response.to.have.status(201));",
-                  "pm.collectionVariables.set(\"client2Id\", pm.response.json().id);",
-                  "pm.collectionVariables.set(\"client2Email\", pm.response.json().email);"
+                  "pm.test(\"Status 201\", () => pm.response.to.have.status(201));"
                 ]
               }
             }
@@ -184,10 +182,10 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"Status 409\", () => pm.response.to.have.status(409));",
-                  "pm.test(\"Erro no formato padrão [{userMessage, developerMessage}]\", () => {",
+                  "pm.test(\"Erro no formato padrão [{code, userMessage, developerMessage}]\", () => {",
                   "    const body = pm.response.json();",
                   "    pm.expect(body).to.be.an(\"array\").that.is.not.empty;",
-                  "    pm.expect(body[0]).to.have.keys(\"userMessage\", \"developerMessage\");",
+                  "    pm.expect(body[0]).to.have.keys(\"code\", \"userMessage\", \"developerMessage\");",
                   "});"
                 ]
               }
@@ -216,7 +214,198 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"Cliente Repetido\",\n  \"email\": \"{{clientEmail}}\",\n  \"password\": \"{{password}}\"\n}"
+              "raw": "{\n  \"name\": \"Cliente Repetido\",\n  \"email\": \"{{registeredEmail}}\",\n  \"password\": \"{{password}}\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Login antes de confirmar o e-mail → 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 403\", () => pm.response.to.have.status(403));",
+                  "pm.test(\"Código auth.email-not-confirmed\", () => pm.expect(pm.response.json()[0].code).to.eql(\"auth.email-not-confirmed\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "oauth",
+                "token"
+              ],
+              "raw": "{{baseUrl}}/oauth/token"
+            },
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "{{angularClient}}",
+                  "type": "string"
+                },
+                {
+                  "key": "password",
+                  "value": "{{angularSecret}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "grant_type",
+                  "value": "password",
+                  "type": "text"
+                },
+                {
+                  "key": "username",
+                  "value": "{{registeredEmail}}",
+                  "type": "text"
+                },
+                {
+                  "key": "password",
+                  "value": "{{password}}",
+                  "type": "text"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Código de confirmação errado → 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Erro no formato padrão [{code, userMessage, developerMessage}]\", () => {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body).to.be.an(\"array\").that.is.not.empty;",
+                  "    pm.expect(body[0]).to.have.keys(\"code\", \"userMessage\", \"developerMessage\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "email-confirmation"
+              ],
+              "raw": "{{baseUrl}}/auth/email-confirmation"
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{registeredEmail}}\",\n  \"code\": \"000000\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Reenviar o código de confirmação → 204",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 204\", () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "email-confirmation",
+                "resend"
+              ],
+              "raw": "{{baseUrl}}/auth/email-confirmation/resend"
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{registeredEmail}}\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Reenviar código para e-mail sem conta → 204",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 204\", () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "email-confirmation",
+                "resend"
+              ],
+              "raw": "{{baseUrl}}/auth/email-confirmation/resend"
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"ninguem.{{run}}@teste.com\"\n}"
             }
           }
         },
@@ -272,7 +461,7 @@
                 },
                 {
                   "key": "username",
-                  "value": "{{clientEmail}}",
+                  "value": "{{loginEmail}}",
                   "type": "text"
                 },
                 {
@@ -336,7 +525,7 @@
                 },
                 {
                   "key": "username",
-                  "value": "{{client2Email}}",
+                  "value": "{{login2Email}}",
                   "type": "text"
                 },
                 {
@@ -413,10 +602,10 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"Status 400\", () => pm.response.to.have.status(400));",
-                  "pm.test(\"Erro no formato padrão [{userMessage, developerMessage}]\", () => {",
+                  "pm.test(\"Erro no formato padrão [{code, userMessage, developerMessage}]\", () => {",
                   "    const body = pm.response.json();",
                   "    pm.expect(body).to.be.an(\"array\").that.is.not.empty;",
-                  "    pm.expect(body[0]).to.have.keys(\"userMessage\", \"developerMessage\");",
+                  "    pm.expect(body[0]).to.have.keys(\"code\", \"userMessage\", \"developerMessage\");",
                   "});"
                 ]
               }
@@ -460,7 +649,7 @@
                 },
                 {
                   "key": "username",
-                  "value": "{{clientEmail}}",
+                  "value": "{{loginEmail}}",
                   "type": "text"
                 },
                 {
@@ -525,7 +714,7 @@
                 },
                 {
                   "key": "username",
-                  "value": "{{clientEmail}}",
+                  "value": "{{loginEmail}}",
                   "type": "text"
                 },
                 {
@@ -573,7 +762,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"email\": \"{{clientEmail}}\"\n}"
+              "raw": "{\n  \"email\": \"{{loginEmail}}\"\n}"
             },
             "description": "Sempre 204, exista ou não a conta. Com `MAIL_ENABLED=false` o link aparece no log da API (`[E-mail simulado]`); copie o token do link para o pedido seguinte se quiser redefinir de verdade."
           }
@@ -587,10 +776,10 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"Status 400\", () => pm.response.to.have.status(400));",
-                  "pm.test(\"Erro no formato padrão [{userMessage, developerMessage}]\", () => {",
+                  "pm.test(\"Erro no formato padrão [{code, userMessage, developerMessage}]\", () => {",
                   "    const body = pm.response.json();",
                   "    pm.expect(body).to.be.an(\"array\").that.is.not.empty;",
-                  "    pm.expect(body[0]).to.have.keys(\"userMessage\", \"developerMessage\");",
+                  "    pm.expect(body[0]).to.have.keys(\"code\", \"userMessage\", \"developerMessage\");",
                   "});"
                 ]
               }
@@ -870,10 +1059,10 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"Status 404\", () => pm.response.to.have.status(404));",
-                  "pm.test(\"Erro no formato padrão [{userMessage, developerMessage}]\", () => {",
+                  "pm.test(\"Erro no formato padrão [{code, userMessage, developerMessage}]\", () => {",
                   "    const body = pm.response.json();",
                   "    pm.expect(body).to.be.an(\"array\").that.is.not.empty;",
-                  "    pm.expect(body[0]).to.have.keys(\"userMessage\", \"developerMessage\");",
+                  "    pm.expect(body[0]).to.have.keys(\"code\", \"userMessage\", \"developerMessage\");",
                   "});"
                 ]
               }
@@ -906,10 +1095,10 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"Status 400\", () => pm.response.to.have.status(400));",
-                  "pm.test(\"Erro no formato padrão [{userMessage, developerMessage}]\", () => {",
+                  "pm.test(\"Erro no formato padrão [{code, userMessage, developerMessage}]\", () => {",
                   "    const body = pm.response.json();",
                   "    pm.expect(body).to.be.an(\"array\").that.is.not.empty;",
-                  "    pm.expect(body[0]).to.have.keys(\"userMessage\", \"developerMessage\");",
+                  "    pm.expect(body[0]).to.have.keys(\"code\", \"userMessage\", \"developerMessage\");",
                   "});"
                 ]
               }
@@ -1259,10 +1448,10 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"Status 409\", () => pm.response.to.have.status(409));",
-                  "pm.test(\"Erro no formato padrão [{userMessage, developerMessage}]\", () => {",
+                  "pm.test(\"Erro no formato padrão [{code, userMessage, developerMessage}]\", () => {",
                   "    const body = pm.response.json();",
                   "    pm.expect(body).to.be.an(\"array\").that.is.not.empty;",
-                  "    pm.expect(body[0]).to.have.keys(\"userMessage\", \"developerMessage\");",
+                  "    pm.expect(body[0]).to.have.keys(\"code\", \"userMessage\", \"developerMessage\");",
                   "});"
                 ]
               }
@@ -1443,10 +1632,10 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"Status 400\", () => pm.response.to.have.status(400));",
-                  "pm.test(\"Erro no formato padrão [{userMessage, developerMessage}]\", () => {",
+                  "pm.test(\"Erro no formato padrão [{code, userMessage, developerMessage}]\", () => {",
                   "    const body = pm.response.json();",
                   "    pm.expect(body).to.be.an(\"array\").that.is.not.empty;",
-                  "    pm.expect(body[0]).to.have.keys(\"userMessage\", \"developerMessage\");",
+                  "    pm.expect(body[0]).to.have.keys(\"code\", \"userMessage\", \"developerMessage\");",
                   "});",
                   "pm.test(\"Um erro por campo\", () => pm.expect(pm.response.json().length).to.be.at.least(3));"
                 ]
@@ -1492,10 +1681,10 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"Status 400\", () => pm.response.to.have.status(400));",
-                  "pm.test(\"Erro no formato padrão [{userMessage, developerMessage}]\", () => {",
+                  "pm.test(\"Erro no formato padrão [{code, userMessage, developerMessage}]\", () => {",
                   "    const body = pm.response.json();",
                   "    pm.expect(body).to.be.an(\"array\").that.is.not.empty;",
-                  "    pm.expect(body[0]).to.have.keys(\"userMessage\", \"developerMessage\");",
+                  "    pm.expect(body[0]).to.have.keys(\"code\", \"userMessage\", \"developerMessage\");",
                   "});"
                 ]
               }
@@ -1744,10 +1933,10 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"Status 400\", () => pm.response.to.have.status(400));",
-                  "pm.test(\"Erro no formato padrão [{userMessage, developerMessage}]\", () => {",
+                  "pm.test(\"Erro no formato padrão [{code, userMessage, developerMessage}]\", () => {",
                   "    const body = pm.response.json();",
                   "    pm.expect(body).to.be.an(\"array\").that.is.not.empty;",
-                  "    pm.expect(body[0]).to.have.keys(\"userMessage\", \"developerMessage\");",
+                  "    pm.expect(body[0]).to.have.keys(\"code\", \"userMessage\", \"developerMessage\");",
                   "});"
                 ]
               }
@@ -2205,10 +2394,10 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"Status 400\", () => pm.response.to.have.status(400));",
-                  "pm.test(\"Erro no formato padrão [{userMessage, developerMessage}]\", () => {",
+                  "pm.test(\"Erro no formato padrão [{code, userMessage, developerMessage}]\", () => {",
                   "    const body = pm.response.json();",
                   "    pm.expect(body).to.be.an(\"array\").that.is.not.empty;",
-                  "    pm.expect(body[0]).to.have.keys(\"userMessage\", \"developerMessage\");",
+                  "    pm.expect(body[0]).to.have.keys(\"code\", \"userMessage\", \"developerMessage\");",
                   "});"
                 ]
               }
@@ -2599,7 +2788,7 @@
                 "exec": [
                   "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
                   "pm.test(\"userType correto\", () => pm.expect(pm.response.json().userType).to.eql(\"CLIENT\"));",
-                  "pm.test(\"Id do token\", () => pm.expect(pm.response.json().id).to.eql(Number(pm.collectionVariables.get(\"clientId\"))));"
+                  "pm.test(\"Id do token\", () => pm.expect(pm.response.json().id).to.eql(Number(pm.variables.get(\"loginId\"))));"
                 ]
               }
             }
@@ -2666,7 +2855,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"Cliente Teste Editado\",\n  \"email\": \"{{clientEmail}}\"\n}"
+              "raw": "{\n  \"name\": \"Cliente Teste Editado\",\n  \"email\": \"{{loginEmail}}\"\n}"
             }
           }
         },
@@ -2679,10 +2868,10 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"Status 400\", () => pm.response.to.have.status(400));",
-                  "pm.test(\"Erro no formato padrão [{userMessage, developerMessage}]\", () => {",
+                  "pm.test(\"Erro no formato padrão [{code, userMessage, developerMessage}]\", () => {",
                   "    const body = pm.response.json();",
                   "    pm.expect(body).to.be.an(\"array\").that.is.not.empty;",
-                  "    pm.expect(body[0]).to.have.keys(\"userMessage\", \"developerMessage\");",
+                  "    pm.expect(body[0]).to.have.keys(\"code\", \"userMessage\", \"developerMessage\");",
                   "});"
                 ]
               }
@@ -2773,10 +2962,10 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"Status 400\", () => pm.response.to.have.status(400));",
-                  "pm.test(\"Erro no formato padrão [{userMessage, developerMessage}]\", () => {",
+                  "pm.test(\"Erro no formato padrão [{code, userMessage, developerMessage}]\", () => {",
                   "    const body = pm.response.json();",
                   "    pm.expect(body).to.be.an(\"array\").that.is.not.empty;",
-                  "    pm.expect(body[0]).to.have.keys(\"userMessage\", \"developerMessage\");",
+                  "    pm.expect(body[0]).to.have.keys(\"code\", \"userMessage\", \"developerMessage\");",
                   "});"
                 ]
               }
@@ -3277,7 +3466,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"type\": \"PIX\",\n  \"nickname\": \"PIX e-mail\",\n  \"data\": \"{{clientEmail}}\"\n}"
+              "raw": "{\n  \"type\": \"PIX\",\n  \"nickname\": \"PIX e-mail\",\n  \"data\": \"{{loginEmail}}\"\n}"
             }
           }
         },
@@ -3838,10 +4027,10 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"Status 400 ou 404\", () => pm.expect(pm.response.code).to.be.oneOf([400, 404]));",
-                  "pm.test(\"Erro no formato padrão [{userMessage, developerMessage}]\", () => {",
+                  "pm.test(\"Erro no formato padrão [{code, userMessage, developerMessage}]\", () => {",
                   "    const body = pm.response.json();",
                   "    pm.expect(body).to.be.an(\"array\").that.is.not.empty;",
-                  "    pm.expect(body[0]).to.have.keys(\"userMessage\", \"developerMessage\");",
+                  "    pm.expect(body[0]).to.have.keys(\"code\", \"userMessage\", \"developerMessage\");",
                   "});"
                 ]
               }
@@ -4221,10 +4410,10 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"Status 400\", () => pm.response.to.have.status(400));",
-                  "pm.test(\"Erro no formato padrão [{userMessage, developerMessage}]\", () => {",
+                  "pm.test(\"Erro no formato padrão [{code, userMessage, developerMessage}]\", () => {",
                   "    const body = pm.response.json();",
                   "    pm.expect(body).to.be.an(\"array\").that.is.not.empty;",
-                  "    pm.expect(body[0]).to.have.keys(\"userMessage\", \"developerMessage\");",
+                  "    pm.expect(body[0]).to.have.keys(\"code\", \"userMessage\", \"developerMessage\");",
                   "});"
                 ]
               }
@@ -4279,10 +4468,10 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"Status 409\", () => pm.response.to.have.status(409));",
-                  "pm.test(\"Erro no formato padrão [{userMessage, developerMessage}]\", () => {",
+                  "pm.test(\"Erro no formato padrão [{code, userMessage, developerMessage}]\", () => {",
                   "    const body = pm.response.json();",
                   "    pm.expect(body).to.be.an(\"array\").that.is.not.empty;",
-                  "    pm.expect(body[0]).to.have.keys(\"userMessage\", \"developerMessage\");",
+                  "    pm.expect(body[0]).to.have.keys(\"code\", \"userMessage\", \"developerMessage\");",
                   "});"
                 ]
               }
@@ -4859,10 +5048,10 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"Status 400 ou 409\", () => pm.expect(pm.response.code).to.be.oneOf([400, 409]));",
-                  "pm.test(\"Erro no formato padrão [{userMessage, developerMessage}]\", () => {",
+                  "pm.test(\"Erro no formato padrão [{code, userMessage, developerMessage}]\", () => {",
                   "    const body = pm.response.json();",
                   "    pm.expect(body).to.be.an(\"array\").that.is.not.empty;",
-                  "    pm.expect(body[0]).to.have.keys(\"userMessage\", \"developerMessage\");",
+                  "    pm.expect(body[0]).to.have.keys(\"code\", \"userMessage\", \"developerMessage\");",
                   "});"
                 ]
               }
@@ -5125,10 +5314,10 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"Status 400\", () => pm.response.to.have.status(400));",
-                  "pm.test(\"Erro no formato padrão [{userMessage, developerMessage}]\", () => {",
+                  "pm.test(\"Erro no formato padrão [{code, userMessage, developerMessage}]\", () => {",
                   "    const body = pm.response.json();",
                   "    pm.expect(body).to.be.an(\"array\").that.is.not.empty;",
-                  "    pm.expect(body[0]).to.have.keys(\"userMessage\", \"developerMessage\");",
+                  "    pm.expect(body[0]).to.have.keys(\"code\", \"userMessage\", \"developerMessage\");",
                   "});"
                 ]
               }
@@ -5201,7 +5390,7 @@
               "query": [
                 {
                   "key": "clientId",
-                  "value": "{{clientId}}"
+                  "value": "{{loginId}}"
                 },
                 {
                   "key": "from",
@@ -5216,7 +5405,7 @@
                   "value": "id,desc"
                 }
               ],
-              "raw": "{{baseUrl}}/orders?clientId={{clientId}}&from={{today}}&to={{today}}&sort=id,desc"
+              "raw": "{{baseUrl}}/orders?clientId={{loginId}}&from={{today}}&to={{today}}&sort=id,desc"
             },
             "auth": {
               "type": "noauth"
@@ -5307,10 +5496,10 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"Status 400\", () => pm.response.to.have.status(400));",
-                  "pm.test(\"Erro no formato padrão [{userMessage, developerMessage}]\", () => {",
+                  "pm.test(\"Erro no formato padrão [{code, userMessage, developerMessage}]\", () => {",
                   "    const body = pm.response.json();",
                   "    pm.expect(body).to.be.an(\"array\").that.is.not.empty;",
-                  "    pm.expect(body[0]).to.have.keys(\"userMessage\", \"developerMessage\");",
+                  "    pm.expect(body[0]).to.have.keys(\"code\", \"userMessage\", \"developerMessage\");",
                   "});"
                 ]
               }
@@ -5540,10 +5729,10 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"Status 400\", () => pm.response.to.have.status(400));",
-                  "pm.test(\"Erro no formato padrão [{userMessage, developerMessage}]\", () => {",
+                  "pm.test(\"Erro no formato padrão [{code, userMessage, developerMessage}]\", () => {",
                   "    const body = pm.response.json();",
                   "    pm.expect(body).to.be.an(\"array\").that.is.not.empty;",
-                  "    pm.expect(body[0]).to.have.keys(\"userMessage\", \"developerMessage\");",
+                  "    pm.expect(body[0]).to.have.keys(\"code\", \"userMessage\", \"developerMessage\");",
                   "});"
                 ]
               }
@@ -5882,10 +6071,10 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"Status 409\", () => pm.response.to.have.status(409));",
-                  "pm.test(\"Erro no formato padrão [{userMessage, developerMessage}]\", () => {",
+                  "pm.test(\"Erro no formato padrão [{code, userMessage, developerMessage}]\", () => {",
                   "    const body = pm.response.json();",
                   "    pm.expect(body).to.be.an(\"array\").that.is.not.empty;",
-                  "    pm.expect(body[0]).to.have.keys(\"userMessage\", \"developerMessage\");",
+                  "    pm.expect(body[0]).to.have.keys(\"code\", \"userMessage\", \"developerMessage\");",
                   "});"
                 ]
               }
@@ -5933,10 +6122,10 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"Status 400\", () => pm.response.to.have.status(400));",
-                  "pm.test(\"Erro no formato padrão [{userMessage, developerMessage}]\", () => {",
+                  "pm.test(\"Erro no formato padrão [{code, userMessage, developerMessage}]\", () => {",
                   "    const body = pm.response.json();",
                   "    pm.expect(body).to.be.an(\"array\").that.is.not.empty;",
-                  "    pm.expect(body[0]).to.have.keys(\"userMessage\", \"developerMessage\");",
+                  "    pm.expect(body[0]).to.have.keys(\"code\", \"userMessage\", \"developerMessage\");",
                   "});"
                 ]
               }
@@ -6389,9 +6578,9 @@
               ],
               "path": [
                 "clients",
-                "{{clientId}}"
+                "{{loginId}}"
               ],
-              "raw": "{{baseUrl}}/clients/{{clientId}}"
+              "raw": "{{baseUrl}}/clients/{{loginId}}"
             },
             "auth": {
               "type": "noauth"
@@ -6430,10 +6619,10 @@
               ],
               "path": [
                 "clients",
-                "{{clientId}}",
+                "{{loginId}}",
                 "phones"
               ],
-              "raw": "{{baseUrl}}/clients/{{clientId}}/phones"
+              "raw": "{{baseUrl}}/clients/{{loginId}}/phones"
             },
             "auth": {
               "type": "noauth"
@@ -6472,10 +6661,10 @@
               ],
               "path": [
                 "clients",
-                "{{clientId}}",
+                "{{loginId}}",
                 "addresses"
               ],
-              "raw": "{{baseUrl}}/clients/{{clientId}}/addresses"
+              "raw": "{{baseUrl}}/clients/{{loginId}}/addresses"
             },
             "auth": {
               "type": "noauth"
@@ -6514,10 +6703,10 @@
               ],
               "path": [
                 "clients",
-                "{{client2Id}}",
+                "{{login2Id}}",
                 "status"
               ],
-              "raw": "{{baseUrl}}/clients/{{client2Id}}/status"
+              "raw": "{{baseUrl}}/clients/{{login2Id}}/status"
             },
             "auth": {
               "type": "noauth"
@@ -6537,10 +6726,10 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"Status 400 ou 401 ou 403\", () => pm.expect(pm.response.code).to.be.oneOf([400, 401, 403]));",
-                  "pm.test(\"Erro no formato padrão [{userMessage, developerMessage}]\", () => {",
+                  "pm.test(\"Erro no formato padrão [{code, userMessage, developerMessage}]\", () => {",
                   "    const body = pm.response.json();",
                   "    pm.expect(body).to.be.an(\"array\").that.is.not.empty;",
-                  "    pm.expect(body[0]).to.have.keys(\"userMessage\", \"developerMessage\");",
+                  "    pm.expect(body[0]).to.have.keys(\"code\", \"userMessage\", \"developerMessage\");",
                   "});"
                 ]
               }
@@ -6584,7 +6773,7 @@
                 },
                 {
                   "key": "username",
-                  "value": "{{client2Email}}",
+                  "value": "{{login2Email}}",
                   "type": "text"
                 },
                 {
@@ -6628,10 +6817,10 @@
               ],
               "path": [
                 "clients",
-                "{{client2Id}}",
+                "{{login2Id}}",
                 "status"
               ],
-              "raw": "{{baseUrl}}/clients/{{client2Id}}/status"
+              "raw": "{{baseUrl}}/clients/{{login2Id}}/status"
             },
             "auth": {
               "type": "noauth"
@@ -6674,10 +6863,10 @@
               ],
               "path": [
                 "clients",
-                "{{client2Id}}",
+                "{{login2Id}}",
                 "status-history"
               ],
-              "raw": "{{baseUrl}}/clients/{{client2Id}}/status-history"
+              "raw": "{{baseUrl}}/clients/{{login2Id}}/status-history"
             },
             "auth": {
               "type": "noauth"
@@ -6930,10 +7119,10 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"Status 403\", () => pm.response.to.have.status(403));",
-                  "pm.test(\"Erro no formato padrão [{userMessage, developerMessage}]\", () => {",
+                  "pm.test(\"Erro no formato padrão [{code, userMessage, developerMessage}]\", () => {",
                   "    const body = pm.response.json();",
                   "    pm.expect(body).to.be.an(\"array\").that.is.not.empty;",
-                  "    pm.expect(body[0]).to.have.keys(\"userMessage\", \"developerMessage\");",
+                  "    pm.expect(body[0]).to.have.keys(\"code\", \"userMessage\", \"developerMessage\");",
                   "});"
                 ]
               }
@@ -7014,10 +7203,10 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"Status 400 ou 401 ou 403\", () => pm.expect(pm.response.code).to.be.oneOf([400, 401, 403]));",
-                  "pm.test(\"Erro no formato padrão [{userMessage, developerMessage}]\", () => {",
+                  "pm.test(\"Erro no formato padrão [{code, userMessage, developerMessage}]\", () => {",
                   "    const body = pm.response.json();",
                   "    pm.expect(body).to.be.an(\"array\").that.is.not.empty;",
-                  "    pm.expect(body[0]).to.have.keys(\"userMessage\", \"developerMessage\");",
+                  "    pm.expect(body[0]).to.have.keys(\"code\", \"userMessage\", \"developerMessage\");",
                   "});"
                 ]
               }
@@ -7297,10 +7486,10 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"Status 400\", () => pm.response.to.have.status(400));",
-                  "pm.test(\"Erro no formato padrão [{userMessage, developerMessage}]\", () => {",
+                  "pm.test(\"Erro no formato padrão [{code, userMessage, developerMessage}]\", () => {",
                   "    const body = pm.response.json();",
                   "    pm.expect(body).to.be.an(\"array\").that.is.not.empty;",
-                  "    pm.expect(body[0]).to.have.keys(\"userMessage\", \"developerMessage\");",
+                  "    pm.expect(body[0]).to.have.keys(\"code\", \"userMessage\", \"developerMessage\");",
                   "});"
                 ]
               }
@@ -7403,10 +7592,10 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"Status 401\", () => pm.response.to.have.status(401));",
-                  "pm.test(\"Erro no formato padrão [{userMessage, developerMessage}]\", () => {",
+                  "pm.test(\"Erro no formato padrão [{code, userMessage, developerMessage}]\", () => {",
                   "    const body = pm.response.json();",
                   "    pm.expect(body).to.be.an(\"array\").that.is.not.empty;",
-                  "    pm.expect(body[0]).to.have.keys(\"userMessage\", \"developerMessage\");",
+                  "    pm.expect(body[0]).to.have.keys(\"code\", \"userMessage\", \"developerMessage\");",
                   "});"
                 ]
               }
@@ -7439,10 +7628,10 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"Status 403\", () => pm.response.to.have.status(403));",
-                  "pm.test(\"Erro no formato padrão [{userMessage, developerMessage}]\", () => {",
+                  "pm.test(\"Erro no formato padrão [{code, userMessage, developerMessage}]\", () => {",
                   "    const body = pm.response.json();",
                   "    pm.expect(body).to.be.an(\"array\").that.is.not.empty;",
-                  "    pm.expect(body[0]).to.have.keys(\"userMessage\", \"developerMessage\");",
+                  "    pm.expect(body[0]).to.have.keys(\"code\", \"userMessage\", \"developerMessage\");",
                   "});"
                 ]
               }
@@ -7479,10 +7668,10 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"Status 403\", () => pm.response.to.have.status(403));",
-                  "pm.test(\"Erro no formato padrão [{userMessage, developerMessage}]\", () => {",
+                  "pm.test(\"Erro no formato padrão [{code, userMessage, developerMessage}]\", () => {",
                   "    const body = pm.response.json();",
                   "    pm.expect(body).to.be.an(\"array\").that.is.not.empty;",
-                  "    pm.expect(body[0]).to.have.keys(\"userMessage\", \"developerMessage\");",
+                  "    pm.expect(body[0]).to.have.keys(\"code\", \"userMessage\", \"developerMessage\");",
                   "});"
                 ]
               }
@@ -7556,10 +7745,10 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"Status 403\", () => pm.response.to.have.status(403));",
-                  "pm.test(\"Erro no formato padrão [{userMessage, developerMessage}]\", () => {",
+                  "pm.test(\"Erro no formato padrão [{code, userMessage, developerMessage}]\", () => {",
                   "    const body = pm.response.json();",
                   "    pm.expect(body).to.be.an(\"array\").that.is.not.empty;",
-                  "    pm.expect(body[0]).to.have.keys(\"userMessage\", \"developerMessage\");",
+                  "    pm.expect(body[0]).to.have.keys(\"code\", \"userMessage\", \"developerMessage\");",
                   "});"
                 ]
               }
@@ -7605,10 +7794,10 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"Status 404\", () => pm.response.to.have.status(404));",
-                  "pm.test(\"Erro no formato padrão [{userMessage, developerMessage}]\", () => {",
+                  "pm.test(\"Erro no formato padrão [{code, userMessage, developerMessage}]\", () => {",
                   "    const body = pm.response.json();",
                   "    pm.expect(body).to.be.an(\"array\").that.is.not.empty;",
-                  "    pm.expect(body[0]).to.have.keys(\"userMessage\", \"developerMessage\");",
+                  "    pm.expect(body[0]).to.have.keys(\"code\", \"userMessage\", \"developerMessage\");",
                   "});"
                 ]
               }
@@ -7647,10 +7836,10 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"Status 400\", () => pm.response.to.have.status(400));",
-                  "pm.test(\"Erro no formato padrão [{userMessage, developerMessage}]\", () => {",
+                  "pm.test(\"Erro no formato padrão [{code, userMessage, developerMessage}]\", () => {",
                   "    const body = pm.response.json();",
                   "    pm.expect(body).to.be.an(\"array\").that.is.not.empty;",
-                  "    pm.expect(body[0]).to.have.keys(\"userMessage\", \"developerMessage\");",
+                  "    pm.expect(body[0]).to.have.keys(\"code\", \"userMessage\", \"developerMessage\");",
                   "});"
                 ]
               }
@@ -7697,10 +7886,10 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"Status 401\", () => pm.response.to.have.status(401));",
-                  "pm.test(\"Erro no formato padrão [{userMessage, developerMessage}]\", () => {",
+                  "pm.test(\"Erro no formato padrão [{code, userMessage, developerMessage}]\", () => {",
                   "    const body = pm.response.json();",
                   "    pm.expect(body).to.be.an(\"array\").that.is.not.empty;",
-                  "    pm.expect(body[0]).to.have.keys(\"userMessage\", \"developerMessage\");",
+                  "    pm.expect(body[0]).to.have.keys(\"code\", \"userMessage\", \"developerMessage\");",
                   "});"
                 ]
               }
@@ -7834,7 +8023,7 @@
                 },
                 {
                   "key": "username",
-                  "value": "{{clientEmail}}",
+                  "value": "{{loginEmail}}",
                   "type": "text"
                 },
                 {
@@ -7856,7 +8045,7 @@
                 "exec": [
                   "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
                   "pm.test(\"E-mail trocado\", () => pm.expect(pm.response.json().email).to.eql(\"novo.\" + pm.collectionVariables.get(\"run\") + \"@teste.com\"));",
-                  "pm.collectionVariables.set(\"clientEmail\", pm.response.json().email);"
+                  "pm.collectionVariables.set(\"changedEmail\", pm.response.json().email);"
                 ]
               }
             }
@@ -7979,7 +8168,7 @@
                 },
                 {
                   "key": "username",
-                  "value": "{{clientEmail}}",
+                  "value": "{{changedEmail}}",
                   "type": "text"
                 },
                 {
@@ -8079,10 +8268,10 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"Status 400 ou 401\", () => pm.expect(pm.response.code).to.be.oneOf([400, 401]));",
-                  "pm.test(\"Erro no formato padrão [{userMessage, developerMessage}]\", () => {",
+                  "pm.test(\"Erro no formato padrão [{code, userMessage, developerMessage}]\", () => {",
                   "    const body = pm.response.json();",
                   "    pm.expect(body).to.be.an(\"array\").that.is.not.empty;",
-                  "    pm.expect(body[0]).to.have.keys(\"userMessage\", \"developerMessage\");",
+                  "    pm.expect(body[0]).to.have.keys(\"code\", \"userMessage\", \"developerMessage\");",
                   "});"
                 ]
               }
@@ -8143,10 +8332,10 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"Status 400\", () => pm.response.to.have.status(400));",
-                  "pm.test(\"Erro no formato padrão [{userMessage, developerMessage}]\", () => {",
+                  "pm.test(\"Erro no formato padrão [{code, userMessage, developerMessage}]\", () => {",
                   "    const body = pm.response.json();",
                   "    pm.expect(body).to.be.an(\"array\").that.is.not.empty;",
-                  "    pm.expect(body[0]).to.have.keys(\"userMessage\", \"developerMessage\");",
+                  "    pm.expect(body[0]).to.have.keys(\"code\", \"userMessage\", \"developerMessage\");",
                   "});"
                 ]
               }
@@ -8184,10 +8373,10 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"Status 400\", () => pm.response.to.have.status(400));",
-                  "pm.test(\"Erro no formato padrão [{userMessage, developerMessage}]\", () => {",
+                  "pm.test(\"Erro no formato padrão [{code, userMessage, developerMessage}]\", () => {",
                   "    const body = pm.response.json();",
                   "    pm.expect(body).to.be.an(\"array\").that.is.not.empty;",
-                  "    pm.expect(body[0]).to.have.keys(\"userMessage\", \"developerMessage\");",
+                  "    pm.expect(body[0]).to.have.keys(\"code\", \"userMessage\", \"developerMessage\");",
                   "});"
                 ]
               }

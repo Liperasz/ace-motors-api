@@ -82,7 +82,7 @@ O projeto aplica as medidas usadas em sistemas reais:
 | Status da conta sem vazamento | Conta bloqueada ou encerrada só é revelada depois que a senha confere. |
 | LGPD | O cliente desativa a conta e tem 30 dias para voltar atrás; depois disso uma tarefa agendada troca os dados pessoais por dados anônimos, mantendo pedidos e relatórios. |
 | CORS restrito | Só as origens configuradas chamam a API pelo navegador, com credenciais (cookie) liberadas apenas para elas. |
-| Erros padronizados | Todo erro sai como `[{"userMessage", "developerMessage"}]`, sem nome de classe, SQL ou pilha; o erro inesperado leva só um código, que também está no log. |
+| Erros padronizados | Todo erro sai como `[{"code", "userMessage", "developerMessage"}]`, sem nome de classe, SQL ou pilha; o erro inesperado leva só um código, que também está no log. |
 | Concorrência | Pagar, cancelar e confirmar o mesmo pedido ao mesmo tempo acontecem um depois do outro (trava no pedido); o uso do cupom e a baixa do estoque são conferidos no próprio `UPDATE`. |
 | Produção protegida | Com `APP_ENV=production` a API não sobe com configuração insegura, cria o super administrador por variável e inutiliza a senha pública dos dados de exemplo. |
 | Uploads validados | Imagens só em WebP (conferido pelos bytes do arquivo, não pela extensão), até 5 MB, com nome aleatório; o arquivo antigo só é apagado depois que o banco confirma a troca. |
@@ -324,9 +324,9 @@ A pasta `postman/` tem a coleção de testes de **todos os endpoints** (175 requ
 postman/run-newman.sh
 ```
 
-O script roda o [Newman](https://github.com/postmanlabs/newman) (executor de coleções do Postman) dentro de um container Docker, então não é preciso instalar o Node nem o Newman. Os segredos `OAUTH_ANGULAR_SECRET` e `OAUTH_MOBILE_SECRET` são lidos do `.env`. Opções extras vão direto para o Newman (ex: `--folder "06 - Pedidos e pagamentos (cliente)"`).
+O script roda o [Newman](https://github.com/postmanlabs/newman) (executor de coleções do Postman) dentro de um container Docker, então não é preciso instalar o Node nem o Newman. Os segredos `OAUTH_ANGULAR_SECRET` e `OAUTH_MOBILE_SECRET` são lidos do `.env`. Opções extras vão direto para o Newman (ex: `--folder "06 - Pedidos e pagamentos (cliente)"`). Antes de rodar, o script cria no MySQL do compose duas contas de cliente **já com o e-mail confirmado** (o código do cadastro vai por e-mail e o Newman não o lê) e passa os e-mails e ids para a coleção.
 
-**No Postman:** importe os dois arquivos JSON, preencha `angularSecret` e `mobileSecret` no ambiente e rode a coleção inteira pelo *Runner*. As pastas rodam em sequência: os ids criados (cliente, produto, pedido) passam de uma requisição para a outra por variáveis da coleção. A coleção cria os próprios dados, com um sufixo único por execução, então pode ser rodada várias vezes no mesmo banco.
+**No Postman:** importe os dois arquivos JSON, preencha `angularSecret` e `mobileSecret` no ambiente, rode `postman/run-newman.sh --accounts` (só cria as duas contas confirmadas e mostra os valores) e copie `loginEmail`, `loginId`, `login2Email` e `login2Id` para o ambiente. Depois rode a coleção inteira pelo *Runner*. As pastas rodam em sequência: os ids criados (cliente, produto, pedido) passam de uma requisição para a outra por variáveis da coleção. A coleção cria os próprios dados, com um sufixo único por execução, então pode ser rodada várias vezes no mesmo banco.
 
 ## Integração com o frontend
 
@@ -337,7 +337,7 @@ O guia completo, com os fluxos de cada tela, está em [`docs/11-frontend-integra
 - **Renovação:** ao receber 401, `POST /oauth/token` com `grant_type=refresh_token` (o cookie vai sozinho) e repita a requisição. Se a renovação falhar, volte para o login.
 - **Cookies:** as chamadas a `/oauth/token` e `/oauth/revoke` precisam de `withCredentials: true`.
 - **Logout:** `POST /oauth/revoke`.
-- **Erros:** sempre uma lista `[{"userMessage", "developerMessage"}]`; mostre o `userMessage`. 401 = sem login ou token vencido; 403 = sem permissão; 429 = muitas tentativas (veja o `Retry-After`).
+- **Erros:** sempre uma lista `[{"code", "userMessage", "developerMessage"}]`; mostre o `userMessage`. 401 = sem login ou token vencido; 403 = sem permissão; 429 = muitas tentativas (veja o `Retry-After`).
 - **Paginação:** `?page=0&size=20&sort=campo,asc`; sem `sort` a ordem é por `id` (ou a mais nova primeiro, em pedidos e históricos) e com `sort` o `id` entra como último desempate, para páginas nunca repetirem nem pularem itens; a resposta traz `content` e `page` (`size`, `number`, `totalElements`, `totalPages`).
 - **Imagens:** o produto traz a galeria em `images` e a listagem só a capa em `coverImageUrl` (ex: `/uploads/products/<uuid>.webp`); o envio é `multipart/form-data`, campo `file`, só WebP.
 - **Recuperação de senha:** o e-mail leva para `<FRONTEND_URL>/reset-password?token=...`; essa tela envia `POST /auth/password-reset` com o token e a senha nova.
