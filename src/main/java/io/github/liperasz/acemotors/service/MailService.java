@@ -202,7 +202,7 @@ public class MailService {
                   Recebemos um pedido para redefinir a senha da sua conta. Clique no botão abaixo para criar uma senha nova.
                 </p>
                 <p style="margin:28px 0;">
-                  <a href="%s" style="background:#c9a227;color:#0b0d12;text-decoration:none;font-weight:bold;
+                  <a href="%s" style="background:#3B82F6;color:#ffffff;text-decoration:none;font-weight:bold;
                      padding:14px 28px;border-radius:8px;display:inline-block;">Redefinir senha</a>
                 </p>
                 <p style="margin:0;font-size:13px;line-height:20px;color:#8a90a0;">

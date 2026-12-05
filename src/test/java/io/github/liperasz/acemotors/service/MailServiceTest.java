@@ -16,31 +16,50 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-// Confere a mensagem montada pelo MailService (sem servidor SMTP): o banner embutido e o link de recuperação
+// Confere a mensagem montada pelo MailService (sem servidor SMTP): o banner embutido, o link e o código
 class MailServiceTest {
+
+    private final JavaMailSender sender = mock(JavaMailSender.class);
+
+    @SuppressWarnings("unchecked")
+    private MailService mailService() {
+        when(sender.createMimeMessage()).thenAnswer(invocation -> new MimeMessage(Session.getInstance(new Properties())));
+        ObjectProvider<JavaMailSender> provider = mock(ObjectProvider.class);
+        when(provider.getObject()).thenReturn(sender);
+        return new MailService(provider, true, "noreply@acemotors.com", "Ace Motors", "development");
+    }
+
+    // A mensagem enviada, em texto (cabeçalhos, partes e anexos)
+    private String sentMessage() throws Exception {
+        ArgumentCaptor<MimeMessage> captor = ArgumentCaptor.forClass(MimeMessage.class);
+        verify(sender).send(captor.capture());
+        ByteArrayOutputStream raw = new ByteArrayOutputStream();
+        captor.getValue().writeTo(raw);
+        return raw.toString(StandardCharsets.UTF_8);
+    }
 
     @Test
     void recoveryEmailEmbedsBannerAndLink() throws Exception {
-        JavaMailSender sender = mock(JavaMailSender.class);
-        when(sender.createMimeMessage()).thenAnswer(invocation -> new MimeMessage(Session.getInstance(new Properties())));
+        mailService().sendPasswordRecovery(1L, "pessoa@email.com", "Ana", "http://localhost/reset/tokenabc", 30);
 
-        ObjectProvider<JavaMailSender> provider = mock(ObjectProvider.class);
-        when(provider.getObject()).thenReturn(sender);
-
-        MailService mailService = new MailService(provider, true, "noreply@acemotors.com", "Ace Motors",
-                "development");
-        mailService.sendPasswordRecovery(1L, "pessoa@email.com", "Ana", "http://localhost/reset/tokenabc", 30);
-
-        ArgumentCaptor<MimeMessage> captor = ArgumentCaptor.forClass(MimeMessage.class);
-        verify(sender).send(captor.capture());
-
-        ByteArrayOutputStream raw = new ByteArrayOutputStream();
-        captor.getValue().writeTo(raw);
-        String mail = raw.toString(StandardCharsets.UTF_8);
+        String mail = sentMessage();
 
         assertThat(mail).contains("Content-ID: <ace-banner>")
                 .contains("Content-Type: image/png")
                 .contains("cid:ace-banner")
                 .contains("http://localhost/reset/tokenabc");
+    }
+
+    @Test
+    void confirmationEmailEmbedsBannerAndCode() throws Exception {
+        mailService().sendEmailConfirmation(1L, "pessoa@email.com", "Ana", "482915", 15);
+
+        String mail = sentMessage();
+
+        assertThat(mail).contains("Content-ID: <ace-banner>")
+                .contains("Content-Type: image/png")
+                .contains("cid:ace-banner")
+                .contains("482915")
+                .contains("Subject: Ace Motors - Confirme o seu e-mail");
     }
 }

@@ -52,7 +52,7 @@ class EmailConfirmationTest extends LifecycleTestSupport {
         Response login = passwordLogin(email, PASSWORD);
 
         assertThat(login.status()).as(login.body()).isEqualTo(403);
-        assertThat(login.body()).contains("Confirme o seu e-mail");
+        assertThat(login.body()).contains("\"code\":\"auth.email-not-confirmed\"").contains("Confirme o seu e-mail");
     }
 
     @Test
@@ -95,7 +95,15 @@ class EmailConfirmationTest extends LifecycleTestSupport {
     @Test
     @DisplayName("Confirmação: e-mail sem conta recebe a mesma resposta de código errado (400)")
     void unknownEmailLooksLikeWrongCode() {
-        expectStatus(confirm(uniqueEmail("nobody"), KNOWN_CODE), 400, "e-mail sem conta");
+        Response response = expectStatus(confirm(uniqueEmail("nobody"), KNOWN_CODE), 400, "e-mail sem conta");
+        assertThat(response.body()).contains("\"code\":\"email-confirmation.invalid-code\"");
+    }
+
+    @Test
+    @DisplayName("Erros: código com letras → 400 por campo, com o código estável field.invalid")
+    void malformedCodeIsAFieldError() {
+        Response response = expectStatus(confirm(uniqueEmail("nobody"), "12ab"), 400, "código mal formado");
+        assertThat(response.body()).contains("\"code\":\"field.invalid\"").contains("Campo inválido: code");
     }
 
     @Test
@@ -124,6 +132,21 @@ class EmailConfirmationTest extends LifecycleTestSupport {
         }
 
         assertThat(codes(email)).as("cadastro + 4 reenvios").isEqualTo(5);
+    }
+
+    @Test
+    @DisplayName("Confirmação: redefinir a senha pelo link do e-mail também confirma o e-mail")
+    void passwordResetConfirmsEmail() {
+        String email = newUnconfirmedEmail();
+        String token = "token-de-teste-" + System.nanoTime();
+        jdbc.update("INSERT INTO password_recovery (person_id, token, used, expires_at, created_at) "
+                + "SELECT id, ?, FALSE, NOW(6) + INTERVAL 30 MINUTE, NOW(6) FROM person WHERE email = ?",
+                sha256(token), email);
+
+        expectStatus(call(HttpMethod.POST, "/auth/password-reset", null,
+                "{\"token\":\"" + token + "\",\"newPassword\":\"outra-senha-123\"}"), 204, "redefinição");
+
+        expectStatus(passwordLogin(email, "outra-senha-123"), 200, "login com a senha nova, sem o código");
     }
 
     private static String sha256(String text) {
