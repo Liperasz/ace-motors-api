@@ -184,7 +184,7 @@ class PasswordRecoveryAbuseTest extends AbuseTestSupport {
     private List<String> links(String email, CapturedOutput output) {
         long id = jdbc.queryForObject("SELECT id FROM person WHERE email = ?", Long.class, email.toLowerCase());
         return output.getOut().lines()
-                .filter(line -> line.contains("[E-mail simulado]") && line.contains("pessoa " + id + ":"))
+                .filter(line -> line.contains("[E-mail simulado] Recuperação de senha da pessoa " + id + ":"))
                 .toList();
     }
 

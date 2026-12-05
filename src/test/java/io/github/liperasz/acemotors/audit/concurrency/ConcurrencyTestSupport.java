@@ -215,8 +215,12 @@ abstract class ConcurrencyTestSupport extends AuditTestBase {
     }
 
     protected Response register(String name, String email) {
-        return call(HttpMethod.POST, "/auth/register", null,
+        Response response = call(HttpMethod.POST, "/auth/register", null,
                 "{\"name\":\"" + name + "\",\"email\":\"" + email + "\",\"password\":\"" + PASSWORD + "\"}");
+        if (response.status() == 201) {
+            confirmEmail(email);
+        }
+        return response;
     }
 
     protected Buyer newBuyer(String prefix) {

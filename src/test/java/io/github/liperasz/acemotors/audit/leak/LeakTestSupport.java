@@ -81,6 +81,7 @@ abstract class LeakTestSupport extends AuditTestBase {
         expectStatus(call(HttpMethod.POST, "/auth/register", null,
                 "{\"name\":\"" + name + "\",\"email\":\"" + email + "\",\"password\":\"" + PASSWORD + "\"}"),
                 201, "cadastro");
+        confirmEmail(email);
         String token = login(email, PASSWORD);
         long addressId = expectStatus(call(HttpMethod.POST, "/me/addresses", token, addressJson("Rua " + prefix)),
                 201, "endereço").id();
