@@ -18,6 +18,15 @@ services:
       timeout: 5s
       retries: 20
 
+  # Capturador de e-mails de desenvolvimento: recebe tudo o que a API envia por SMTP e não entrega a ninguém.
+  # As mensagens (código de confirmação do cadastro, link de recuperação de senha) ficam em
+  # http://localhost:8025 (tela e API HTTP, usada pelos testes do frontend para ler o código)
+  mailpit:
+    image: axllent/mailpit:v1.34.1
+    ports:
+      - "127.0.0.1:1025:1025"
+      - "127.0.0.1:8025:8025"
+
   # API em container. Só sobe com: docker compose --profile full up -d --build
   # No dia a dia a API roda fora do container (./mvnw spring-boot:run) e "docker compose up -d" sobe só o MySQL
   api:
@@ -30,6 +39,14 @@ services:
       UPLOAD_DIR: /app/uploads
       # fuso usado para "hoje" e para o dia de cada pedido (cupons, filtros e relatórios)
       TZ: ${TZ:-America/Sao_Paulo}
+      # E-mail: sem MAIL_* no .env, a API do container envia para o Mailpit acima.
+      # Com um SMTP de verdade no .env (ex: Gmail), valem os valores do .env
+      MAIL_ENABLED: ${MAIL_ENABLED:-true}
+      MAIL_HOST: ${MAIL_HOST:-mailpit}
+      MAIL_PORT: ${MAIL_PORT:-1025}
+      MAIL_USERNAME: ${MAIL_USERNAME:-nao-responda@acemotors.com}
+      MAIL_SMTP_AUTH: ${MAIL_SMTP_AUTH:-false}
+      MAIL_STARTTLS: ${MAIL_STARTTLS:-false}
     ports:
       - "8080:8080"
     volumes:
@@ -37,6 +54,8 @@ services:
     depends_on:
       mysql:
         condition: service_healthy
+      mailpit:
+        condition: service_started
 
 volumes:
   mysql_data:

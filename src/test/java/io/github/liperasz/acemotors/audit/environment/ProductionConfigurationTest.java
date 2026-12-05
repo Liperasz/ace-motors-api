@@ -75,6 +75,26 @@ class ProductionConfigurationTest {
     }
 
     @Test
+    @DisplayName("Produção: e-mail apontando para o Mailpit (capturador de desenvolvimento) → a API não sobe")
+    void shouldRefuse_withMailpitAsMailServer() {
+        MockEnvironment environment = safe()
+                .withProperty("app.mail.enabled", "true")
+                .withProperty("spring.mail.host", "mailpit");
+
+        assertThatThrownBy(() -> setup(environment).checkConfiguration()).hasMessageContaining("MAIL_HOST");
+    }
+
+    @Test
+    @DisplayName("Produção: e-mail com servidor SMTP de verdade passa na conferência")
+    void shouldAccept_withRealMailServer() {
+        MockEnvironment environment = safe()
+                .withProperty("app.mail.enabled", "true")
+                .withProperty("spring.mail.host", "smtp.gmail.com");
+
+        assertThatCode(() -> setup(environment).checkConfiguration()).doesNotThrowAnyException();
+    }
+
+    @Test
     @DisplayName("Produção: SECURITY_PROFILE=basic-security → a API não sobe")
     void shouldRefuse_withBasicSecurity() {
         MockEnvironment environment = safe();

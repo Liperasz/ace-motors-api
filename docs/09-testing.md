@@ -41,6 +41,8 @@ postman/run-newman.sh      # com a API rodando em localhost:8080
 
 O cadastro só entra depois do código enviado por e-mail, que o Newman não lê. Por isso a coleção faz os logins de cliente com duas contas já confirmadas, que o script cria no MySQL do compose antes de rodar (e-mails `login1.<id>@teste.com` e `login2.<id>@teste.com`, senha `senha12345`, únicos por execução) e passa nas variáveis `loginEmail`, `loginId`, `login2Email` e `login2Id`. O cadastro de verdade (`POST /auth/register`) continua testado, junto com a cadeia de confirmação.
 
+**Testes de ponta a ponta do frontend:** com a API em container, os e-mails vão para o Mailpit do compose (`http://localhost:8025`), e o teste lê o código do cadastro pela API HTTP dele (`GET /api/v1/search?query=to:"<e-mail>"`). A API da loja não tem nenhuma rota só para testes. Veja o `docs/11-frontend-integration.md`, seção 7.
+
 | Pasta | Conteúdo |
 |---|---|
 | 00 Autenticação e cadastro | Login do administrador e de clientes, cadastro, e-mail repetido, confirmação do e-mail (login antes de confirmar, código errado, reenvio), renovação pelo cookie, senha errada, aplicação `mobile`, recuperação de senha |

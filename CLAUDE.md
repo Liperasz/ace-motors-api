@@ -41,9 +41,9 @@ Backend Spring Boot do **Ace Motors**, e-commerce fictício de veículos de luxo
   - `spring.profiles.active=${SECURITY_PROFILE:oauth-security}`.
 
 ### Comandos
-- `docker compose up -d`: sobe só o MySQL.
+- `docker compose up -d`: sobe o MySQL e o Mailpit (capturador de e-mails de desenvolvimento, SMTP `127.0.0.1:1025`, tela e API HTTP em `http://localhost:8025`).
 - `./mvnw spring-boot:run`: API em `http://localhost:8080`; Swagger em `/swagger-ui.html`.
-- `docker compose --profile full up -d --build`: MySQL + API em container (entrega, RNF06).
+- `docker compose --profile full up -d --build`: MySQL + Mailpit + API em container (entrega, RNF06). Sem `MAIL_*` no `.env`, a API do container envia os e-mails para o Mailpit (padrões no `docker-compose.yml`); os testes e2e do frontend leem o código do cadastro por `GET :8025/api/v1/search?query=to:"<e-mail>"` (`docs/11`, seção 7). A API na máquina continua com o e-mail simulado no log.
 - `./mvnw package`: gera o jar. Os testes precisam só do Docker: sobem um MySQL 8.4 descartável (Testcontainers, `src/test/resources/test.properties`), sem usar o banco do compose nem o `.env`.
 
 ## 4. Como testar (o agente faz isso)
@@ -128,7 +128,7 @@ validation/        anotações de Bean Validation próprias (MaxBytes)
 - **Sessões:** `SessionService.revokeAll(personId)` em troca ou redefinição de senha, bloqueio, desativação e anonimização.
 - **Login:** `AuthenticationConfig` confere bloqueio, encerramento da conta e confirmação do e-mail só **depois** da senha (e-mail não confirmado → 403 `auth.email-not-confirmed`). `LoginAttemptService` (em memória, com teto de entradas): por **e-mail**, de qualquer IP, 5 senhas erradas travam o login por 1 min, depois 2, 4... até `LOGIN_LOCK_MINUTES`; por **IP**, senhas erradas em mais de `LOGIN_IP_MAX_ACCOUNTS` (20) e-mails diferentes travam o IP (429 + `Retry-After`). O IP vem do `X-Forwarded-For` só com `FORWARD_HEADERS_STRATEGY=native` (atrás do Nginx, que sobrescreve o cabeçalho); os testes usam `native`. A simulação de cupom tem limite por cliente (`COUPON_VALIDATION_MAX_PER_MINUTE`, 20; `security/RequestLimiter`), e a confirmação do e-mail, por IP (seção 9).
 - **Recuperação de senha:** token aleatório de uso único (30 min); o banco guarda só o SHA-256; sempre 204; no máximo 5 links por conta por hora. `MailService` (`@Async`) escreve o link no log com `MAIL_ENABLED=false` ou envia por SMTP (Gmail com senha de app). Com `APP_ENV=production` e o e-mail desligado, a recuperação responde 503 `password-recovery.unavailable` e o link nunca vai para o log. Eventos de segurança (bloqueio de login, de IP, reuso de refresh token, bloqueio de cliente) vão para o log com id e IP, nunca com e-mail.
-- **Produção (`APP_ENV=production`, `config/ProductionSetup`):** recusa subir com `basic-security`, `DEMO_DATA=true`, `COOKIE_SECURE=false` ou sem `ADMIN_EMAIL`/`ADMIN_PASSWORD`/`EMAIL_CODE_SECRET`; cria o super administrador inicial e inutiliza a senha de toda conta com o hash da senha de exemplo (V7/demo). Em desenvolvimento não faz nada. BCrypt com custo `BCRYPT_STRENGTH` (12; 4 nos testes). A imagem Docker roda como usuário `app` e o MySQL do compose só escuta em `127.0.0.1`.
+- **Produção (`APP_ENV=production`, `config/ProductionSetup`):** recusa subir com `basic-security`, `DEMO_DATA=true`, `COOKIE_SECURE=false`, e-mail ligado com `MAIL_HOST=mailpit` ou sem `ADMIN_EMAIL`/`ADMIN_PASSWORD`/`EMAIL_CODE_SECRET`; cria o super administrador inicial e inutiliza a senha de toda conta com o hash da senha de exemplo (V7/demo). Em desenvolvimento não faz nada. BCrypt com custo `BCRYPT_STRENGTH` (12; 4 nos testes). A imagem Docker roda como usuário `app` e o MySQL do compose só escuta em `127.0.0.1`.
 - **Endpoint novo, conferir:** regra no `RouteRules` (se for público ou fugir do padrão de área), `@PreAuthorize`, `@Operation(summary)` (e `@Tag` se for controller novo), `OpenApiConfig.isPublic` se for público, chaves no `messages.properties` e testes com `curl` (seção 4).
 
 ## 8. Erros e mensagens

@@ -29,7 +29,7 @@ import java.util.UUID;
 // Subida em produção (APP_ENV=production). Os dados de exemplo das migrations trazem contas com uma senha
 // pública (está no README de um repositório aberto), então aqui:
 // 1. a configuração insegura impede a subida (basic-security, DEMO_DATA, cookie sem Secure, sem ADMIN_*
-//    ou sem EMAIL_CODE_SECRET);
+//    sem EMAIL_CODE_SECRET ou com o e-mail apontando para o Mailpit);
 // 2. o primeiro super administrador vem de ADMIN_EMAIL/ADMIN_PASSWORD;
 // 3. toda conta com a senha de exemplo fica com uma senha que ninguém conhece (e perde as sessões).
 // Se depois disso ainda sobrar alguma, a API não sobe. Em desenvolvimento nada disso roda
@@ -99,6 +99,13 @@ public class ProductionSetup implements ApplicationRunner {
         if (environment.getProperty("app.email-confirmation.code-secret", "").length() < 32) {
             problems.add("EMAIL_CODE_SECRET é obrigatório (mínimo 32 caracteres): sem ele os códigos de e-mail "
                     + "do banco usariam o segredo público de desenvolvimento");
+        }
+
+        // O Mailpit do compose só captura as mensagens: em produção os clientes nunca receberiam os códigos
+        if (environment.getProperty("app.mail.enabled", Boolean.class, false)
+                && "mailpit".equalsIgnoreCase(environment.getProperty("spring.mail.host", "").trim())) {
+            problems.add("MAIL_HOST=mailpit é o capturador de e-mails de desenvolvimento: configure um servidor "
+                    + "SMTP de verdade");
         }
 
         String email = environment.getProperty("app.bootstrap.admin-email", "");

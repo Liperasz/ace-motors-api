@@ -27,6 +27,7 @@
 | D-21 | Sem Lombok nem MapStruct. | Geração de código. | Código explícito, fácil de ler e de explicar. |
 | D-22 | Testes de integração contra MySQL real (Testcontainers). | Banco em memória (H2). | Os testes pegam o que só o MySQL faz: collation, `FOR UPDATE`, `CHECK`, tipos. |
 | D-23 | O cadastro responde 409 para e-mail já usado. | Resposta genérica no cadastro. | Clareza para quem se cadastra; o login e a recuperação continuam sem revelar contas. |
+| D-24 | Em desenvolvimento os e-mails vão para o Mailpit (capturador SMTP do compose), de onde os testes do frontend leem o código do cadastro. | Endpoint que devolve o código, ligado só num profile de testes. | A API não ganha uma rota que, ligada por engano, entregaria o código de qualquer conta; o envio testado é o mesmo da produção (SMTP, HTML, banner). A produção recusa `MAIL_HOST=mailpit`. |
 
 ## 10.2 Limitações aceitas
 

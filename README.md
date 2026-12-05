@@ -13,7 +13,7 @@ O **documento de análise** (requisitos, regras de negócio, casos de uso, model
 4. [Como rodar](#como-rodar)
 5. [Banco de dados](#banco-de-dados)
 6. [Configuração do `.env`](#configuração-do-env)
-7. [E-mail de recuperação de senha com Gmail](#e-mail-de-recuperação-de-senha-com-gmail)
+7. [E-mails: Mailpit e Gmail](#e-mails-mailpit-e-gmail)
 8. [Usuários e dados de exemplo](#usuários-e-dados-de-exemplo)
 9. [Documentação da API](#documentação-da-api)
 10. [Testes](#testes)
@@ -115,7 +115,7 @@ A explicação de cada variável está no próprio `.env.example` e na [seção 
 ### 2a. Desenvolvimento: MySQL no Docker e API na máquina
 
 ```bash
-docker compose up -d          # sobe só o MySQL (porta 3306)
+docker compose up -d          # sobe o MySQL (porta 3306) e o Mailpit (e-mails, porta 8025)
 ./mvnw spring-boot:run        # sobe a API em http://localhost:8080
 ```
 
@@ -127,7 +127,7 @@ Na primeira execução o Flyway cria as tabelas e os dados de exemplo (veja [Ban
 docker compose --profile full up -d --build
 ```
 
-Sobe o MySQL e a API (`http://localhost:8080`). As imagens enviadas ficam em um volume do Docker. Para parar: `docker compose --profile full down` (acrescente `-v` para apagar também o banco e as imagens).
+Sobe o MySQL, o Mailpit e a API (`http://localhost:8080`). Sem variáveis `MAIL_*` no `.env`, os e-mails da API (código do cadastro, recuperação de senha) ficam no Mailpit, em `http://localhost:8025`. As imagens enviadas ficam em um volume do Docker. Para parar: `docker compose --profile full down` (acrescente `-v` para apagar também o banco e as imagens).
 
 ### 3. Conferir
 
@@ -216,9 +216,10 @@ Use o mesmo nome, usuário e senha em `DB_NAME`, `DB_USER` e `DB_PASSWORD`. A AP
 | `CORS_ALLOWED_ORIGINS` | | `http://localhost:4200` | Endereços do frontend, separados por vírgula. |
 | `FORWARD_HEADERS_STRATEGY` | | `none` | `native` atrás de proxy reverso, para usar o IP real do cliente. |
 | `FRONTEND_URL` | | `http://localhost:4200` | Base do link do e-mail de recuperação (`/reset-password?token=...`). |
-| `MAIL_ENABLED` | | `false` | `false`: o link de recuperação só aparece no log. `true`: envia o e-mail de verdade. |
-| `MAIL_HOST`, `MAIL_PORT` | | `smtp.gmail.com`, `587` | Servidor SMTP. |
-| `MAIL_USERNAME`, `MAIL_PASSWORD` | com `MAIL_ENABLED=true` | | Conta e senha de app do e-mail da loja. |
+| `MAIL_ENABLED` | | `false` (API em container: `true`) | `false`: o código e o link só aparecem no log. `true`: envia pelo SMTP abaixo. |
+| `MAIL_HOST`, `MAIL_PORT` | | `smtp.gmail.com`, `587` (API em container: `mailpit`, `1025`) | Servidor SMTP. `mailpit` é recusado em produção. |
+| `MAIL_USERNAME`, `MAIL_PASSWORD` | com SMTP de verdade | (API em container: `nao-responda@acemotors.com`) | Conta (também o remetente) e senha de app do e-mail da loja. |
+| `MAIL_SMTP_AUTH`, `MAIL_STARTTLS` | | `true`, `true` (API em container: `false`, `false`) | Login e TLS no SMTP. Com Gmail na API em container, coloque os dois como `true` no `.env`. |
 | `MAIL_FROM_NAME` | | `Ace Motors` | Nome do remetente. |
 | `PASSWORD_RECOVERY_EXPIRATION_MINUTES` | | `30` | Validade do link de recuperação. |
 | `PASSWORD_RECOVERY_MAX_PER_HOUR` | | `5` | Links por conta a cada hora. |
@@ -237,9 +238,28 @@ Use o mesmo nome, usuário e senha em `DB_NAME`, `DB_USER` e `DB_PASSWORD`. A AP
 | `TZ` | | `America/Sao_Paulo` | Fuso do container da API (só os logs; o dia de negócio vem de `BUSINESS_ZONE`). |
 | `BUSINESS_ZONE` | | `America/Sao_Paulo` | Fuso do "dia" de negócio: validade dos cupons, filtros de pedido por data e relatórios. |
 
-## E-mail de recuperação de senha com Gmail
+## E-mails: Mailpit e Gmail
 
-Com `MAIL_ENABLED=false` (padrão) o fluxo funciona inteiro, mas o link aparece só no log da API (`[E-mail simulado] Recuperação de senha para ...`). Para enviar e-mails de verdade com uma conta Gmail da loja:
+A API manda três e-mails: o **código de confirmação** do cadastro, o **link de recuperação de senha** e o aviso de troca de e-mail. Há três modos:
+
+- **Simulado** (`MAIL_ENABLED=false`, padrão da API rodando na máquina): nada é enviado; o código e o link aparecem no log da API (`[E-mail simulado] ...`).
+- **Mailpit** (padrão da API em container): a API envia por SMTP para o [Mailpit](https://mailpit.axllent.org/) do `docker-compose.yml`, um capturador que guarda as mensagens e não as entrega a ninguém. Elas aparecem em `http://localhost:8025`, com o banner e o HTML do jeito que o cliente veria. Para a API na máquina usar o Mailpit, veja o bloco comentado no `.env.example` (`MAIL_HOST=localhost`, porta `1025`).
+- **Envio de verdade** (Gmail ou outro SMTP; obrigatório em produção, que recusa `MAIL_HOST=mailpit`).
+
+**Testes automáticos do frontend (e2e):** o código do cadastro é lido pela API HTTP do Mailpit, sem nenhum endpoint especial na API da loja:
+
+```bash
+# última mensagem enviada para o e-mail cadastrado (o "Snippet", começo do texto, já traz o código)
+curl -s 'http://localhost:8025/api/v1/search?query=to:"cliente@teste.com"&limit=1' | jq -r '.messages[0].Snippet'
+# o texto completo da mensagem, pelo ID: GET http://localhost:8025/api/v1/message/<ID> (campo Text)
+# apagar todas as mensagens antes de uma rodada: curl -X DELETE http://localhost:8025/api/v1/messages
+```
+
+O código são os 6 dígitos do texto (`/\b\d{6}\b/`). Detalhes no `docs/11-frontend-integration.md`, seção 7.
+
+### Gmail
+
+Para enviar e-mails de verdade com uma conta Gmail da loja:
 
 1. Entre na conta Google da loja, abra **Segurança** e ative a **Verificação em duas etapas**.
 2. Abra <https://myaccount.google.com/apppasswords>, crie uma senha de app (ex: "Ace Motors API") e copie as 16 letras, sem os espaços.
@@ -247,8 +267,12 @@ Com `MAIL_ENABLED=false` (padrão) o fluxo funciona inteiro, mas o link aparece 
 
    ```properties
    MAIL_ENABLED=true
+   MAIL_HOST=smtp.gmail.com
+   MAIL_PORT=587
    MAIL_USERNAME=email.da.loja@gmail.com
    MAIL_PASSWORD=abcdabcdabcdabcd
+   MAIL_SMTP_AUTH=true
+   MAIL_STARTTLS=true
    FRONTEND_URL=http://localhost:4200
    ```
 
@@ -375,14 +399,14 @@ docs/                    documento de análise (requisitos, modelagem, arquitetu
 ## Publicação em produção
 
 Com `APP_ENV=production`, a API confere a configuração ao subir e **não sobe** se algo estiver inseguro:
-`SECURITY_PROFILE=basic-security`, `DEMO_DATA=true`, `COOKIE_SECURE=false` ou `ADMIN_EMAIL`/`ADMIN_PASSWORD` ausentes. Na primeira subida, ela cria o super administrador com esses dados e inutiliza a senha das contas de exemplo, que é pública. Antes de publicar:
+`SECURITY_PROFILE=basic-security`, `DEMO_DATA=true`, `COOKIE_SECURE=false`, `ADMIN_EMAIL`/`ADMIN_PASSWORD` ou `EMAIL_CODE_SECRET` ausentes, ou o e-mail apontando para o Mailpit. Na primeira subida, ela cria o super administrador com esses dados e inutiliza a senha das contas de exemplo, que é pública. Antes de publicar:
 
 - [ ] `APP_ENV=production`, `ADMIN_EMAIL` e `ADMIN_PASSWORD` (de 12 caracteres a 72 bytes);
 - [ ] gerar segredos novos (`JWT_SECRET`, `EMAIL_CODE_SECRET`, `OAUTH_*_SECRET`, senhas do banco);
 - [ ] servir por **HTTPS** com um proxy reverso (Nginx) que **sobrescreve** o `X-Forwarded-For`, e usar `COOKIE_SECURE=true` e `FORWARD_HEADERS_STRATEGY=native` (sem isso, o limite de tentativas por IP não enxerga o IP real);
 - [ ] colocar o domínio do frontend em `CORS_ALLOWED_ORIGINS` e em `FRONTEND_URL`;
 - [ ] `COOKIE_SAME_SITE=None` se o frontend e a API ficarem em domínios diferentes;
-- [ ] configurar o e-mail (`MAIL_ENABLED=true`): em produção, sem e-mail, a recuperação de senha responde 503;
+- [ ] configurar o e-mail (`MAIL_ENABLED=true` e um SMTP de verdade com todas as variáveis `MAIL_*`): em produção, sem e-mail, o cadastro e a recuperação de senha respondem 503; o Mailpit do compose não é usado (não publique a porta 8025);
 - [ ] `SWAGGER_ENABLED=false`, salvo se a documentação puder ficar pública;
 - [ ] o MySQL do `docker-compose.yml` só escuta em `127.0.0.1`; não publique a porta 3306;
 - [ ] uma instância só da API: o limite de tentativas e as imagens ficam na memória e no disco dela.

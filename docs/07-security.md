@@ -112,7 +112,7 @@ Na área do cliente, a pessoa vem do token (`CurrentUser.personId()`), nunca da 
 | Upload malicioso | Só WebP, conferido pelos bytes do arquivo; até 5 MB; nome aleatório (UUID) gerado pela API; servido como arquivo estático. |
 | Abuso de recursos | `size` de página limitado; ordenação só por campos permitidos; simulação de cupom limitada por minuto; links de recuperação limitados por hora. |
 | Condição de corrida (cobrança dupla, cupom além do limite, estoque negativo) | Trava do pedido (`SELECT ... FOR UPDATE`), `UPDATE` condicional no cupom e no estoque, chaves únicas no banco (testes em `audit/concurrency`). |
-| Configuração insegura em produção | `ProductionSetup` impede a subida com Basic Auth, dados de demonstração, cookie sem `Secure`, sem `EMAIL_CODE_SECRET` ou sem o super administrador inicial; inutiliza as senhas públicas de exemplo. |
+| Configuração insegura em produção | `ProductionSetup` impede a subida com Basic Auth, dados de demonstração, cookie sem `Secure`, sem `EMAIL_CODE_SECRET`, sem o super administrador inicial ou com o e-mail apontando para o Mailpit (capturador de desenvolvimento); inutiliza as senhas públicas de exemplo. |
 | Segredos expostos | Tudo em variáveis de ambiente (`.env` fora do git); imagem Docker sem segredos e rodando sem root; MySQL só em `127.0.0.1`. |
 | Dependências vulneráveis | Spring Boot 4.1.3, com Tomcat, Jackson e Spring Security sem vulnerabilidades conhecidas na base OSV na data da atualização. |
 
