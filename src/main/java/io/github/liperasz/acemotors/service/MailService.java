@@ -6,6 +6,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.mail.MailException;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.MimeMessageHelper;
@@ -22,6 +23,11 @@ import java.io.UnsupportedEncodingException;
 public class MailService {
 
     private static final Logger log = LoggerFactory.getLogger(MailService.class);
+
+    // O banner vai embutido na mensagem (anexo inline): o Gmail e o Outlook não carregam imagens de URL externa
+    private static final String BANNER_CID = "ace-banner";
+
+    private static final String BANNER_PATH = "mail/email-banner.png";
 
     private final ObjectProvider<JavaMailSender> mailSender;
 
@@ -68,6 +74,7 @@ public class MailService {
             helper.setTo(to);
             helper.setSubject("Ace Motors - Redefinição de senha");
             helper.setText(recoveryText(name, link, expirationMinutes), recoveryHtml(name, link, expirationMinutes));
+            addBanner(helper);
             mailSender.getObject().send(message);
 
             // O link não vai para o log quando o e-mail é de verdade: só o dono da caixa de entrada deve vê-lo
@@ -128,6 +135,27 @@ public class MailService {
         String safeName = HtmlUtils.htmlEscape(name);
         String safeLink = HtmlUtils.htmlEscape(link);
 
+        return page("""
+                <p style="margin:0;font-size:18px;color:#ffffff;">Olá, %s!</p>
+                <p style="margin:12px 0 0;font-size:15px;line-height:22px;color:#c3c7d2;">
+                  Recebemos um pedido para redefinir a senha da sua conta. Clique no botão abaixo para criar uma senha nova.
+                </p>
+                <p style="margin:28px 0;">
+                  <a href="%s" style="background:#c9a227;color:#0b0d12;text-decoration:none;font-weight:bold;
+                     padding:14px 28px;border-radius:8px;display:inline-block;">Redefinir senha</a>
+                </p>
+                <p style="margin:0;font-size:13px;line-height:20px;color:#8a90a0;">
+                  O link vale por %d minutos e só pode ser usado uma vez.<br>
+                  Se não foi você, ignore este e-mail: a sua senha continua a mesma.
+                </p>
+                <p style="margin:28px 0 0;font-size:12px;line-height:18px;color:#5d6373;word-break:break-all;">
+                  Se o botão não funcionar, copie este endereço no navegador:<br>%s
+                </p>
+                """.formatted(safeName, safeLink, minutes, safeLink));
+    }
+
+    // Moldura comum dos e-mails HTML: o banner da marca no topo e o conteúdo abaixo
+    private String page(String content) {
         return """
                 <!doctype html>
                 <html lang="pt-BR">
@@ -135,28 +163,24 @@ public class MailService {
                   <table role="presentation" width="100%%" cellpadding="0" cellspacing="0" style="background:#0b0d12;padding:32px 0;">
                     <tr><td align="center">
                       <table role="presentation" width="560" cellpadding="0" cellspacing="0"
-                             style="background:#151923;border-radius:12px;padding:40px;color:#e8eaf0;">
-                        <tr><td style="font-size:22px;font-weight:bold;letter-spacing:4px;color:#ffffff;">ACE MOTORS</td></tr>
-                        <tr><td style="padding-top:28px;font-size:18px;color:#ffffff;">Olá, %s!</td></tr>
-                        <tr><td style="padding-top:12px;font-size:15px;line-height:22px;color:#c3c7d2;">
-                          Recebemos um pedido para redefinir a senha da sua conta. Clique no botão abaixo para criar uma senha nova.
+                             style="background:#151923;border-radius:12px;overflow:hidden;color:#e8eaf0;">
+                        <tr><td>
+                          <img src="cid:%s" width="560" height="168" alt="Ace Motors"
+                               style="display:block;width:100%%;max-width:560px;height:auto;border:0;">
                         </td></tr>
-                        <tr><td style="padding:28px 0;">
-                          <a href="%s" style="background:#c9a227;color:#0b0d12;text-decoration:none;font-weight:bold;
-                             padding:14px 28px;border-radius:8px;display:inline-block;">Redefinir senha</a>
-                        </td></tr>
-                        <tr><td style="font-size:13px;line-height:20px;color:#8a90a0;">
-                          O link vale por %d minutos e só pode ser usado uma vez.<br>
-                          Se não foi você, ignore este e-mail: a sua senha continua a mesma.
-                        </td></tr>
-                        <tr><td style="padding-top:28px;font-size:12px;color:#5d6373;word-break:break-all;">
-                          Se o botão não funcionar, copie este endereço no navegador:<br>%s
+                        <tr><td style="padding:36px 40px;">
+                          %s
                         </td></tr>
                       </table>
                     </td></tr>
                   </table>
                 </body>
                 </html>
-                """.formatted(safeName, safeLink, minutes, safeLink);
+                """.formatted(BANNER_CID, content);
+    }
+
+    // Anexa o banner PNG (1200x360, exibido com 560 px de largura) embutido na mensagem, referenciado por cid:ace-banner
+    private void addBanner(MimeMessageHelper helper) throws MessagingException {
+        helper.addInline(BANNER_CID, new ClassPathResource(BANNER_PATH), "image/png");
     }
 }
