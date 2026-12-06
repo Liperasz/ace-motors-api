@@ -421,7 +421,7 @@ Sobe MySQL, API e frontend, todos com `restart: unless-stopped` (voltam sozinhos
 docker compose -f docker-compose.server.yml up -d --build
 ```
 
-O HTTPS vem de um proxy na frente. Com o **Tailscale Funnel** (sem domínio nem porta aberta no roteador), o frontend fica na porta 443 e a API na 8443 do mesmo endereço `*.ts.net`, o que mantém o cookie do refresh token no mesmo site (`COOKIE_SAME_SITE=Strict`):
+O HTTPS vem de um proxy na frente. Com o **Tailscale Funnel** (sem domínio nem porta aberta no roteador), o frontend fica na porta 443 e a API na 8443 do mesmo endereço `*.ts.net`, o que mantém o cookie do refresh token no mesmo site (`COOKIE_SAME_SITE=Strict`). Atrás do Funnel use `FORWARD_HEADERS_STRATEGY=framework`: o Funnel não manda `X-Forwarded-Port`, e com `native` o Tomcat tomaria a API como porta 443, a mesma origem do frontend, e não responderia ao CORS; o `framework` lê a porta do `X-Forwarded-Host`. O `X-Forwarded-For` é seguro nos dois, porque o Funnel o sobrescreve com o IP do visitante:
 
 ```bash
 tailscale funnel --bg --https=443  http://127.0.0.1:8081
