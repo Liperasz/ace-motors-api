@@ -1,0 +1,58 @@
+# Publicação num servidor: MySQL + API + frontend, todos em containers, voltando sozinhos depois de queda ou reinício.
+#   docker compose -f docker-compose.server.yml up -d --build
+# Usa o mesmo .env (com APP_ENV=production) e espera o repositório do frontend ao lado deste (WEB_DIR).
+# O HTTPS fica num proxy na frente (Tailscale Funnel, Nginx, Caddy...), que encaminha para as portas abaixo:
+# só a própria máquina as enxerga, porque o Docker passa por cima do firewall.
+name: ace-motors-server
+
+services:
+  mysql:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: ${DB_NAME}
+      MYSQL_USER: ${DB_USER}
+      MYSQL_PASSWORD: ${DB_PASSWORD}
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD}
+    # sem "ports": só a API, pela rede interna do Docker, fala com o banco
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost -u$$MYSQL_USER -p$$MYSQL_PASSWORD"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  api:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DB_HOST: mysql
+      DB_PORT: 3306
+      UPLOAD_DIR: /app/uploads
+      TZ: ${TZ:-America/Sao_Paulo}
+    ports:
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - uploads_data:/app/uploads
+    depends_on:
+      mysql:
+        condition: service_healthy
+
+  web:
+    build:
+      context: ${WEB_DIR:-../ace-motors-web}
+      # o endereço da API e o segredo da aplicação "angular" entram no JavaScript gerado
+      args:
+        API_URL: ${PUBLIC_API_URL:?defina PUBLIC_API_URL no .env}
+        OAUTH_CLIENT_SECRET: ${OAUTH_ANGULAR_SECRET}
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8081:80"
+    depends_on:
+      - api
+
+volumes:
+  mysql_data:
+  uploads_data:
