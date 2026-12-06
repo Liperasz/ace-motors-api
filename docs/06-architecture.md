@@ -168,9 +168,11 @@ flowchart LR
             V1[(volume mysql_data)]
             V2[(volume uploads_data)]
         end
-        NGINX[Proxy reverso HTTPS<br/>Nginx]
+        WEB[Container web<br/>nginx com o frontend<br/>porta 80]
+        NGINX[Proxy HTTPS<br/>Tailscale Funnel ou Nginx]
     end
     U[Navegador] -->|HTTPS| NGINX -->|HTTP| API
+    NGINX -->|HTTP| WEB
     API --> DB
     API -.->|SMTP| MP
     DB --- V1
@@ -179,6 +181,7 @@ flowchart LR
 
 - **Imagem da API** (`Dockerfile`): construção em duas etapas, uma com o JDK (compila e empacota o `.jar`) e outra só com o JRE, rodando como o usuário sem privilégios `app`.
 - **Compose:** `docker compose up -d` sobe o MySQL e o Mailpit (desenvolvimento); `docker compose --profile full up -d --build` sobe também a API, que espera o banco ficar saudável (`healthcheck`). O banco só aceita conexões da própria máquina, e as imagens enviadas ficam num volume. O **Mailpit** (`axllent/mailpit`, portas `127.0.0.1:1025` para SMTP e `127.0.0.1:8025` para a tela e a API HTTP) captura os e-mails da API em desenvolvimento: sem variáveis `MAIL_*` no `.env`, a API em container envia para ele, e os testes do frontend leem o código do cadastro pela API HTTP dele. Em produção o e-mail vai para um SMTP de verdade.
+- **Servidor** (`docker-compose.server.yml`): MySQL, API e frontend (o repositório `ace-motors-web` ao lado, com o endereço da API gravado no build), todos com `restart: unless-stopped`, sem o Mailpit e com as portas só na própria máquina (`127.0.0.1:8080` e `:8081`). O HTTPS fica num proxy na frente; na publicação de demonstração é o Tailscale Funnel, com o frontend na porta 443 e a API na 8443 do mesmo endereço (mesmo site, então o cookie `SameSite=Strict` continua valendo), e a API usa `FORWARD_HEADERS_STRATEGY=framework`: o Funnel sobrescreve o `X-Forwarded-For` com o IP do visitante, mas não manda `X-Forwarded-Port`, e o `native` (Tomcat) tomaria a API como porta 443, a mesma origem do frontend, sem responder ao CORS.
 - **Uma instância só:** o limite de tentativas de login fica na memória da API e as imagens no disco dela (limitação aceita, ver o capítulo de decisões).
 
 ## 6.6 Tecnologias

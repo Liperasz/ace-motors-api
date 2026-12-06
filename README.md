@@ -237,6 +237,8 @@ Use o mesmo nome, usuário e senha em `DB_NAME`, `DB_USER` e `DB_PASSWORD`. A AP
 | `SHOW_SQL` | | `false` | Mostra o SQL no log. |
 | `TZ` | | `America/Sao_Paulo` | Fuso do container da API (só os logs; o dia de negócio vem de `BUSINESS_ZONE`). |
 | `BUSINESS_ZONE` | | `America/Sao_Paulo` | Fuso do "dia" de negócio: validade dos cupons, filtros de pedido por data e relatórios. |
+| `PUBLIC_API_URL` | no servidor | | Endereço público da API, gravado no frontend no build (`docker-compose.server.yml`). |
+| `WEB_DIR` | | `../ace-motors-web` | Pasta do repositório do frontend usada pelo `docker-compose.server.yml`. |
 
 ## E-mails: Mailpit e Gmail
 
@@ -410,3 +412,20 @@ Com `APP_ENV=production`, a API confere a configuração ao subir e **não sobe*
 - [ ] `SWAGGER_ENABLED=false`, salvo se a documentação puder ficar pública;
 - [ ] o MySQL do `docker-compose.yml` só escuta em `127.0.0.1`; não publique a porta 3306;
 - [ ] uma instância só da API: o limite de tentativas e as imagens ficam na memória e no disco dela.
+
+### Servidor com o frontend (`docker-compose.server.yml`)
+
+Sobe MySQL, API e frontend, todos com `restart: unless-stopped` (voltam sozinhos depois de uma queda ou de reiniciar a máquina), sem o Mailpit e com as portas só na própria máquina: API em `127.0.0.1:8080` e frontend em `127.0.0.1:8081`. Os dois repositórios ficam lado a lado (`ace-motors/` e `ace-motors-web/`, ou `WEB_DIR`), e o `.env` segue a lista acima, mais o `PUBLIC_API_URL` (endereço público da API, gravado no JavaScript do frontend no build).
+
+```bash
+docker compose -f docker-compose.server.yml up -d --build
+```
+
+O HTTPS vem de um proxy na frente. Com o **Tailscale Funnel** (sem domínio nem porta aberta no roteador), o frontend fica na porta 443 e a API na 8443 do mesmo endereço `*.ts.net`, o que mantém o cookie do refresh token no mesmo site (`COOKIE_SAME_SITE=Strict`). Atrás do Funnel use `FORWARD_HEADERS_STRATEGY=framework`: o Funnel não manda `X-Forwarded-Port`, e com `native` o Tomcat tomaria a API como porta 443, a mesma origem do frontend, e não responderia ao CORS; o `framework` lê a porta do `X-Forwarded-Host`. O `X-Forwarded-For` é seguro nos dois, porque o Funnel o sobrescreve com o IP do visitante:
+
+```bash
+tailscale funnel --bg --https=443  http://127.0.0.1:8081
+tailscale funnel --bg --https=8443 http://127.0.0.1:8080
+```
+
+A configuração do Funnel fica gravada e volta depois de reiniciar. Para atualizar, faça `git pull` nos dois repositórios e rode o mesmo `up -d --build`: o banco e as imagens ficam nos volumes.
